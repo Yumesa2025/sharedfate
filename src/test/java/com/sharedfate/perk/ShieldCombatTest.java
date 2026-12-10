@@ -55,37 +55,41 @@ class ShieldCombatTest {
 		assertEquals(0, PerkShieldCombat.rushDamage(-4));
 	}
 	/**
-	 * 예전에는 한 틱에 5칸을 옮겨 순간이동처럼 보였다. 이제는 틱마다 속도로 밀어 10칸을 미끄러져 간다. 한 틱에
-	 * 4칸을 넘지 않고(서버의 「너무 빨리 움직임」 검사 아래), 남은 거리를 넘지 않으며, 10칸에서 멈춘다.
+	 * 사람이 정한 것(2026-12-10) — 「창돌진 같은 느낌」, 「창과 똑같이 수평만」. 바닐라 창 돌진 III 과 같은
+	 * 세기로 시선의 수평 성분만큼 한 번 민다. 정규화하지 않아 위·아래를 볼수록 약해진다.
 	 */
-	@Test void 돌진은_속도로_밀어_10칸에서_멈춘다() {
-		double travelled = 0.0;
-		int ticks = 0;
-		double speed;
-		while ((speed = PerkShieldCombat.rushSpeed(travelled)) > 0.0 && ticks < 100) {
-			assertTrue(speed <= 3.9 + 1.0e-9, "한 틱에 너무 멀리 간다: " + speed);
-			assertTrue(travelled + speed <= 10.0 + 1.0e-9, "10칸을 넘어간다");
-			travelled += speed;
-			ticks++;
-		}
-		assertEquals(10.0, travelled, 0.051, "10칸까지 가야 한다");
-		assertTrue(ticks >= 3 && ticks <= PerkShieldCombat.RUSH_MAX_TICKS,
-				"한 틱에 끝나면 순간이동이고, 너무 길면 돌진이 아니다: " + ticks);
-		assertEquals(3.9, PerkShieldCombat.rushSpeed(0.0), 1.0e-9, "처음엔 세게 민다");
-		assertEquals(0.0, PerkShieldCombat.rushSpeed(10.0));
+	@Test void 돌진은_바닐라_창_돌진_3과_같은_세기로_수평으로만_민다() {
+		assertEquals(0.458 * 3, PerkShieldCombat.RUSH_IMPULSE, 1.0e-9);
+		Vec3 level = PerkShieldCombat.rushImpulse(Entity.calculateViewVector(0F, 37F));
+		assertNotNull(level);
+		// 바닐라 시선 벡터는 float 으로 계산되어 소수 넷째 자리에서 어긋난다.
+		assertEquals(PerkShieldCombat.RUSH_IMPULSE, level.length(), 1.0e-3, "정면이면 세기 그대로");
+		assertEquals(0, level.y);
+		Vec3 up = PerkShieldCombat.rushImpulse(Entity.calculateViewVector(-60F, 37F));
+		assertNotNull(up);
+		assertEquals(0, up.y, "위를 봐도 뜨지 않는다");
+		assertEquals(PerkShieldCombat.RUSH_IMPULSE * 0.5, up.length(), 1.0e-3, "60도 위를 보면 절반");
+	}
+	/** 밀친 뒤 잠깐은 기다리고, 그 뒤로 달리기보다 느려지거나 1초가 지나면 길 위 타격을 그만둔다. */
+	@Test void 돌진은_느려지거나_1초가_지나면_끝난다() {
+		assertFalse(PerkShieldCombat.rushOver(1, 0.0), "위치 패킷이 늦은 첫 틱엔 끝내지 않는다");
+		assertFalse(PerkShieldCombat.rushOver(PerkShieldCombat.RUSH_MIN_TICKS, 0.0));
+		assertTrue(PerkShieldCombat.rushOver(PerkShieldCombat.RUSH_MIN_TICKS + 1, 0.2));
+		assertFalse(PerkShieldCombat.rushOver(PerkShieldCombat.RUSH_MIN_TICKS + 1, 0.8));
+		assertTrue(PerkShieldCombat.rushOver(PerkShieldCombat.RUSH_MAX_TICKS, 3.0));
 	}
 	@Test void 바로_위아래를_보면_돌진하지_않고_쿨타임도_걸지_않는다() {
 		UUID id = UUID.randomUUID();
 		// 실제 시선 계산 그대로 — 고개는 ±90도까지 젖혀진다.
 		for (float yaw : new float[]{0F, 37F, -135F, 180F}) {
-			assertNull(PerkShieldCombat.rushDirection(Entity.calculateViewVector(-90F, yaw)));
-			assertNull(PerkShieldCombat.rushDirection(Entity.calculateViewVector(90F, yaw)));
+			assertNull(PerkShieldCombat.rushImpulse(Entity.calculateViewVector(-90F, yaw)));
+			assertNull(PerkShieldCombat.rushImpulse(Entity.calculateViewVector(90F, yaw)));
 			assertNull(PerkShieldCombat.beginRush(id, 10, Entity.calculateViewVector(-90F, yaw)));
 		}
 		// 나가지 못한 돌진은 쿨타임을 남기지 않아 곧바로 다시 돌진할 수 있다.
 		Vec3 step = PerkShieldCombat.beginRush(id, 11, Entity.calculateViewVector(-60F, 37F));
 		assertNotNull(step);
-		assertEquals(1.0, step.length(), 1.0e-9);
+		assertEquals(PerkShieldCombat.RUSH_IMPULSE * 0.5, step.length(), 1.0e-3);
 		assertEquals(0, step.y);
 		assertNull(PerkShieldCombat.beginRush(id, 12, Entity.calculateViewVector(0F, 0F)));
 	}

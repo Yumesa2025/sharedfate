@@ -207,23 +207,29 @@ public final class PerkShieldCombat {
 
 	// ------------------------------------------------------------------ 방패 돌진
 	//
-	// 사람이 정한 것(2026-11-11, 인터뷰) — 「돌진하는 게 아니라 순간이동이다」. 예전에는 한 틱 안에 몸을 20번
-	// 옮기고 teleportTo 로 클라이언트 위치를 덮어써서 5칸 앞에 뚝 떨어졌다. 이제는 오른손 방패 우클릭으로
-	// <b>한 번 세게 밀어</b> 10칸을 미끄러져 나간다. 서버가 틱마다 수평 속도를 보내 클라이언트가 실제로
-	// 움직이고, 남은 거리에 맞춰 속도를 줄여 출발점에서 10칸이 되면 멈춘다. 공중에서도 쓸 수 있다 — 마찰이
-	// 없어 그냥 밀면 수십 칸을 날아가므로 거리로 끊는다. 길 위의 적은 관통하며 한 번씩 방어력만큼 때리고,
-	// 일반 몹은 5초 경직, 맞힌 적마다 방패 내구도 10, 재사용 6초.
+	// 사람이 정한 것(2026-12-10) — 「창돌진 같은 느낌으로 날라가게」, 모양은 「창과 똑같이 수평만」.
+	// 0.45.14-dev 까지는 서버가 틱마다 수평 속도를 덮어써 10칸을 미끄러지고(공중에서도 안 떨어짐) 정확히
+	// 10칸에서 멈췄다. 이제는 바닐라 창의 「돌진(Lunge)」 마법(data/minecraft/enchantment/lunge.json ·
+	// ApplyEntityImpulse)과 같은 방식으로 <b>출발할 때 한 번만</b> 민다.
+	//   - 시선 벡터에 (1, 0, 1) 을 곱해 세로를 지우고 세기를 곱한다. 정규화하지 않는다 — 위·아래를 볼수록
+	//     약해지는 것까지 창과 같다.
+	//   - 지금 속도에 <b>더한다</b>(addDeltaMovement). 달리거나 점프 중에 쓰면 더 멀리 간다.
+	//   - 그 뒤는 바닐라 중력 · 마찰에 맡긴다. 땅에서는 마찰이 커서 몇 칸, 공중에서는 훨씬 멀리 간다.
+	//   - 밀친 직후 10틱 낙하 피해 유예(applyPostImpulseGraceTime(10))와 창 돌진 소리도 바닐라와 같다.
+	// 길 위의 적은 관통하며 한 번씩 방어력만큼 때리고, 일반 몹은 5초 경직, 맞힌 적마다 방패 내구도 10, 재사용 6초.
 
 	/** 재사용 대기(틱). 6초. */
 	static final int RUSH_COOLDOWN_TICKS = 120;
-	/** 나가는 거리(블록). 출발점에서 수평으로 잰다. */
-	static final double RUSH_DISTANCE = 10.0D;
-	/** 한 틱에 나가는 최대 거리(블록). 서버의 「너무 빨리 움직임」 검사(틱당 10칸)보다 한참 아래다. */
-	static final double RUSH_MAX_SPEED = 3.9D;
-	/** 끝에 가까울 때도 이만큼은 나간다. 없으면 남은 거리에 비례해 줄다 영영 못 닿는다. */
-	static final double RUSH_MIN_SPEED = 0.6D;
-	/** 벽에 막히는 등으로 못 닿아도 이 틱이 지나면 끝낸다. */
+	/** 미는 세기. 바닐라 창 돌진 III(0.458 × 3)과 같다. */
+	static final double RUSH_IMPULSE = 1.374D;
+	/** 한 틱에 이보다 적게 움직이면 돌진이 끝난 것으로 본다. 달리기(틱당 약 0.28칸)보다 조금 빠르다. */
+	static final double RUSH_END_STEP = 0.35D;
+	/** 밀친 뒤 이 틱까지는 느려져도 끝내지 않는다. 위치 패킷이 한 틱 늦게 오는 흔들림을 넘긴다. */
+	static final int RUSH_MIN_TICKS = 3;
+	/** 어떻게 움직이든 이 틱이 지나면 길 위 타격을 그만둔다. 1초. */
 	static final int RUSH_MAX_TICKS = 20;
+	/** 밀친 직후 낙하 피해를 봐주는 틱. 바닐라 ApplyEntityImpulse 와 같은 값. */
+	static final int RUSH_FALL_GRACE_TICKS = 10;
 	/** 일반 몹 경직(틱). 5초. */
 	static final int RUSH_STUN_TICKS = 100;
 	/** 맞힌 적 하나마다 닳는 방패 내구도. */
@@ -231,12 +237,10 @@ public final class PerkShieldCombat {
 
 	/** 지금 나가는 중인 돌진. 사람마다 하나. */
 	private static final class Dash {
-		final Vec3 start;
-		final Vec3 direction;
 		final Set<UUID> hit = new HashSet<>();
 		Vec3 last;
 		int ticks;
-		Dash(Vec3 start, Vec3 direction) { this.start = start; this.direction = direction; this.last = start; }
+		Dash(Vec3 start) { this.last = start; }
 	}
 	private static final Map<UUID, Dash> DASHES = new HashMap<>();
 
@@ -250,27 +254,25 @@ public final class PerkShieldCombat {
 	}
 	/** 사람이 정한 것(2026-11-11) — 방어력의 절반이 아니라 방어력 숫자 그대로(다이아 전신 20). */
 	static float rushDamage(int armor) { return Math.max(0, armor); }
-	/** 돌진할 수평 방향(길이 1). 바로 위·아래를 보면 수평 성분이 없어 null 이다. */
-	static @Nullable Vec3 rushDirection(Vec3 look) {
+	/**
+	 * 한 번 밀 속도. 바닐라 창 돌진처럼 시선에서 세로만 지우고 세기를 곱한다(정규화하지 않는다).
+	 * 바로 위·아래를 보면 수평 성분이 없어 null 이다.
+	 */
+	static @Nullable Vec3 rushImpulse(Vec3 look) {
 		Vec3 flat = new Vec3(look.x, 0, look.z);
-		return flat.lengthSqr() < 1.0e-12 ? null : flat.normalize();
+		return flat.lengthSqr() < 1.0e-12 ? null : flat.scale(RUSH_IMPULSE);
 	}
 	/**
-	 * 방향을 먼저 정하고, 나갈 수 있을 때만 쿨타임을 건다. 나가지도 않는 돌진에 쿨타임을 묶지 않는다.
+	 * 미는 속도를 먼저 정하고, 나갈 수 있을 때만 쿨타임을 건다. 나가지도 않는 돌진에 쿨타임을 묶지 않는다.
 	 * 쿨타임 중이거나 방향이 없으면 null.
 	 */
 	static @Nullable Vec3 beginRush(UUID player, long now, Vec3 look) {
-		Vec3 direction = rushDirection(look);
-		return direction != null && startRush(player, now) ? direction : null;
+		Vec3 impulse = rushImpulse(look);
+		return impulse != null && startRush(player, now) ? impulse : null;
 	}
-	/**
-	 * 이번 틱에 나갈 거리. 처음엔 최대로 밀고, 끝에 가까울수록 줄여 미끄러지듯 멈춘다. 남은 거리를 넘지 않는다.
-	 * 다 왔으면 0.
-	 */
-	static double rushSpeed(double travelled) {
-		double remaining = RUSH_DISTANCE - travelled;
-		if (remaining <= 0.05D) return 0.0D;
-		return Math.min(remaining, Math.max(RUSH_MIN_SPEED, Math.min(RUSH_MAX_SPEED, remaining * 0.6D)));
+	/** 돌진이 끝났는가. 밀친 뒤 잠깐은 기다리고, 그 뒤로는 달리기보다 느려지면 끝이다. */
+	static boolean rushOver(int ticks, double step) {
+		return ticks >= RUSH_MAX_TICKS || (ticks > RUSH_MIN_TICKS && step < RUSH_END_STEP);
 	}
 	/**
 	 * 돌진에 쓸 수 있는 방패인가. 도끼에 맞아 무력화된 방패는 아이템 쿨타임이 걸려 있고, 그동안은 막지 못하니
@@ -284,24 +286,32 @@ public final class PerkShieldCombat {
 		if (!rushShieldReady(shield, player.getCooldowns()) || player.isSpectator() || !player.isAlive()
 				|| player.isPassenger() || DASHES.containsKey(player.getUUID())
 				|| !has(player, ShieldRushEffect.class) || rushRemaining(player) > 0) return;
-		Vec3 direction = beginRush(player.getUUID(), player.level().getServer().getTickCount(), player.getLookAngle());
-		if (direction == null) return;
-		Dash dash = new Dash(player.position(), direction);
-		DASHES.put(player.getUUID(), dash);
-		push(player, direction.scale(rushSpeed(0.0D)));
+		Vec3 impulse = beginRush(player.getUUID(), player.level().getServer().getTickCount(), player.getLookAngle());
+		if (impulse == null) return;
+		DASHES.put(player.getUUID(), new Dash(player.position()));
+		lunge(player, impulse);
 	}
 	/**
-	 * 수평 속도를 이 값으로 정하고 클라이언트에 보낸다. 세로 속도는 0 — 돌진하는 동안은 떨어지지 않는다.
+	 * 바닐라 창 돌진(ApplyEntityImpulse)과 같은 순서로 한 번 민다 — 지금 속도에 더하고, 본인에게 속도를
+	 * 보내고, 낙하 피해 유예를 걸고, 돌진 소리를 낸다.
 	 *
 	 * <p>사람의 자리는 클라이언트가 정하므로 속도를 <b>본인에게</b> 보내야 실제로 움직인다. 26.3 에서 그 깃발은
 	 * {@code syncVelocity} 다({@code ServerEntity} 가 본인과 지켜보는 사람 모두에게 보낸다). {@code needsSync} 는
 	 * 지켜보는 사람에게만 가서 본인은 그대로다. 최후의 저항 넉백과 같은 방식이다.
 	 */
-	private static void push(ServerPlayer player, Vec3 horizontal) {
-		player.setDeltaMovement(horizontal.x, 0.0D, horizontal.z);
+	private static void lunge(ServerPlayer player, Vec3 impulse) {
+		player.addDeltaMovement(impulse);
 		player.syncVelocity = true;
+		player.applyPostImpulseGraceTime(RUSH_FALL_GRACE_TICKS);
+		var sound = switch (player.getRandom().nextInt(3)) {
+			case 0 -> net.minecraft.sounds.SoundEvents.LUNGE_1;
+			case 1 -> net.minecraft.sounds.SoundEvents.LUNGE_2;
+			default -> net.minecraft.sounds.SoundEvents.LUNGE_3;
+		};
+		player.level().playSound(null, player.getX(), player.getY(), player.getZ(), sound,
+				net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
 	}
-	/** 틱마다 돌진을 이어 간다 — 지나온 길의 적을 때리고, 남은 거리만큼 다시 민다. */
+	/** 틱마다 돌진을 지켜본다 — 지나온 길의 적을 때리고, 느려지면 끝낸다. 다시 밀지는 않는다. */
 	private static void tickDashes(net.minecraft.server.MinecraftServer server) {
 		if (DASHES.isEmpty()) return;
 		Iterator<Map.Entry<UUID, Dash>> it = DASHES.entrySet().iterator();
@@ -316,17 +326,9 @@ public final class PerkShieldCombat {
 			dash.ticks++;
 			Vec3 now = player.position();
 			hitAlong(player, dash, now);
-			double travelled = Math.hypot(now.x - dash.start.x, now.z - dash.start.z);
-			double speed = rushSpeed(travelled);
-			boolean stuck = dash.ticks > 2 && now.distanceToSqr(dash.last) < 0.0025D;
-			ItemStack shield = player.getMainHandItem();
-			if (speed <= 0.0D || stuck || dash.ticks >= RUSH_MAX_TICKS || !shield.is(Items.SHIELD)) {
-				push(player, Vec3.ZERO);
-				it.remove();
-				continue;
-			}
+			double step = Math.hypot(now.x - dash.last.x, now.z - dash.last.z);
 			dash.last = now;
-			push(player, dash.direction.scale(speed));
+			if (rushOver(dash.ticks, step) || !player.getMainHandItem().is(Items.SHIELD)) it.remove();
 		}
 	}
 	/** 지난 틱 자리에서 지금 자리까지 몸이 쓸고 간 상자 안의 적을 한 번씩 때린다. 빨라도 건너뛰지 않는다. */

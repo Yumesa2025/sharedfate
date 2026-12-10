@@ -2665,7 +2665,7 @@
       "id": "sharedfate:shield_rush",
       "icon": "minecraft:shield",
       "name": "방패 돌진",
-      "description": "오른손 방패로 10칸 돌진해 길 위의 적에게 방어력만큼 피해를 주고 일반 몹을 5초 경직시킵니다. 맞힌 적마다 내구도 10(6초).",
+      "description": "오른손 방패로 창처럼 돌진해 길 위의 적에게 방어력만큼 피해를 주고 일반 몹을 5초 경직시킵니다. 맞힌 적마다 내구도 10(6초).",
       "rarity": "prism",
       "set_types": [
         "shield",
