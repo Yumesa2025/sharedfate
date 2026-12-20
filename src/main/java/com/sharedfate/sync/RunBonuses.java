@@ -17,6 +17,7 @@ public final class RunBonuses {
 	}
 
 	public static double experienceMultiplier(int run, double percent) {
+		if (com.sharedfate.ops.OpsMode.enabled) return 1.0;
 		return 1.0 + Math.max(0L, (long) run - 1L) * percent / 100.0;
 	}
 
@@ -34,7 +35,7 @@ public final class RunBonuses {
 	}
 
 	public static boolean shouldGrantShard(TeamState state, int run, int fromRun) {
-		return state.runStarted && fromRun > 0 && run >= fromRun
+		return !com.sharedfate.ops.OpsMode.enabled && state.runStarted && fromRun > 0 && run >= fromRun
 				&& state.rallyShardGrantedRun < run;
 	}
 

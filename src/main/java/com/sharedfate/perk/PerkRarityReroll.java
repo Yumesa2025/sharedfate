@@ -67,7 +67,7 @@ public final class PerkRarityReroll {
 		if (count == 0) {
 			return List.of();
 		}
-		List<Perk> pool = eligiblePool(reroll.rarity());
+		List<Perk> pool = eligiblePool(state, reroll.rarity());
 		if (pool.isEmpty()) {
 			SharedFateMod.LOGGER.warn(
 					"증강 {}: rarity_reroll 대상 등급({})에 후보가 하나도 없어 개편을 건너뜁니다.",
@@ -132,10 +132,10 @@ public final class PerkRarityReroll {
 	 * 지정 등급 전부(중복 id 제거). 이 시점엔 이미 {@code ownedPerks}를 비웠으므로(또는 비울
 	 * 예정이므로) "이미 가진 것 제외"가 필요 없다 — 방금까지 가졌던 증강도 다시 뽑힐 수 있다.
 	 */
-	private static List<Perk> eligiblePool(PerkRarity rarity) {
+	private static List<Perk> eligiblePool(TeamState state, PerkRarity rarity) {
 		Set<String> seen = new HashSet<>();
 		List<Perk> pool = new ArrayList<>();
-		for (Perk candidate : PerkRegistry.all()) {
+		for (Perk candidate : PerkRegistry.candidates(state)) {
 			if (candidate == null || candidate.id() == null || candidate.rarity() != rarity) {
 				continue;
 			}

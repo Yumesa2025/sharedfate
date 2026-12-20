@@ -140,6 +140,13 @@ class LegacyGearEffectTest {
 		state.mainItems.set(0, new ItemStack(Items.DIAMOND_PICKAXE));
 		state.equipment.set(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
 
+		com.sharedfate.ops.OpsMode.enabled = true;
+		try {
+			assertEquals(0, PerkLegacyGear.captureAtDeath(state));
+			assertTrue(state.legacyGear.isEmpty());
+		} finally {
+			com.sharedfate.ops.OpsMode.enabled = false;
+		}
 		assertEquals(2, PerkLegacyGear.captureAtDeath(state));
 
 		assertTrue(state.mainItems.get(0).is(Items.DIAMOND_PICKAXE));

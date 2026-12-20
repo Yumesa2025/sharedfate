@@ -237,7 +237,7 @@ public final class TeamRosterStore {
 						new StoredSettings(entry.perksEnabled(), entry.maxHealth(),
 								entry.swapIntervalTicks(),
 								entry.damageAlertEnabled(), entry.deathAlertEnabled(),
-								encodeItems(entry.legacyGear(), registries),
+								com.sharedfate.ops.OpsMode.enabled ? List.of() : encodeItems(entry.legacyGear(), registries),
 								entry.difficultyEscalationEnabled(),
 								entry.rerollCount(),
 								entry.dragonTrialsEnabled())))
@@ -304,7 +304,7 @@ public final class TeamRosterStore {
 						: new RestoredTeam(share, settings.perksEnabled(),
 								settings.maxHealth(), settings.swapIntervalTicks(),
 								settings.damageAlertEnabled(), settings.deathAlertEnabled(),
-								decodeItems(settings.legacyGear(), registries),
+								com.sharedfate.ops.OpsMode.enabled ? List.of() : decodeItems(settings.legacyGear(), registries),
 								settings.difficultyEscalationEnabled(),
 								rerollCount(settings.rerollCount()),
 								settings.dragonTrialsEnabled()));

@@ -92,7 +92,7 @@ public final class PerkRarityGrant {
 	private static List<Perk> eligiblePool(TeamState state, PerkRarity rarity) {
 		Set<String> seen = new HashSet<>();
 		List<Perk> pool = new ArrayList<>();
-		for (Perk candidate : PerkRegistry.all()) {
+		for (Perk candidate : PerkRegistry.candidates(state)) {
 			if (candidate == null || candidate.id() == null || candidate.rarity() != rarity) {
 				continue;
 			}

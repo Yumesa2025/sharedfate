@@ -178,6 +178,7 @@ public final class PerkLegacyGear {
 	 * @return 스냅샷에 담긴 아이템 묶음 수. 「유산」이 없거나 가진 게 없었으면 0
 	 */
 	static int captureAtDeath(TeamState state) {
+		if (com.sharedfate.ops.OpsMode.enabled) return 0;
 		LegacyGearEffect effect = find(state);
 		if (effect == null) {
 			return 0;

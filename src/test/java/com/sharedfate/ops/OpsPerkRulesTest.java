@@ -1,0 +1,142 @@
+package com.sharedfate.ops;
+
+import com.sharedfate.TestBootstrap;
+import com.sharedfate.perk.*;
+import com.sharedfate.sync.RunBonuses;
+import com.sharedfate.team.TeamState;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.ServerTickRateManager;
+import net.minecraft.server.dedicated.DedicatedServer;
+import net.minecraft.util.RandomSource;
+import org.junit.jupiter.api.*;
+
+import java.util.*;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class OpsPerkRulesTest {
+	private static final Set<String> MULTI = Set.of("shifting_home", "rooted_feet", "staggered_swap",
+			"swap_bomb", "rally_point", "swap_exempt", "paired_mining", "rally_shard",
+			"king_and_subjects", "shared_pickaxe");
+	private final UUID a = UUID.randomUUID(), b = UUID.randomUUID();
+	private final OpsRun run = new OpsRun(new OpsFiles.Assignment("test", 0, List.of(a, b)), 101, 0);
+	private TeamState state;
+
+	@BeforeAll static void bootstrap() { TestBootstrap.ensureInitialized(); }
+
+	// 서버를 띄우지 않고 운영 회차의 시작 명단과 판정만 연결한다.
+	private static Object blank(Class<?> type) throws Exception {
+		var field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+		field.setAccessible(true);
+		return ((sun.misc.Unsafe) field.get(null)).allocateInstance(type);
+	}
+
+	private static void set(Class<?> type, Object target, String name, Object value) throws Exception {
+		var field = type.getDeclaredField(name);
+		field.setAccessible(true);
+		field.set(target, value);
+	}
+
+	@BeforeEach void setup() throws Exception {
+		PerkRegistry.loadBundled();
+		state = TeamState.fresh(20);
+		state.runStarted = true;
+		state.positionSwapIntervalTicks = 1200;
+		Object ops = blank(OpsServer.class);
+		set(OpsServer.class, ops, "run", run);
+		set(OpsServer.class, null, "active", ops);
+		OpsMode.enabled = true;
+	}
+
+	@AfterEach void reset() throws Exception {
+		OpsMode.enabled = false;
+		set(OpsServer.class, null, "active", null);
+		PerkChoiceSession.reset();
+		PerkRegistry.clear();
+	}
+
+	@Test void 회차_경험치() {
+		assertEquals(1, RunBonuses.experienceMultiplier(101, 3));
+		OpsMode.enabled = false;
+		assertEquals(4, RunBonuses.experienceMultiplier(101, 3));
+	}
+
+	@Test void 회차_조각() {
+		assertFalse(RunBonuses.grantShardOnce(state, 101, 5, () -> fail()));
+		OpsMode.enabled = false;
+		assertTrue(RunBonuses.grantShardOnce(state, 101, 5, () -> {}));
+	}
+
+	private static Perk perk(String id) {
+		return PerkRegistry.byId("sharedfate:" + id).orElseThrow();
+	}
+
+	@Test void 시작_명단으로_일반_후보를_거른다() {
+		run.start(Map.of(a, "A"), 1);
+		var pool = PerkRegistry.candidates(state);
+		assertFalse(pool.contains(perk("legacy")));
+		for (String id : MULTI) assertFalse(pool.contains(perk(id)), id);
+		OpsMode.enabled = false;
+		assertEquals(PerkRegistry.all(), PerkRegistry.candidates(state));
+	}
+
+	@Test void 두_명은_교환_설정을_따른다() {
+		run.start(Map.of(a, "A", b, "B"), 1);
+		var pool = PerkRegistry.candidates(state);
+		for (String id : MULTI) assertTrue(pool.contains(perk(id)), id);
+		assertFalse(pool.contains(perk("legacy")));
+		state.positionSwapIntervalTicks = 0;
+		assertFalse(PerkRegistry.candidates(state).contains(perk("swap_exempt")));
+	}
+
+	@Test void 덤에도_같은_제외를_적용한다() {
+		run.start(Map.of(a, "A"), 1);
+		for (Perk p : PerkRegistry.all()) {
+			if (!MULTI.contains(p.id().substring("sharedfate:".length())) && !p.id().equals("sharedfate:legacy"))
+				state.ownedPerks.add(p.id());
+		}
+		var random = RandomSource.create(7);
+		assertEquals(0, PerkGambler.grantOnChoice(null, null, state, perk("gambler"), random));
+		for (String id : List.of("hidden_talent", "blessing_of_heaven"))
+			assertEquals(0, PerkRarityGrant.grantOnChoice(null, null, state, perk(id), random));
+	}
+
+	@Test void 환골탈태도_교환_설정을_따른다() {
+		run.start(Map.of(a, "A", b, "B"), 1);
+		state.positionSwapIntervalTicks = 0;
+		for (boolean enabled : List.of(true, false)) {
+			OpsMode.enabled = enabled;
+			state.ownedPerks.clear();
+			for (Perk p : PerkRegistry.all()) state.ownedPerks.add(p.id());
+			PerkRarityReroll.rerollOnChoice(null, null, state, perk("golden_rebirth"), RandomSource.create(1));
+			assertEquals(!enabled, state.ownedPerks.contains("sharedfate:swap_exempt"));
+		}
+	}
+
+	@Test void 판정하면_선택을_닫고_다시_열지_않는다() throws Exception {
+		run.start(Map.of(a, "A"), 1);
+		var ctor = Class.forName(PerkChoiceSession.class.getName() + "$State").getDeclaredConstructors()[0];
+		ctor.setAccessible(true);
+		var server = (MinecraftServer) blank(DedicatedServer.class);
+		var ticks = new ServerTickRateManager(server) {
+			boolean frozen;
+			@Override public void setFrozen(boolean value) { frozen = value; }
+		};
+		set(MinecraftServer.class, server, "tickRateManager", ticks);
+		for (String outcome : List.of("clear", "wipe", "abandoned", "reset")) {
+			run.result = null;
+			set(PerkChoiceSession.class, null, "state", ctor.newInstance(a, 5, false, 100));
+			ticks.setFrozen(true);
+			run.finish("test", "v", outcome, 2, null, 0, 1L, List.of());
+			OpsMode.enabled = false;
+			PerkChoiceSession.tick(null);
+			assertTrue(PerkChoiceSession.isActive());
+			OpsMode.enabled = true;
+			PerkManager.tick(server);
+			assertFalse(ticks.frozen, outcome);
+			assertFalse(PerkChoiceSession.isActive());
+			for (int i = 0; i < 40; i++) PerkManager.tick(server);
+			assertEquals(PerkManager.OpenResult.NOTHING_PENDING, PerkManager.openOffer(null));
+		}
+	}
+}
