@@ -26,6 +26,10 @@ public final class RunProgressState {
 	}
 
 	public static RunProgressState loadOrCreate(Path file) throws IOException {
+		return loadOrCreate(file, false);
+	}
+
+	public static RunProgressState loadOrCreate(Path file, boolean ops) throws IOException {
 		RunProgressState state = null;
 		if (Files.exists(file)) {
 			try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
@@ -35,8 +39,9 @@ public final class RunProgressState {
 		}
 		if (state == null) {
 			state = firstRun();
+			if (ops) state.runNumber = 0;
 		}
-		state.sanitize();
+		state.sanitize(ops);
 		state.save(file);
 		return state;
 	}
@@ -87,9 +92,9 @@ public final class RunProgressState {
 		}
 	}
 
-	private void sanitize() {
-		if (runNumber < 1) {
-			runNumber = 1;
+	private void sanitize(boolean ops) {
+		if (runNumber < (ops ? 0 : 1)) {
+			runNumber = ops ? 0 : 1;
 		}
 		if (!PLAYING.equals(status) && !VICTORY.equals(status)) {
 			status = PLAYING;

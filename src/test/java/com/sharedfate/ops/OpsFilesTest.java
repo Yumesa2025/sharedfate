@@ -83,7 +83,7 @@ class OpsFilesTest {
 		rejected("invalid.id", valid("invalid.id", 0).toString(), 3, true);
 		rejected("other", valid("mismatch", 0).toString(), 3, true);
 		rejected("expired", valid("expired", 600001).toString(), 3, true);
-		rejected("disabled", valid("disabled", 0).toString(), 3, false);
+		assertTrue(Files.readString(files.inbox.resolve("rejected/expired.json.reason.txt")).contains("600초"));
 		rejected("limit", valid("limit", 0).toString(), 1, true);
 		int n = 0;
 		for (Object value : List.of(2, "1", "fate2", "2026-12-21T09:30:00+00:00", "badZ",
@@ -121,5 +121,16 @@ class OpsFilesTest {
 		assertTrue(status.get("run_id").isJsonNull());
 		assertEquals(7, status.size());
 		assertEquals("2026-12-21T09:30:30.000Z", status.get("updated_at").getAsString());
+	}
+
+	@Test void 설정_오류와_진행_중에는_배정을_보존한다() throws IOException {
+		Path file = files.inbox.resolve("next.json");
+		Files.writeString(file, valid("next", 0).toString());
+		assertTrue(files.hasPending());
+		assertNull(files.poll(NOW, 3, false));
+		assertTrue(Files.exists(file));
+		assertEquals("unavailable", OpsRun.status(null, false, "s", "v", NOW, false).state());
+		assertEquals("next", files.poll(NOW, 3, true).id());
+		assertFalse(files.hasPending());
 	}
 }

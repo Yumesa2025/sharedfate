@@ -16,17 +16,21 @@ final class OpsRun {
 	record Player(UUID uuid, String name, double damage_taken, String last_damage_source,
 			boolean online_at_end, String left_at) {}
 	record Result(int schema_version, String run_id, String instance, String sharedfate_version,
-			int sharedfate_run_number, String outcome, boolean counted, List<UUID> assigned,
+			Integer sharedfate_run_number, String outcome, boolean counted, List<UUID> assigned,
 			List<UUID> started_with, Set<UUID> turned_away, String assigned_at, String started_at,
 			String ended_at, Long duration_ms, End ended_by, boolean dragon_killed,
 			boolean dragon_trial_reached, Set<String> dimensions_reached, int team_level,
-			Long world_seed, List<Perk> perks, List<Player> per_player) {}
+			Long world_seed, List<Perk> perks, List<Player> per_player) {
+		boolean resetWorld() { return !"cancelled".equals(outcome); }
+	}
 	record Status(int schema_version, String instance, String state, String run_id,
 			List<UUID> members, String sharedfate_version, String updated_at) {}
 
 	final OpsFiles.Assignment assignment;
 	final int number;
-	long assignedAt;
+	final long assignedAt;
+	Long lastOnline;
+	Map<UUID, Long> lastSeen;
 	Long startedAt;
 	List<UUID> started = List.of();
 	Set<UUID> turnedAway = new LinkedHashSet<>();
@@ -52,11 +56,18 @@ final class OpsRun {
 		started = assignment.members().stream().filter(online::containsKey).toList();
 		if (started.isEmpty()) throw new IllegalStateException("시작 인원 없음");
 		startedAt = now;
+		lastSeen = new HashMap<>();
+		seen(now);
 		for (UUID id : started) names.put(id, online.get(id));
 	}
 
 	static Status status(OpsRun run, boolean ending, String instance, String version, long now) {
-		String phase = ending ? "ending" : run == null ? "idle" : run.startedAt == null ? "waiting" : "running";
+		return status(run, ending, instance, version, now, true);
+	}
+
+	static Status status(OpsRun run, boolean ending, String instance, String version, long now, boolean available) {
+		String phase = ending ? "ending" : !available ? "unavailable"
+				: run == null ? "idle" : run.startedAt == null ? "waiting" : "running";
 		List<UUID> allowed = switch (phase) {
 			case "waiting" -> run.assignment.members();
 			case "running" -> run.started;
@@ -71,10 +82,37 @@ final class OpsRun {
 		List<Player> players = started.stream().map(id -> new Player(id, names.get(id),
 				damage.getOrDefault(id, 0.0), sources.get(id), !left.containsKey(id),
 				left.containsKey(id) ? timestamp(left.get(id)) : null)).toList();
-		result = new Result(1, id(), instance, version, number, outcome, startedAt != null,
+		result = new Result(1, id(), instance, version, startedAt == null ? null : number, outcome,
+				startedAt != null && !"reset".equals(outcome),
 				assignment.members(), started, Set.copyOf(turnedAway), timestamp(assignedAt),
 				startedAt == null ? null : timestamp(startedAt), timestamp(end),
 				startedAt == null ? null : end - startedAt, by, outcome.equals("clear"),
 				trial, new LinkedHashSet<>(dimensions), level, seed, perks, players);
+	}
+
+	void seen(long now) {
+		for (UUID id : started) if (!left.containsKey(id)) {
+			lastSeen.put(id, now);
+			lastOnline = now;
+		}
+	}
+
+	void depart(UUID id, long now) {
+		seen(now);
+		left.put(id, now);
+		lastLeft = id;
+	}
+
+	void restoreOffline() {
+		// 이전 형식의 저장 파일에는 접속 표본이 없다.
+		if (lastSeen == null) lastSeen = new HashMap<>();
+		if (lastOnline == null) lastOnline = left.values().stream().max(Long::compare).orElse(startedAt);
+		for (UUID id : started) left.putIfAbsent(id, lastSeen.getOrDefault(id, lastOnline));
+	}
+
+	End abandonedBy() { return lastLeft == null ? null : new End(lastLeft, null); }
+
+	boolean waitForCelebration(boolean playing, boolean empty) {
+		return playing && !empty && "clear".equals(result.outcome());
 	}
 }
