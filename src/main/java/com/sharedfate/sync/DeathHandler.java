@@ -22,6 +22,8 @@ public final class DeathHandler {
 	private static final Set<UUID> SUPPRESSED_DROPS = new HashSet<>();
 	private static final Set<UUID> CASCADING_TEAMS = new HashSet<>();
 
+	private static boolean mirrorDeath;
+
 	private DeathHandler() {
 	}
 
@@ -60,6 +62,7 @@ public final class DeathHandler {
 		StatMirror.suppressTeamForCurrentTick(team.teamId());
 		StatMirror.captureExperienceBeforeDeath(server, team, state);
 		StatMirror.captureDamageBeforeDeath(server, team);
+		com.sharedfate.ops.OpsServer.wipe(dead.getUUID(), source, mirrorDeath);
 		StatMirror.forgetTeam(team);
 		try {
 			if (!keepInventory) {
@@ -120,6 +123,11 @@ public final class DeathHandler {
 			return;
 		}
 		ServerPlayer primary = online.getFirst();
-		primary.kill(primary.level());
+		mirrorDeath = true;
+		try {
+			primary.kill(primary.level());
+		} finally {
+			mirrorDeath = false;
+		}
 	}
 }

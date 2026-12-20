@@ -57,6 +57,14 @@ public final class ShareTeamCommand {
 	 */
 	public static final String ALIAS = "st";
 
+	private static boolean canManage(CommandSourceStack source) {
+		if (!com.sharedfate.ops.OpsMode.enabled || source.getPlayer() == null
+				|| source.getServer().getPlayerList().isOp(
+						new net.minecraft.server.players.NameAndId(source.getPlayer().getGameProfile()))) return true;
+		source.sendFailure(Component.literal("운영 모드에서는 팀 명령을 사용할 수 없습니다."));
+		return false;
+	}
+
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher, SharedFateConfig config) {
 		LiteralCommandNode<CommandSourceStack> root = dispatcher.register(Commands.literal("shareteam")
 				.executes(ShareTeamCommand::openScreen)
@@ -373,6 +381,7 @@ public final class ShareTeamCommand {
 
 	private static int create(CommandContext<CommandSourceStack> context, SharedFateConfig config,
 			TeamCreationSettings chosen) throws CommandSyntaxException {
+		if (!canManage(context.getSource())) return 0;
 		ServerPlayer self = context.getSource().getPlayerOrException();
 		TeamManager manager = manager(context);
 
@@ -471,6 +480,7 @@ public final class ShareTeamCommand {
 
 	private static int invite(CommandContext<CommandSourceStack> context, SharedFateConfig config)
 			throws CommandSyntaxException {
+		if (!canManage(context.getSource())) return 0;
 		ServerPlayer self = context.getSource().getPlayerOrException();
 		ServerPlayer target = EntityArgument.getPlayer(context, "target");
 		TeamManager manager = manager(context);
@@ -568,6 +578,7 @@ public final class ShareTeamCommand {
 	}
 
 	private static int leave(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+		if (!canManage(context.getSource())) return 0;
 		ServerPlayer self = context.getSource().getPlayerOrException();
 		TeamManager manager = manager(context);
 		if (manager.teamOf(self.getUUID()) == null) {
@@ -605,6 +616,7 @@ public final class ShareTeamCommand {
 	}
 
 	private static int disband(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+		if (!canManage(context.getSource())) return 0;
 		ServerPlayer self = context.getSource().getPlayerOrException();
 		TeamManager manager = manager(context);
 		ShareTeam team = manager.teamOf(self.getUUID());
@@ -633,6 +645,7 @@ public final class ShareTeamCommand {
 	 */
 	private static int startPrompt(CommandContext<CommandSourceStack> context)
 			throws CommandSyntaxException {
+		if (!canManage(context.getSource())) return 0;
 		ServerPlayer self = context.getSource().getPlayerOrException();
 		TeamManager manager = manager(context);
 		ShareTeam team = manager.teamOf(self.getUUID());
@@ -674,6 +687,7 @@ public final class ShareTeamCommand {
 	/** {@code /shareteam start confirm} — 실제로 회차를 시작한다. 되돌릴 수 없다. */
 	private static int startRun(CommandContext<CommandSourceStack> context)
 			throws CommandSyntaxException {
+		if (!canManage(context.getSource())) return 0;
 		ServerPlayer self = context.getSource().getPlayerOrException();
 		GameStartManager.StartResult result =
 				GameStartManager.start(context.getSource().getServer(), self);
@@ -694,6 +708,7 @@ public final class ShareTeamCommand {
 	}
 
 	private static int disbandPrompt(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+		if (!canManage(context.getSource())) return 0;
 		ServerPlayer self = context.getSource().getPlayerOrException();
 		ShareTeam team = manager(context).teamOf(self.getUUID());
 		if (team == null) {

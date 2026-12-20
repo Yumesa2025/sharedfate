@@ -172,6 +172,7 @@ public final class DamageLedger {
 		if (player == null || source == null) {
 			return;
 		}
+		com.sharedfate.ops.OpsServer.source(player.getUUID(), source);
 		Entity attacker = source.getEntity();
 		noteSource(player.getUUID(), source.getMsgId(),
 				attacker == null ? "" : attacker.getName().getString());
@@ -226,6 +227,7 @@ public final class DamageLedger {
 		if (file == null || team == null || player == null || !Float.isFinite(damage) || damage <= 0.0F) {
 			return;
 		}
+		com.sharedfate.ops.OpsServer.damage(player.getUUID(), damage);
 		record(team.teamId(), team.name(), player.getUUID(), player.getPlainTextName(),
 				RunProgressManager.runNumber(), damage);
 	}

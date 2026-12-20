@@ -319,6 +319,7 @@ public final class GameStartManager {
 		manager.setDirty();
 		TeamBroadcaster.broadcast(server, team);
 		announce(team, state, online, requester);
+		com.sharedfate.ops.OpsServer.started(team, online);
 		SharedFateMod.LOGGER.info(
 				"[RUN] 게임 시작: team={} leader={} online={}/{}",
 				team.name(), requester.getPlainTextName(), online.size(), team.size());

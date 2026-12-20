@@ -87,7 +87,14 @@ process_pending_reset() {
 	header="$(sed -n '1p' "$MARKER_PATH")"
 	world_target="$(sed -n '2p' "$MARKER_PATH")"
 	extra="$(sed -n '3,$p' "$MARKER_PATH" | tr -d '[:space:]')"
-	[ "$header" = "$MARKER_HEADER" ] || die "표식 형식이 올바르지 않습니다: $MARKER_PATH"
+	if [ "$header" = "sharedfate-world-reset-v2" ]; then
+		local run_id LC_ALL=C
+		run_id="$(sed -n '3p' "$MARKER_PATH")"
+		[[ "$run_id" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || die "표식의 run_id 오류: $MARKER_PATH"
+		extra="$(sed -n '4,$=' "$MARKER_PATH")"
+	else
+		[ "$header" = "$MARKER_HEADER" ] || die "표식 형식이 올바르지 않습니다: $MARKER_PATH"
+	fi
 	[ -z "$extra" ] || die "표식에 줄이 더 있습니다: $MARKER_PATH"
 	[ -n "$world_target" ] || die "표식에 월드 경로가 없습니다: $MARKER_PATH"
 	case "$world_target" in
@@ -110,7 +117,10 @@ process_pending_reset() {
 	local current next
 	current="$(read_run_number)"
 	next="$((current + 1))"
-	write_run_state "$next"
+	# v2 회차 번호는 다음 배정을 받을 때 모드가 올린다.
+	if [ "$header" = "$MARKER_HEADER" ]; then
+		write_run_state "$next"
+	fi
 	rm -f "$MARKER_PATH" || die "표식을 지우지 못했습니다: $MARKER_PATH"
 	printf '[SharedFate] 월드 초기화 완료. %s회차 새 월드를 생성합니다.\n' "$next"
 }

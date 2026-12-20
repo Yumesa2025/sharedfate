@@ -88,6 +88,12 @@ public final class RunProgressManager {
 		return state != null && state.isVictory();
 	}
 
+	public static void assignmentNumber(int number) throws IOException {
+		if (state.runNumber() < number) state.advanceToNextRun();
+		if (state.runNumber() != number) throw new IOException("배정과 회차 번호가 다릅니다.");
+		state.save(stateFile);
+	}
+
 	public static int runNumber() {
 		return state == null ? 1 : state.runNumber();
 	}
@@ -121,7 +127,7 @@ public final class RunProgressManager {
 	public static void onDeath(LivingEntity entity, DamageSource source) {
 		if (!(entity instanceof EnderDragon dragon)
 				|| SharedFateMod.config == null
-				|| !SharedFateMod.config.dragonKillEndsRun
+				|| (!com.sharedfate.ops.OpsMode.enabled && !SharedFateMod.config.dragonKillEndsRun)
 				|| isVictory()) {
 			return;
 		}
@@ -148,6 +154,7 @@ public final class RunProgressManager {
 		SharedFateMod.LOGGER.info(
 				"[RUN] 드래곤 처치자 판정: outcome={} team={} killer={}",
 				resolved.outcome(), resolved.teamName(), resolved.killer());
+		com.sharedfate.ops.OpsServer.clear(resolved.killer());
 		declareVictory(server, winningTeam, killer, winningName);
 	}
 

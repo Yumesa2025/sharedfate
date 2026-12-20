@@ -120,7 +120,7 @@ public final class WorldResetCoordinator {
 	}
 
 	public static void request(MinecraftServer server, ShareTeam team) {
-		if (SharedFateMod.config == null || !SharedFateMod.config.resetWorldOnTeamDeath
+		if (com.sharedfate.ops.OpsMode.enabled || SharedFateMod.config == null || !SharedFateMod.config.resetWorldOnTeamDeath
 				|| RunProgressManager.isVictory()) {
 			return;
 		}
@@ -146,7 +146,7 @@ public final class WorldResetCoordinator {
 	 * 「카운트다운 동안 멈추는 것」에 적어 뒀다.
 	 */
 	public static boolean countingDown() {
-		return pendingServer != null && ticksRemaining > 0;
+		return pendingServer != null && ticksRemaining > 0 || com.sharedfate.ops.OpsServer.decided();
 	}
 
 	/**
@@ -282,6 +282,21 @@ public final class WorldResetCoordinator {
 			throw new IllegalArgumentException("월드 폴더는 서버 루트 바로 아래여야 합니다: " + world);
 		}
 		return world;
+	}
+
+	public static void finishOps(MinecraftServer server, String runId) throws IOException {
+		Path root = server.getServerDirectory();
+		Path world = validateWorldDirectory(root, server.getWorldPath(LevelResource.ROOT));
+		if (Files.isSymbolicLink(world) || !Files.isDirectory(world)) throw new IOException("월드 경로 오류: " + world);
+		Files.writeString(markerFile(root), markerContents(world, runId), StandardCharsets.UTF_8,
+				StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+		DragonTrialManager.discardForWorldReset(server);
+		server.halt(false);
+	}
+
+	static String markerContents(Path worldDirectory, String runId) {
+		if (!runId.matches("[A-Za-z0-9_-]{1,64}")) throw new IllegalArgumentException("run_id 오류");
+		return "sharedfate-world-reset-v2\n" + worldDirectory.toAbsolutePath().normalize() + "\n" + runId + "\n";
 	}
 
 	static String markerContents(Path worldDirectory) {
