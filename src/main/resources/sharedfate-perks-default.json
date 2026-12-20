@@ -721,6 +721,7 @@
     },
     {
       "id": "sharedfate:shifting_home",
+      "min_players": 2,
       "icon": "minecraft:ender_pearl",
       "name": "본진이 바뀐다",
       "description": "팀원 위치가 바뀔 때 3초간 무적이 됩니다(다른 무적과 시간이 합쳐집니다). 대신 위치 교환 주기가 1분으로 고정됩니다.",
@@ -747,6 +748,7 @@
     },
     {
       "id": "sharedfate:rooted_feet",
+      "min_players": 2,
       "icon": "minecraft:mangrove_roots",
       "name": "뿌리내린 발",
       "description": "팀원 위치가 바뀌지 않습니다.",
@@ -844,6 +846,7 @@
     },
     {
       "id": "sharedfate:king_and_subjects",
+      "min_players": 2,
       "icon": "minecraft:golden_helmet",
       "name": "제왕과 신하",
       "description": "이 증강을 고른 사람의 공격력이 100% 증가하고 받는 피해가 ×0.8 이 됩니다. 대신 나머지 팀원은 공격력이 15% 감소합니다.",
@@ -1779,6 +1782,7 @@
     },
     {
       "id": "sharedfate:swap_bomb",
+      "min_players": 2,
       "icon": "minecraft:tnt",
       "name": "폭발 교환",
       "description": "다음 위치 교환까지 남은 시간이 화면 왼쪽 위에 보입니다. 대신 비운 자리에서 0.5초 뒤 큰 폭발이 납니다(참여자는 잠시 면역, 블록은 안 부서짐).",
@@ -1798,6 +1802,7 @@
     },
     {
       "id": "sharedfate:shared_pickaxe",
+      "min_players": 2,
       "icon": "minecraft:stone_pickaxe",
       "name": "전속 광부",
       "description": "이 증강을 고른 사람의 채굴 속도가 5배가 됩니다. 대신 나머지 팀원은 채굴 속도가 15% 감소합니다.",
@@ -1936,6 +1941,7 @@
     },
     {
       "id": "sharedfate:staggered_swap",
+      "min_players": 2,
       "icon": "minecraft:comparator",
       "name": "본진이 바뀔까?",
       "description": "위치 교환 시점마다 50% 확률로 교환이 일어나지 않습니다. 그래도 교환 때 받는 효과는 그대로 받습니다.",
@@ -1953,6 +1959,7 @@
     },
     {
       "id": "sharedfate:rally_point",
+      "min_players": 2,
       "icon": "minecraft:campfire",
       "name": "정거장",
       "description": "위치가 바뀔 때 전원이 무작위로 뽑힌 한 명의 자리로 모였다가 15초 뒤 제자리로 돌아갑니다.",
@@ -1969,6 +1976,7 @@
     },
     {
       "id": "sharedfate:paired_mining",
+      "min_players": 2,
       "icon": "minecraft:copper_pickaxe",
       "name": "공명",
       "description": "팀원과 같은 종류 블록을 캐면 둘 다 성급함 III 을 5초 얻습니다.",
@@ -2156,6 +2164,7 @@
     },
     {
       "id": "sharedfate:rally_shard",
+      "min_players": 2,
       "icon": "minecraft:echo_shard",
       "name": "소집의 조각",
       "description": "「소집의 조각」을 얻습니다. 우클릭하면 팀원 전원이 3초 뒤 내 자리로 끌려오고 교환 효과가 납니다(4분, 팀 공유).",
@@ -2262,6 +2271,7 @@
     },
     {
       "id": "sharedfate:swap_exempt",
+      "min_players": 2,
       "icon": "minecraft:ender_pearl",
       "name": "열외",
       "description": "이 증강을 고른 사람은 위치 교환에서 빠집니다. 그리고 팀원 위치가 바뀔 때마다 10초간 이동 속도가 30% 빨라집니다.",

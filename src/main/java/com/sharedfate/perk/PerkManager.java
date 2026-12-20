@@ -85,6 +85,7 @@ public final class PerkManager {
 		// 강제 선택 세션은 제한시간을 세야 하므로 감지 주기와 무관하게 매 틱 돌린다.
 		// 시간이 멈춰 있어도 tickServer 는 그대로 도니 이 카운트다운은 절대 멈추지 않는다.
 		PerkChoiceSession.tick(server);
+		if (PerkChoiceSession.decided()) return;
 
 		if (++tickCounter < CHECK_INTERVAL_TICKS) {
 			return;
@@ -155,7 +156,7 @@ public final class PerkManager {
 					silverBlocked, prismBoost, random);
 			// 팀 설정을 못 채우는 증강은 후보에서 뺀다 — 위치 교환을 끈 팀에게 교환 증강이
 			// 뜨면 골라도 아무 일이 없는 죽은 카드가 된다.
-			List<String> options = PerkDraft.drawFor(rarity, milestone, PerkRegistry.all(),
+			List<String> options = PerkDraft.drawFor(rarity, milestone, PerkRegistry.candidates(state),
 					claimed, List.of(), PerkSwapRules.satisfiedRequirements(state),
 					random, PerkDraft.optionCount(rarity), silverBlocked,
 					collectingTypes(state.ownedPerks), focusPercent());
@@ -317,7 +318,7 @@ public final class PerkManager {
 			return;
 		}
 		refreshPlayer(player);
-		if (!state.perksEnabled) {
+		if (PerkChoiceSession.decided() || !state.perksEnabled) {
 			return;
 		}
 		if (assignMissingChoosers(server, team, state)) {
@@ -339,6 +340,7 @@ public final class PerkManager {
 		// 다시 들어오면 refreshPlayer 가 처음부터 다시 붙인다.
 		PerkSetEffects.forget(player.getUUID());
 		PerkStatusStack.forget(player.getUUID());
+		if (PerkChoiceSession.decided()) return;
 		// 잠깐 건 속성 수정자는 저장되지 않지만 예약은 남는다. 남겨 두면 다시 들어온 뒤 첫 발동이
 		// 「이미 걸려 있다」로 보여 아무것도 붙지 않는다.
 		TimedPerkEffects.revokeAll(player);
@@ -385,6 +387,7 @@ public final class PerkManager {
 	// ------------------------------------------------------------------ 선택창
 
 	public static OpenResult openOffer(ServerPlayer player) {
+		if (PerkChoiceSession.decided()) return OpenResult.NOTHING_PENDING;
 		MinecraftServer server = player.level().getServer();
 		if (server == null) {
 			return OpenResult.NO_TEAM;
@@ -469,6 +472,7 @@ public final class PerkManager {
 	 * 이미 보유했는지를 모두 서버에서 다시 확인한다. 지연·재전송된 패킷은 조용히 무시한다.
 	 */
 	public static void applyChoice(ServerPlayer player, int milestone, String perkId) {
+		if (PerkChoiceSession.decided()) return;
 		MinecraftServer server = player.level().getServer();
 		if (server == null) {
 			return;
@@ -545,6 +549,7 @@ public final class PerkManager {
 	 * </ul>
 	 */
 	public static void applyReroll(ServerPlayer player, int milestone) {
+		if (PerkChoiceSession.decided()) return;
 		MinecraftServer server = player.level().getServer();
 		if (server == null) {
 			return;
@@ -595,7 +600,7 @@ public final class PerkManager {
 		// 번꼴로 방금 본 카드가 그대로 돌아와, 다시 뽑기를 쓰고도 안 쓴 것처럼 보인다.
 		// 「되도록」이라 남은 후보가 3개 미만이면 뺐던 것에서 마저 채운다.
 		// 직전 한 번만 피하므로 두 번 이상 다시 뽑으면 그전 것은 다시 나올 수 있다.
-		List<String> options = PerkDraft.drawFor(rarity, milestone, PerkRegistry.all(),
+		List<String> options = PerkDraft.drawFor(rarity, milestone, PerkRegistry.candidates(state),
 				state.ownedPerks, offer.optionIds(),
 				PerkSwapRules.satisfiedRequirements(state), random, PerkDraft.optionCount(rarity),
 				silverOffersBlocked(state), collectingTypes(state.ownedPerks), focusPercent());
@@ -645,7 +650,7 @@ public final class PerkManager {
 		if (blocked && rarity == PerkRarity.SILVER) {
 			rarity = PerkRarity.GOLD;
 		}
-		List<String> options = PerkDraft.drawFor(rarity, milestone, PerkRegistry.all(),
+		List<String> options = PerkDraft.drawFor(rarity, milestone, PerkRegistry.candidates(state),
 				state.ownedPerks, offer.optionIds(), PerkSwapRules.satisfiedRequirements(state),
 				server.overworld().getRandom(), PerkDraft.optionCount(rarity), blocked,
 				collectingTypes(state.ownedPerks), focusPercent());
@@ -678,6 +683,7 @@ public final class PerkManager {
 	 */
 	static @Nullable String applyVotedChoice(MinecraftServer server, UUID teamId, int milestone,
 			@Nullable String perkId, boolean byRoulette) {
+		if (PerkChoiceSession.decided()) return null;
 		if (server == null) {
 			return null;
 		}
@@ -719,6 +725,7 @@ public final class PerkManager {
 	 * 선택권으로 다시 얼어붙어 영원히 빠져나오지 못한다.
 	 */
 	static void applyRandomChoice(MinecraftServer server, UUID teamId, int milestone) {
+		if (PerkChoiceSession.decided()) return;
 		if (server == null) {
 			return;
 		}
@@ -865,7 +872,7 @@ public final class PerkManager {
 				rarity = PerkRarity.GOLD;
 			}
 			List<String> options = PerkDraft.drawFor(rarity, offer.milestone(),
-					PerkRegistry.all(), state.ownedPerks, List.of(),
+					PerkRegistry.candidates(state), state.ownedPerks, List.of(),
 					PerkSwapRules.satisfiedRequirements(state), random,
 					PerkDraft.optionCount(rarity), blocked,
 					collectingTypes(state.ownedPerks), focusPercent());

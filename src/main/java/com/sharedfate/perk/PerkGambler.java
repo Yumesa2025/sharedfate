@@ -101,7 +101,7 @@ public final class PerkGambler {
 	private static List<Perk> eligiblePool(TeamState state) {
 		Set<String> seen = new HashSet<>();
 		List<Perk> pool = new ArrayList<>();
-		for (Perk candidate : PerkRegistry.all()) {
+		for (Perk candidate : PerkRegistry.candidates(state)) {
 			if (candidate == null || candidate.id() == null) {
 				continue;
 			}

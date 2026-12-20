@@ -207,6 +207,15 @@ class TeamRosterStoreTest {
 
 		List<ItemStack> loaded = TeamRosterStore.load(file).getFirst().legacyGear();
 		assertEquals(2, loaded.size());
+		com.sharedfate.ops.OpsMode.enabled = true;
+		try {
+			assertTrue(TeamRosterStore.load(file).getFirst().legacyGear().isEmpty());
+			TeamRosterStore.save(file, List.of(new TeamRosterStore.RestoredTeam(
+					team, true, 20.0F, 0, false, false, List.of(pickaxe))));
+		} finally {
+			com.sharedfate.ops.OpsMode.enabled = false;
+		}
+		assertTrue(TeamRosterStore.load(file).getFirst().legacyGear().isEmpty());
 		assertTrue(loaded.get(0).is(Items.DIAMOND_PICKAXE));
 		assertTrue(loaded.get(1).is(Items.DIAMOND_HELMET));
 		assertTrue(Files.readString(file, StandardCharsets.UTF_8).contains(CURRENT_FORMAT));

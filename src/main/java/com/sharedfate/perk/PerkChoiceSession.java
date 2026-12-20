@@ -100,6 +100,10 @@ public final class PerkChoiceSession {
 	/** 테스트가 제한시간을 줄일 수 있게 열어 둔 값. 평소에는 {@link #TIMEOUT_TICKS} 이다. */
 	private static int timeoutTicks = TIMEOUT_TICKS;
 
+	static boolean decided() {
+		return com.sharedfate.ops.OpsMode.enabled && com.sharedfate.ops.OpsServer.decided();
+	}
+
 	private PerkChoiceSession() {
 	}
 
@@ -273,6 +277,7 @@ public final class PerkChoiceSession {
 	 * </ul>
 	 */
 	public static void castVote(ServerPlayer player, int milestone, String target) {
+		if (decided()) return;
 		State current = state;
 		if (player != null && current != null && current.prep != null) {
 			// 「드래곤전 대비」 투표는 같은 C2S 묶음을 쓴다. 이쪽은 제안이 아니라 결정이다.
@@ -507,6 +512,7 @@ public final class PerkChoiceSession {
 	 * @return 실제로 세션을 열었으면 true
 	 */
 	public static boolean begin(MinecraftServer server, ShareTeam team, TeamState teamState) {
+		if (decided()) return false;
 		if (server == null || team == null || teamState == null || state != null) {
 			return false;
 		}
@@ -602,6 +608,10 @@ public final class PerkChoiceSession {
 	 * 그래서 제한시간은 무슨 일이 있어도 흘러간다.
 	 */
 	public static void tick(MinecraftServer server) {
+		if (decided()) {
+			finish(server, "운영 회차 판정으로 증강 선택을 종료합니다.");
+			return;
+		}
 		State current = state;
 		if (server == null || current == null) {
 			return;
@@ -814,6 +824,7 @@ public final class PerkChoiceSession {
 	 * 선택 권한이 실제로 바뀌는 자리에서만 그 값을 치를 만하다.
 	 */
 	public static void refreshAudience(MinecraftServer server) {
+		if (decided()) return;
 		State current = state;
 		if (server == null || current == null) {
 			return;
@@ -891,6 +902,7 @@ public final class PerkChoiceSession {
 	 * 그 한 번이 「나는 아직 이걸 원한다」는 뜻이 된다.
 	 */
 	public static void onMemberJoined(MinecraftServer server, ServerPlayer player) {
+		if (decided()) return;
 		State current = state;
 		if (server == null || current == null || player == null) {
 			return;

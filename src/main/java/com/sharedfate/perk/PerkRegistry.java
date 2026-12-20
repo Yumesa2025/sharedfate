@@ -5,6 +5,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.sharedfate.SharedFateMod;
+import com.sharedfate.ops.OpsMode;
+import com.sharedfate.ops.OpsServer;
+import com.sharedfate.team.TeamState;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -40,6 +43,7 @@ import java.util.Optional;
  * 깨졌으면 읽을 수 있는 것만으로 시작한다. 잘못된 증강 하나가 서버를 멈추면 안 된다.
  */
 public final class PerkRegistry {
+
 	/**
 	 * 예전에 설정 폴더에 만들어 두던 증강 정의 파일 이름.
 	 *
@@ -52,7 +56,13 @@ public final class PerkRegistry {
 
 	private static final Map<String, Perk> PERKS = new LinkedHashMap<>();
 	private static final Map<String, PerkEffect> CUSTOM_HANDLERS = new HashMap<>();
+	private static final Map<String, Integer> MIN_PLAYERS = new HashMap<>();
 	private static boolean loaded;
+
+	private static void clearDefinitions() {
+		PERKS.clear();
+		MIN_PLAYERS.clear();
+	}
 
 	private PerkRegistry() {
 	}
@@ -64,7 +74,7 @@ public final class PerkRegistry {
 	 * 일어날 수 없다. custom 핸들러 등록은 그대로 유지된다.
 	 */
 	public static synchronized void loadBundled() {
-		PERKS.clear();
+		clearDefinitions();
 		// 대가 표시는 효과 객체의 신원으로 걸려 있다. 정의를 다시 읽으면 객체가 통째로 새로
 		// 만들어지므로 옛 표시는 아무도 가리키지 않는 쓰레기가 된다.
 		PerkDrawbacks.clear();
@@ -82,7 +92,7 @@ public final class PerkRegistry {
 		} catch (Exception error) {
 			SharedFateMod.LOGGER.error("기본 증강 풀을 읽지 못해 빈 풀로 시작합니다: {}",
 					DEFAULT_RESOURCE, error);
-			PERKS.clear();
+			clearDefinitions();
 		}
 	}
 
@@ -98,7 +108,7 @@ public final class PerkRegistry {
 	 * <p>파일이 없어도 <b>만들지 않는다.</b> 빈 풀로 시작할 뿐이다.
 	 */
 	public static synchronized void load(Path configDir) {
-		PERKS.clear();
+		clearDefinitions();
 		PerkDrawbacks.clear();
 		loaded = true;
 
@@ -118,7 +128,7 @@ public final class PerkRegistry {
 			readInto(root, file.toString());
 		} catch (Exception error) {
 			SharedFateMod.LOGGER.warn("증강 정의 파일을 읽지 못해 빈 풀로 시작합니다: {}", file, error);
-			PERKS.clear();
+			clearDefinitions();
 		}
 	}
 
@@ -130,6 +140,19 @@ public final class PerkRegistry {
 	/** 읽어 둔 증강 전체. 파일에 적힌 순서를 지킨다. */
 	public static synchronized List<Perk> all() {
 		return List.copyOf(PERKS.values());
+	}
+
+	/** 운영 회차의 일반 후보와 덤에 같은 제한을 건다. 일반 서버에서는 각 추첨의 기존 규칙을 따른다. */
+	public static synchronized List<Perk> candidates(TeamState state) {
+		if (!OpsMode.enabled) return all();
+		// 드래곤 체력과 같은 시작 명단을 쓴다. 중간에 접속을 끊어도 인원은 그대로다.
+		int players = OpsServer.dragonPartySize(0);
+		var satisfied = PerkSwapRules.satisfiedRequirements(state);
+		return PERKS.values().stream()
+				.filter(perk -> !perk.id().equals("sharedfate:legacy"))
+				.filter(perk -> players >= MIN_PLAYERS.getOrDefault(perk.id(), 0))
+				.filter(perk -> perk.requirementMet(satisfied))
+				.toList();
 	}
 
 	/** custom 효과가 위임할 Java 핸들러를 등록한다. */
@@ -160,7 +183,7 @@ public final class PerkRegistry {
 
 	/** 증강과 핸들러를 모두 비운다. 테스트에서 상태를 격리하는 용도다. */
 	public static synchronized void clear() {
-		PERKS.clear();
+		clearDefinitions();
 		CUSTOM_HANDLERS.clear();
 		PerkDrawbacks.clear();
 		loaded = false;
@@ -193,6 +216,11 @@ public final class PerkRegistry {
 			if (PERKS.putIfAbsent(perk.id(), perk) != null) {
 				SharedFateMod.LOGGER.warn("증강 id 가 중복돼 나중 것을 버립니다: {}", perk.id());
 				skipped++;
+				continue;
+			}
+			JsonElement minimum = element.getAsJsonObject().get("min_players");
+			if (minimum != null && minimum.isJsonPrimitive() && minimum.getAsJsonPrimitive().isNumber()) {
+				MIN_PLAYERS.put(perk.id(), minimum.getAsInt());
 			}
 		}
 		SharedFateMod.LOGGER.info("증강 {}개를 읽었습니다 (건너뜀 {}개)", PERKS.size(), skipped);
