@@ -30,7 +30,9 @@ class OpsPregeneratorTest implements OpsPregenerator.Requests {
 	}
 
 	@Test void 반경이_0이면_요청하지_않는다() {
-		new OpsPregenerator(center, 0, this).tick();
+		var generator = new OpsPregenerator(center, 0, this);
+		generator.tick();
+		assertFalse(generator.running());
 		assertTrue(seen.isEmpty());
 	}
 
@@ -40,6 +42,7 @@ class OpsPregeneratorTest implements OpsPregenerator.Requests {
 		generator.tick();
 		assertEquals(16, seen.size());
 		generator.stop();
+		assertFalse(generator.running());
 		generator.tick();
 		assertTrue(active.isEmpty());
 		assertEquals(16, seen.size());
@@ -48,6 +51,7 @@ class OpsPregeneratorTest implements OpsPregenerator.Requests {
 	@Test void 동시_16개로_스폰_정사각형을_한_번씩_생성한다() {
 		var generator = new OpsPregenerator(center, 2, this);
 		generator.tick();
+		assertTrue(generator.running());
 		active.values().iterator().next().complete(null);
 		generator.tick();
 		assertEquals(17, seen.size());
@@ -58,6 +62,7 @@ class OpsPregeneratorTest implements OpsPregenerator.Requests {
 		}
 		assertTrue(active.isEmpty());
 		assertEquals(25, seen.size());
+		assertFalse(generator.running());
 		for (int x = -7; x <= -3; x++)
 			for (int z = 5; z <= 9; z++) assertTrue(seen.contains(new ChunkPos(x, z)));
 	}
@@ -67,6 +72,7 @@ class OpsPregeneratorTest implements OpsPregenerator.Requests {
 		generator.tick();
 		active.values().iterator().next().completeExceptionally(new IllegalStateException());
 		generator.tick();
+		assertFalse(generator.running());
 		assertTrue(active.isEmpty());
 		generator.tick();
 		assertEquals(16, seen.size());

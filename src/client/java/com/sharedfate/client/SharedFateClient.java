@@ -43,6 +43,7 @@ import com.sharedfate.net.PerkSetSyncPayload;
 import com.sharedfate.net.PerkSyncPayload;
 import com.sharedfate.net.PerkVoteSyncPayload;
 import com.sharedfate.net.SelectedSlotPayload;
+import com.sharedfate.net.SelectedSlotC2SPayload;
 import com.sharedfate.net.SharedFateNetworking;
 import com.sharedfate.net.TeamSyncPayload;
 import com.sharedfate.net.TeamWipePayload;
@@ -225,6 +226,9 @@ public class SharedFateClient implements ClientModInitializer {
 		registerPlay(TrialTimersPayload.TYPE,
 				(payload, context) -> context.client().execute(() -> ClientTrialTimers.update(payload)));
 
+		// 프록시가 악수 뒤 설정 단계를 재사용하면 라이브로 돌아갈 때 INIT이 생략된다.
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
+				onPlayJoin(ClientPlayNetworking.canSend(SelectedSlotC2SPayload.TYPE)));
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> resetConnection());
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			if (!ClientModGate.active()) return;
@@ -309,6 +313,10 @@ public class SharedFateClient implements ClientModInitializer {
 				.getModContainer(SharedFateMod.MOD_ID)
 				.map(container -> container.getMetadata().getVersion().getFriendlyString())
 				.orElse("");
+	}
+
+	static void onPlayJoin(boolean canReportSlot) {
+		if (ClientModGate.active() && !canReportSlot) resetConnection();
 	}
 
 	private static void resetConnection() {

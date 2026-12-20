@@ -109,6 +109,11 @@ public final class OpsServer {
 		});
 	}
 
+	public static boolean pregenerating(MinecraftServer server) {
+		return active != null && active.server == server
+				&& active.pregenerator != null && active.pregenerator.running();
+	}
+
 	private void tick() {
 		long now = elapsed();
 		if (halted) return;
