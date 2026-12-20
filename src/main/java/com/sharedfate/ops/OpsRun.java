@@ -24,7 +24,16 @@ final class OpsRun {
 		boolean resetWorld() { return !"cancelled".equals(outcome); }
 	}
 	record Status(int schema_version, String instance, String state, String run_id,
-			List<UUID> members, String sharedfate_version, String updated_at) {}
+			List<UUID> members, List<UUID> started_members, String started_at,
+			String sharedfate_version, String updated_at) {
+		List<UUID> allowed() {
+			return switch (state) {
+				case "waiting" -> members;
+				case "running" -> started_members;
+				default -> List.of();
+			};
+		}
+	}
 
 	final OpsFiles.Assignment assignment;
 	final int number;
@@ -68,14 +77,12 @@ final class OpsRun {
 	}
 
 	static Status status(OpsRun run, boolean ending, String instance, String version, long now, boolean available) {
-		String phase = ending ? "ending" : !available ? "unavailable"
-				: run == null ? "idle" : run.startedAt == null ? "waiting" : "running";
-		List<UUID> allowed = switch (phase) {
-			case "waiting" -> run.assignment.members();
-			case "running" -> run.started;
-			default -> List.of();
-		};
-		return new Status(1, instance, phase, run == null ? null : run.id(), allowed, version, timestamp(now));
+		if (!available || run == null)
+			return new Status(1, instance, available ? "idle" : "unavailable", null,
+					List.of(), List.of(), null, version, timestamp(now));
+		String phase = run.startedAt == null ? "waiting" : ending ? "ending" : "running";
+		return new Status(1, instance, phase, run.id(), run.assignment.members(), run.started,
+				run.startedAt == null ? null : timestamp(run.startedAt), version, timestamp(now));
 	}
 
 	void finish(String instance, String version, String outcome, long end, End by,

@@ -1,13 +1,14 @@
 package com.sharedfate.ops;
 
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonElement;
 import com.sharedfate.SharedFateMod;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
-import java.time.Instant;
+import java.time.DateTimeException;
 import java.time.OffsetDateTime;
 import java.util.*;
 import static com.sharedfate.ops.OpsConfig.JSON;
@@ -73,39 +74,75 @@ final class OpsFiles {
 		else Files.move(tmp, path, ATOMIC_MOVE, REPLACE_EXISTING);
 	}
 
-	private static String string(JsonElement value) {
-		if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString())
-			throw new IllegalArgumentException("문자열 형식 오류");
-		return value.getAsString();
+	private record Reason(int schema_version, String run_id, String file, String code, String message,
+			String rejected_at) {}
+
+	private static final class Rejection extends IllegalArgumentException {
+		final String code;
+
+		Rejection(String code, String message) {
+			super(message);
+			this.code = code;
+		}
 	}
 
-	Assignment parse(Path path, int max) throws IOException {
-		String text = Files.readString(path);
-		if (text.startsWith("\uFEFF")) throw new IllegalArgumentException("BOM 형식 오류");
-		JsonObject json = JSON.fromJson(text, JsonObject.class);
-		if (json == null || !"1".equals(String.valueOf(json.get("schema_version"))))
-			throw new IllegalArgumentException("schema_version 오류");
+	private static String string(JsonElement value) {
+		return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()
+				? value.getAsString() : null;
+	}
+
+	private static JsonObject read(Path path) throws IOException {
+		try {
+			String text = Files.readString(path);
+			if (!text.startsWith("\uFEFF")) {
+				JsonObject json = JSON.fromJson(text, JsonObject.class);
+				if (json != null) return json;
+			}
+		} catch (JsonParseException | java.nio.charset.MalformedInputException e) {
+			// 읽기 권한 등 입출력 오류는 거절하지 않고 다음에 다시 시도한다.
+		}
+		throw new Rejection("parse_error", "배정 파일은 BOM 없는 UTF-8 JSON 객체여야 합니다.");
+	}
+
+	private Assignment parse(Path path, JsonObject json, int max) {
+		var schema = json.get("schema_version");
+		if (schema == null || !schema.isJsonPrimitive() || !schema.getAsJsonPrimitive().isNumber()
+				|| !schema.getAsString().matches("-?[0-9]+"))
+			throw new Rejection("parse_error", "schema_version은 정수여야 합니다.");
+		if (!"1".equals(schema.getAsString()))
+			throw new Rejection("schema_version", "지원하지 않는 schema_version입니다.");
 		String id = string(json.get("run_id"));
-		if (!id.matches("[A-Za-z0-9_-]{1,64}") || !path.getFileName().toString().equals(id + ".json"))
-			throw new IllegalArgumentException("run_id 오류");
-		if (!config.instance.equals(string(json.get("instance"))))
-			throw new IllegalArgumentException("instance 불일치");
+		if (id == null) throw new Rejection("parse_error", "run_id는 문자열이어야 합니다.");
+		if (!id.matches("[A-Za-z0-9_-]{1,64}"))
+			throw new Rejection("bad_run_id", "run_id 형식이 잘못됐습니다.");
+		if (!path.getFileName().toString().equals(id + ".json"))
+			throw new Rejection("run_id_mismatch", "run_id가 파일 이름과 다릅니다.");
+		String instance = string(json.get("instance"));
+		if (instance == null) throw new Rejection("parse_error", "instance는 문자열이어야 합니다.");
+		if (!config.instance.equals(instance))
+			throw new Rejection("instance_mismatch", "instance가 서버 설정과 다릅니다.");
 		String created = string(json.get("created_at"));
-		if (!created.endsWith("Z")) throw new IllegalArgumentException("created_at UTC 형식 오류");
-		Instant time = OffsetDateTime.parse(created).toInstant();
+		long time;
+		try {
+			if (created == null || !created.endsWith("Z")) throw new DateTimeException("UTC");
+			time = OffsetDateTime.parse(created).toInstant().toEpochMilli();
+		} catch (DateTimeException | ArithmeticException e) {
+			throw new Rejection("parse_error", "created_at은 Z로 끝나는 UTC 시각이어야 합니다.");
+		}
 		if (!json.has("members") || !json.get("members").isJsonArray())
-			throw new IllegalArgumentException("members 형식 오류");
+			throw new Rejection("parse_error", "members는 배열이어야 합니다.");
 		var array = json.getAsJsonArray("members");
 		if (array.isEmpty() || array.size() > Math.min(3, max))
-			throw new IllegalArgumentException("인원 범위 오류");
+			throw new Rejection("member_count", "배정 인원이 허용 범위를 벗어났습니다.");
 		Set<UUID> members = new LinkedHashSet<>();
 		for (var entry : array) {
 			String raw = string(entry);
-			UUID uuid = UUID.fromString(raw);
-			if (!uuid.toString().equalsIgnoreCase(raw) || !members.add(uuid))
-				throw new IllegalArgumentException("UUID 형식 오류 또는 중복");
+			if (raw == null || !raw.matches("(?i)[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"))
+				throw new Rejection("bad_member", "배정 명단에 잘못된 UUID가 있습니다.");
+			if (!members.add(UUID.fromString(raw)))
+				throw new Rejection("bad_member", "배정 명단에 중복된 UUID가 있습니다.");
 		}
-		return new Assignment(id, time.toEpochMilli(), List.copyOf(members));
+		return new Assignment(id, time, List.copyOf(members));
 	}
 
 	private static List<Path> candidates(Path dir) throws IOException {
@@ -119,7 +156,7 @@ final class OpsFiles {
 	Assignment claimed() throws IOException {
 		var paths = candidates(inbox.resolve("claimed"));
 		if (paths.size() > 1) throw new IOException("처리 중인 배정이 여러 개입니다.");
-		return paths.isEmpty() ? null : parse(paths.getFirst(), 3);
+		return paths.isEmpty() ? null : parse(paths.getFirst(), read(paths.getFirst()), 3);
 	}
 
 	boolean hasPending() throws IOException {
@@ -130,18 +167,20 @@ final class OpsFiles {
 		if (!whitelist) return null;
 		Assignment first = null;
 		for (Path path : candidates(inbox)) {
+			JsonObject json = null;
 			try {
-				Assignment a = parse(path, max);
+				json = read(path);
+				Assignment a = parse(path, json, max);
 				for (Path dir : List.of(inbox.resolve("claimed"), inbox.resolve("done"),
 						inbox.resolve("rejected"), results)) {
 					if (!Files.notExists(dir.resolve(path.getFileName())))
-						throw new IllegalArgumentException("이미 쓴 run_id");
+						throw new Rejection("duplicate_run_id", "이미 사용한 run_id입니다.");
 				}
 				if (a.created < now - config.assignMaxAgeSeconds * 1000L)
-					throw new IllegalArgumentException("배정 기한 초과: created_at 이후 " + config.assignMaxAgeSeconds + "초 경과");
+					throw new Rejection("expired", "created_at이 " + config.assignMaxAgeSeconds + "초보다 오래됐습니다.");
 				if (first == null || a.created < first.created) first = a;
-			} catch (RuntimeException | java.nio.charset.MalformedInputException e) {
-				reject(path, String.valueOf(e.getMessage()).replaceAll("\\R", " "));
+			} catch (Rejection e) {
+				reject(path, json == null ? null : string(json.get("run_id")), e, now);
 			}
 		}
 		if (first != null) {
@@ -151,13 +190,19 @@ final class OpsFiles {
 		return first;
 	}
 
-	private void reject(Path path, String reason) throws IOException {
-		SharedFateMod.LOGGER.error("배정 거절 {}: {}", path, reason);
+	private void reject(Path path, String id, Rejection error, long now) throws IOException {
+		SharedFateMod.LOGGER.error("배정 거절 {}: {}", path, error.getMessage());
+		String name = path.getFileName().toString();
+		if (id == null && name.endsWith(".json") && name.length() > 5)
+			id = name.substring(0, name.length() - 5);
 		Path dest = inbox.resolve("rejected").resolve(path.getFileName());
 		// 같은 이름의 거절 기록도 지우지 않는다.
 		if (Files.exists(dest)) dest = dest.resolveSibling(UUID.randomUUID() + "-" + path.getFileName());
+		String file = dest.getFileName().toString();
+		// 지난 시도에서 사유만 남았다면 새 사유로 교체한 뒤 원본을 공개한다.
+		write(dest.resolveSibling(file + ".reason.json"),
+				new Reason(1, id, file, error.code, error.getMessage(), OpsRun.timestamp(now)), false);
 		Files.move(path, dest, ATOMIC_MOVE);
-		Files.writeString(dest.resolveSibling(dest.getFileName() + ".reason.txt"), reason + "\n");
 	}
 
 	void done(String id) throws IOException {

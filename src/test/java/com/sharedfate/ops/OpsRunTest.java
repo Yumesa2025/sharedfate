@@ -49,11 +49,32 @@ class OpsRunTest {
 	}
 
 	@Test void 상태별_화이트리스트() {
-		assertEquals(List.of(), OpsRun.status(null, false, "s", "v", 0).members());
-		assertEquals(List.of(a,b), OpsRun.status(run, false, "s", "v", 0).members());
+		for (boolean ready : List.of(true, false)) {
+			var empty = OpsRun.status(null, false, "s", "v", 0, ready);
+			assertEquals(ready ? "idle" : "unavailable", empty.state());
+			assertNull(empty.run_id());
+			assertTrue(empty.members().isEmpty());
+			assertTrue(empty.started_members().isEmpty());
+			assertNull(empty.started_at());
+			assertTrue(empty.allowed().isEmpty());
+		}
+		var waiting = OpsRun.status(run, false, "s", "v", 0);
+		assertEquals("waiting", waiting.state());
+		assertEquals(run.id(), waiting.run_id());
+		assertEquals(List.of(a, b), waiting.members());
+		assertEquals(waiting.members(), waiting.allowed());
+		assertTrue(waiting.started_members().isEmpty());
+		assertNull(waiting.started_at());
 		run.start(Map.of(b, "Alex"), 1);
-		assertEquals(List.of(b), OpsRun.status(run, false, "s", "v", 1).members());
-		assertEquals(List.of(), OpsRun.status(run, true, "s", "v", 2).members());
+		for (boolean ending : List.of(false, true)) {
+			var status = OpsRun.status(run, ending, "s", "v", 2);
+			assertEquals(ending ? "ending" : "running", status.state());
+			assertEquals(run.id(), status.run_id());
+			assertEquals(List.of(a, b), status.members());
+			assertEquals(List.of(b), status.started_members());
+			assertEquals(OpsRun.timestamp(1), status.started_at());
+			assertEquals(ending ? List.of() : List.of(b), status.allowed());
+		}
 	}
 
 	@Test void 취소_결과는_명시적으로_빈값을_쓴다() {
