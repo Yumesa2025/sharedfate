@@ -17,6 +17,9 @@
     ],
     "client": [
       "com.sharedfate.client.SharedFateClient"
+    ],
+    "voicechat": [
+      "com.sharedfate.ops.voice.PartyVoicePlugin"
     ]
   },
   "mixins": [
@@ -26,6 +29,9 @@
       "environment": "client"
     }
   ],
+  "suggests": {
+    "voicechat": "*"
+  },
   "depends": {
     "fabricloader": ">=0.20.1",
     "minecraft": "~26.4",
