@@ -1,5 +1,7 @@
 package com.sharedfate.enchant;
 
+import com.sharedfate.recipe.ShieldRecipes;
+import net.minecraft.world.inventory.GrindstoneMenu;
 import com.sharedfate.config.SharedFateConfig;
 import com.sharedfate.net.ClientModGate;
 import com.sharedfate.net.HandshakePayload;
@@ -96,6 +98,32 @@ class ShieldEnchantmentTableTest {
 	}
 
 	// ------------------------------------------------------------------ 클라이언트
+
+	@Test
+	void 라이브에서_청금석_한개로_첫칸을_누르고_숫돌은_방패를_합친다() throws Exception {
+		Player player = hollowPlayer();
+		Level level = (Level) unsafe().allocateInstance(ServerLevel.class);
+		setField(Level.class, level, "isClientSide", true);
+		setField(Entity.class, player, "level", level);
+		ClientModGate.resetClient();
+		EnchantmentMenu table = new EnchantmentMenu(1, player.getInventory());
+		table.getSlot(0).set(new ItemStack(Items.DIAMOND_SWORD));
+		table.getSlot(1).set(new ItemStack(Items.LAPIS_LAZULI));
+		player.experienceLevel = 1;
+		table.setData(0, 1);
+		table.setData(1, 8);
+		table.setData(2, 17);
+		assertArrayEquals(new int[]{1, 8, 17}, table.costs);
+		assertTrue(table.clickMenuButton(player, 0));
+		assertFalse(table.clickMenuButton(player, 1));
+
+		GrindstoneMenu grindstone = new GrindstoneMenu(2, player.getInventory());
+		assertEquals(39, grindstone.slots.size());
+		var merge = GrindstoneMenu.class.getDeclaredMethod("mergeItems", ItemStack.class, ItemStack.class);
+		merge.setAccessible(true);
+		ItemStack result = (ItemStack) merge.invoke(grindstone, new ItemStack(Items.SHIELD), ShieldRecipes.diamond());
+		assertTrue(result.is(Items.SHIELD));
+	}
 
 	@Test
 	void 악수와_재설정에_따라_클라이언트_메뉴의_칸이_달라진다() throws Exception {

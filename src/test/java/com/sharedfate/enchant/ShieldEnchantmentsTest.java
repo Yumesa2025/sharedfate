@@ -1,5 +1,7 @@
 package com.sharedfate.enchant;
 
+import com.sharedfate.net.ClientModGate;
+import net.minecraft.world.food.FoodData;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import com.sharedfate.TestBootstrap;
@@ -21,6 +23,32 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ShieldEnchantmentsTest {
 	@BeforeAll static void bootstrap() { TestBootstrap.ensureInitialized(); }
+	@Test void 라이브에서는_초과_허기를_보존하지_않는다() {
+		ClientModGate.resetClient();
+		ClientModGate.setClientThread(Thread.currentThread());
+		try {
+			FoodData food = new FoodData();
+			food.setFoodLevel(25);
+			food.eat(1, 0);
+			assertEquals(20, food.getFoodLevel());
+		} finally {
+			ClientModGate.setClientThread(null);
+		}
+	}
+
+	@Test void 라이브에서는_방패의_화염보호가_손_속성에_붙지_않는다() {
+		ClientModGate.resetClient();
+		ClientModGate.setClientThread(Thread.currentThread());
+		try {
+			var registry = TestBootstrap.registries().lookupOrThrow(Registries.ENCHANTMENT);
+			ItemStack shield = new ItemStack(Items.SHIELD);
+			shield.enchant(registry.getOrThrow(Enchantments.FIRE_PROTECTION), 4);
+			EnchantmentHelper.forEachModifier(shield, EquipmentSlot.OFFHAND, (a, b) -> fail());
+		} finally {
+			ClientModGate.setClientThread(null);
+		}
+	}
+
 	@Test void 마법부여_화면의_주입_서명이_현재_클라이언트와_맞는다() throws Exception {
 		assertNotNull(Class.forName("net.minecraft.client.gui.screens.inventory.EnchantmentScreen"));
 	}
@@ -100,6 +128,17 @@ class ShieldEnchantmentsTest {
 					(proxy, method, args) -> { called[0]++; return null; });
 			iterate.invoke(null, shield, slot, null, callback);
 			assertEquals(2, called[0]);
+			ClientModGate.resetClient();
+			ClientModGate.setClientThread(Thread.currentThread());
+			try {
+				called[0] = 0;
+				iterate.invoke(null, shield, slot, null, callback);
+				long vanilla = shield.getEnchantments().keySet().stream()
+						.filter(holder -> holder.value().matchingSlot(slot)).count();
+				assertEquals(vanilla, called[0]);
+			} finally {
+				ClientModGate.setClientThread(null);
+			}
 		}
 	}
 

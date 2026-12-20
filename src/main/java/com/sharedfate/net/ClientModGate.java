@@ -18,8 +18,18 @@ import java.util.function.Consumer;
 
 public final class ClientModGate {
 	private static final PacketContext.Key<String> VERSION = PacketContext.key(SharedFateMod.id("client_version"));
+	private static volatile Thread clientThread;
 	private static volatile boolean active;
 	private static volatile boolean teamLocked;
+
+	/** 월드 인자가 없는 음식·장비·속성 계산에서 통합 서버 스레드와 구별한다. */
+	public static void setClientThread(@Nullable Thread thread) {
+		clientThread = thread;
+	}
+
+	public static boolean enabledOnCurrentThread() {
+		return active || Thread.currentThread() != clientThread;
+	}
 
 	private ClientModGate() {
 	}

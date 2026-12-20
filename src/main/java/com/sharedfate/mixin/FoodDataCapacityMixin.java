@@ -1,5 +1,6 @@
 package com.sharedfate.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import com.sharedfate.perk.PerkFoodCapacity;
 import net.minecraft.world.food.FoodData;
 import org.spongepowered.asm.mixin.Mixin;
@@ -41,6 +42,7 @@ public abstract class FoodDataCapacityMixin {
 			index = 2)
 	private int sharedfate$keepStoredFood(int vanillaMax) {
 		// 이 자리에서 foodLevel 은 아직 더하기 전의 값이다(대입은 clamp 가 끝난 뒤).
+		if (!ClientModGate.enabledOnCurrentThread()) return vanillaMax;
 		return Math.max(vanillaMax, PerkFoodCapacity.vanillaAddCeiling(foodLevel));
 	}
 
@@ -48,6 +50,7 @@ public abstract class FoodDataCapacityMixin {
 			at = @At(value = "INVOKE", target = "Ljava/lang/Math;clamp(FFF)F"),
 			index = 2)
 	private float sharedfate$capSaturation(float foodAsMax) {
+		if (!ClientModGate.enabledOnCurrentThread()) return foodAsMax;
 		return PerkFoodCapacity.saturationCeiling(foodAsMax);
 	}
 }

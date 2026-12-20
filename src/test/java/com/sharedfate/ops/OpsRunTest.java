@@ -1,5 +1,6 @@
 package com.sharedfate.ops;
 
+import com.sharedfate.net.ClientModGate;
 import com.google.gson.JsonObject;
 import com.sharedfate.TestBootstrap;
 import com.sharedfate.sync.DragonTrialManager;
@@ -186,6 +187,13 @@ class OpsRunTest {
 			assertFalse(OpsServer.late(a));
 			OpsMode.enabled = true;
 			assertEquals(1800, attribute.getValue());
+			ClientModGate.resetClient();
+			ClientModGate.setClientThread(Thread.currentThread());
+			try {
+				assertEquals(1024, attribute.getValue());
+			} finally {
+				ClientModGate.setClientThread(null);
+			}
 		} finally {
 			OpsMode.enabled = previous;
 		}
