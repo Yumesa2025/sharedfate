@@ -1,6 +1,11 @@
 package com.sharedfate.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import com.sharedfate.recipe.ShieldRecipes;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import net.minecraft.world.inventory.GrindstoneMenu;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,10 +22,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(GrindstoneMenu.class)
 public abstract class GrindstoneMenuShieldMixin {
+	@Unique private boolean sharedfate$vanilla;
+
+	@Inject(method = "<init>(ILnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/inventory/ContainerLevelAccess;)V",
+			at = @At("TAIL"))
+	private void sharedfate$rememberLayout(int id, Inventory inventory, ContainerLevelAccess access, CallbackInfo ci) {
+		sharedfate$vanilla = !ClientModGate.enabledFor(inventory.player);
+	}
+
 	@Inject(method = "mergeItems", at = @At("HEAD"), cancellable = true)
 	private void sharedfate$blockModShieldMerge(ItemStack first, ItemStack second,
 			CallbackInfoReturnable<ItemStack> callback) {
-		if (ShieldRecipes.blocksShieldMerge(first, second)) {
+		if (!sharedfate$vanilla && ShieldRecipes.blocksShieldMerge(first, second)) {
 			callback.setReturnValue(ItemStack.EMPTY);
 		}
 	}

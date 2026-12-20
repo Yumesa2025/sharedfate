@@ -20,7 +20,11 @@ import com.sharedfate.client.perk.PerkDrawScreen;
 import com.sharedfate.client.perk.PerkOfferScreen;
 import com.sharedfate.client.trial.TrialEntranceScreen;
 import com.sharedfate.client.trial.TrialRouletteScreen;
+import com.sharedfate.net.ClientModGate;
 import com.sharedfate.net.ClientVersionPayload;
+import com.sharedfate.enchant.EnchantmentDiamondCost;
+import net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationConnectionEvents;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import com.sharedfate.net.StatSnapshotPayload;
 import com.sharedfate.net.DamageAlertPayload;
 import com.sharedfate.net.HandshakePayload;
@@ -74,6 +78,10 @@ public class SharedFateClient implements ClientModInitializer {
 		com.sharedfate.perk.PerkFoodCapacity.setClientCapacity(ClientPerkFeatures::foodCapacity);
 		// 「마르지 않는 화살통」 — 활을 당기기 시작하는 판정을 서버와 같게 한다.
 		com.sharedfate.perk.DragonPrep.setClientQuiver(ClientPerkFeatures::endlessQuiver);
+		ClientConfigurationConnectionEvents.INIT.register((handler, client) -> resetConnection());
+		ClientConfigurationConnectionEvents.DISCONNECT.register((handler, client) -> resetConnection());
+		ClientConfigurationNetworking.registerGlobalReceiver(ClientVersionPayload.TYPE,
+				(payload, context) -> context.responseSender().sendPacket(new ClientVersionPayload(sharedfate$modVersion())));
 		ClientConfigurationNetworking.registerGlobalReceiver(HandshakePayload.TYPE,
 				(payload, context) -> {
 					if (payload.protocolVersion() != SharedFateNetworking.PROTOCOL_VERSION) {
@@ -82,10 +90,10 @@ public class SharedFateClient implements ClientModInitializer {
 										"SharedFate 모드 버전이 서버와 맞지 않습니다."));
 						return;
 					}
-					ExpandedInventoryManager.applyNegotiatedClientLayout(payload.inventoryLayout());
+					ClientModGate.accept(payload);
 				});
 
-		ClientPlayNetworking.registerGlobalReceiver(TeamSyncPayload.TYPE, (payload, context) -> {
+		registerPlay(TeamSyncPayload.TYPE, (payload, context) -> {
 			Minecraft client = Minecraft.getInstance();
 			UUID localPlayer = client.player == null
 					? new UUID(0L, 0L) : client.player.getUUID();
@@ -93,20 +101,20 @@ public class SharedFateClient implements ClientModInitializer {
 			ExpandedInventoryManager.setClientTeamActive(client.player, ClientTeamState.inTeam());
 			SelectedSlotReporter.forceResend();
 		});
-		ClientPlayNetworking.registerGlobalReceiver(SelectedSlotPayload.TYPE,
+		registerPlay(SelectedSlotPayload.TYPE,
 				(payload, context) -> ClientTeamState.setAllySlot(payload.player(), payload.slot()));
-		ClientPlayNetworking.registerGlobalReceiver(DamageAlertPayload.TYPE,
+		registerPlay(DamageAlertPayload.TYPE,
 				(payload, context) -> DamageAlertHud.show(
 						payload.playerName(), payload.durationTicks()));
 		// 서버 종료 예고. 전멸인지 운영자 초기화인지가 함께 오고, 화면에 적을 글자는 그것으로
 		// 갈린다 — 회차도 남은 틱도 두 경로가 똑같이 채우므로 이 칸 말고는 가를 근거가 없다.
-		ClientPlayNetworking.registerGlobalReceiver(WorldResetPayload.TYPE,
+		registerPlay(WorldResetPayload.TYPE,
 				(payload, context) -> GameOverClientDisplay.show(
 						payload.runNumber(), payload.delayTicks(), payload.reason()));
-		ClientPlayNetworking.registerGlobalReceiver(TeamWipePayload.TYPE,
+		registerPlay(TeamWipePayload.TYPE,
 				(payload, context) -> GameOverClientDisplay.showVictim(payload.victimName()));
 		// 「폭발 교환」의 혜택. 받은 숫자를 그대로 들고 있다가 왼쪽 위에 그린다.
-		ClientPlayNetworking.registerGlobalReceiver(com.sharedfate.net.SwapTimerPayload.TYPE,
+		registerPlay(com.sharedfate.net.SwapTimerPayload.TYPE,
 				(payload, context) -> {
 					var level = context.client().level;
 					if (level != null) {
@@ -116,7 +124,7 @@ public class SharedFateClient implements ClientModInitializer {
 
 		// /shareteam 화면. 네트워크 스레드에서 화면을 열 수 없으므로 클라이언트 스레드로 넘긴다.
 		// 다른 창이 이미 떠 있으면 열지 않는다. 증강 강제 선택 창을 밀어내면 안 된다.
-		ClientPlayNetworking.registerGlobalReceiver(OpenTeamScreenPayload.TYPE,
+		registerPlay(OpenTeamScreenPayload.TYPE,
 				(payload, context) -> context.client().execute(() -> {
 					if (context.client().gui.screen() == null) {
 						context.client().setScreenAndShow(new TeamScreen());
@@ -124,73 +132,73 @@ public class SharedFateClient implements ClientModInitializer {
 				}));
 
 		// 증강 후보 제시 — 네트워크 스레드에서 화면을 열 수 없으므로 클라이언트 스레드로 넘긴다.
-		ClientPlayNetworking.registerGlobalReceiver(PerkOfferPayload.TYPE,
+		registerPlay(PerkOfferPayload.TYPE,
 				(payload, context) -> context.client().execute(
 						() -> openOfferScreen(context.client(), payload)));
 		// 강제로 띄운 창은 ESC 로 닫을 수 없으므로 닫는 책임이 서버에 있다.
 		// 고른 사람과 관전하던 팀원의 화면이 함께 닫혀야 한다.
-		ClientPlayNetworking.registerGlobalReceiver(PerkCloseOfferPayload.TYPE,
+		registerPlay(PerkCloseOfferPayload.TYPE,
 				(payload, context) -> context.client().execute(
 						() -> closeOfferScreen(context.client(), payload)));
-		ClientPlayNetworking.registerGlobalReceiver(PerkSyncPayload.TYPE,
+		registerPlay(PerkSyncPayload.TYPE,
 				(payload, context) -> context.client().execute(
 						() -> PerkClientState.update(payload.owned(),
 								payload.pendingCount(), payload.chooserName(),
 								payload.ruinCoords())));
 		// 선택자 뽑기 연출. 서버가 선택창을 보낼 때까지 이 화면이 떠 있는다.
-		ClientPlayNetworking.registerGlobalReceiver(PerkDrawPayload.TYPE,
+		registerPlay(PerkDrawPayload.TYPE,
 				(payload, context) -> context.client().execute(
 						() -> openDrawScreen(context.client(), payload)));
 		// 무엇이 골라졌는지 알려 준다. 창은 서버가 조금 뒤에 닫는다.
-		ClientPlayNetworking.registerGlobalReceiver(PerkResultPayload.TYPE,
+		registerPlay(PerkResultPayload.TYPE,
 				(payload, context) -> context.client().execute(
 						() -> showPerkResult(context.client(), payload)));
 		// 선택자가 아닌 사람들이 던진 표. 세는 일은 서버가 하고 화면은 받은 수를 그린다.
-		ClientPlayNetworking.registerGlobalReceiver(PerkVoteSyncPayload.TYPE,
+		registerPlay(PerkVoteSyncPayload.TYPE,
 				(payload, context) -> context.client().execute(
 						() -> showPerkVotes(context.client(), payload)));
 		// 「드래곤전 대비」 팀 투표 창. 단계·표·결과가 한 묶음으로 오고, 닫기는 PerkCloseOfferPayload 다.
-		ClientPlayNetworking.registerGlobalReceiver(DragonPrepVotePayload.TYPE,
+		registerPlay(DragonPrepVotePayload.TYPE,
 				(payload, context) -> context.client().execute(
 						() -> showDragonPrepVote(context.client(), payload)));
 		// 클라이언트가 스스로 해야 하는 증강 기능. HUD 가 읽는 값이므로 렌더와 같은
 		// 스레드(클라이언트 본 스레드)에서 갱신한다.
-		ClientPlayNetworking.registerGlobalReceiver(PerkClientFeaturesPayload.TYPE,
+		registerPlay(PerkClientFeaturesPayload.TYPE,
 				(payload, context) -> context.client().execute(
 						() -> ClientPerkFeatures.update(payload)));
 		// 서버만 아는 능력치(공격력·받는 피해 배율·몹 배율). 두 화면이 그리기 스레드에서
 		// 읽으므로 갱신도 클라이언트 본 스레드에서 한다.
-		ClientPlayNetworking.registerGlobalReceiver(StatSnapshotPayload.TYPE,
+		registerPlay(StatSnapshotPayload.TYPE,
 				(payload, context) -> context.client().execute(
 						() -> ClientStatSnapshot.update(payload)));
 		// 세트 효과의 지금 상태. 클라이언트는 증강 풀을 읽지 않으므로 「어느 유형을 몇 개
 		// 가졌는지」도 「그 유형에 무엇이 더 있는지」도 이 패킷으로만 안다. HUD 와 팀 화면이
 		// 그리기 스레드에서 읽으므로 갱신도 클라이언트 본 스레드에서 한다.
-		ClientPlayNetworking.registerGlobalReceiver(PerkSetSyncPayload.TYPE,
+		registerPlay(PerkSetSyncPayload.TYPE,
 				(payload, context) -> context.client().execute(
 						() -> ClientPerkSets.update(payload)));
 		// 조건부 증강 발동 알림. 경험치 바 위에 이름을 잠깐 띄우고 작은 소리를 낸다. 소리도 HUD 도
 		// 본 스레드 것이라 넘긴다.
-		ClientPlayNetworking.registerGlobalReceiver(PerkProcPayload.TYPE,
+		registerPlay(PerkProcPayload.TYPE,
 				(payload, context) -> context.client().execute(
 						() -> PerkProcHud.show(context.client(), payload)));
 		// 「호위」가 지금 막아 줄 수 있는가. 하트 왼쪽 표가 그리기 스레드에서 읽으므로 본 스레드로 넘긴다.
-		ClientPlayNetworking.registerGlobalReceiver(DamageWardPayload.TYPE,
+		registerPlay(DamageWardPayload.TYPE,
 				(payload, context) -> context.client().execute(
 						() -> DamageWardHud.update(payload)));
 		// 엔드 시련 룰렛 — 네트워크 스레드에서 화면을 열 수 없으므로 클라이언트 스레드로
 		// 넘긴다. 이 화면에는 뒤따르는 패킷이 없다. 연출도 닫는 것도 화면이 혼자 한다.
-		ClientPlayNetworking.registerGlobalReceiver(TrialRoulettePayload.TYPE,
+		registerPlay(TrialRoulettePayload.TYPE,
 				(payload, context) -> context.client().execute(
 						() -> openTrialRoulette(context.client(), payload)));
 		// 엔드 입장 수락창. 서버가 1초마다 다시 보내므로 이미 떠 있는 창을 밀어내지 않는다 —
 		// 그 까닭은 openTrialEntrance 에 적어 두었다.
-		ClientPlayNetworking.registerGlobalReceiver(TrialEntranceOfferPayload.TYPE,
+		registerPlay(TrialEntranceOfferPayload.TYPE,
 				(payload, context) -> context.client().execute(
 						() -> openTrialEntrance(context.client(), payload)));
 		// 리더가 확인했거나 기다림이 끝났다. 누른 사람의 창은 제 손으로 닫히고 나머지 셋은
 		// 이 지시로 닫힌다.
-		ClientPlayNetworking.registerGlobalReceiver(TrialEntranceClosePayload.TYPE,
+		registerPlay(TrialEntranceClosePayload.TYPE,
 				(payload, context) -> context.client().execute(
 						() -> closeTrialEntrance(context.client(), payload)));
 		// 시련 「굳는 손」이 굳혀 둔 핫바 칸. HotbarHighlight 가 그리기 스레드에서 읽으므로
@@ -199,7 +207,7 @@ public class SharedFateClient implements ClientModInitializer {
 		// 받은 시각을 함께 적어 둔다. 「그만 그려라」를 보내 주는 사람이 없기 때문이다 —
 		// 드래곤이 죽는 틱에 서버가 세션만 닫고 지나가는 길이 있어 끄는 패킷을 기대할 수 없다.
 		// 월드가 아직 없으면 시각을 잴 수 없으므로 버린다. 서버는 1초마다 다시 보낸다.
-		ClientPlayNetworking.registerGlobalReceiver(TrialHotbarLockPayload.TYPE,
+		registerPlay(TrialHotbarLockPayload.TYPE,
 				(payload, context) -> context.client().execute(() -> {
 					if (context.client().level == null) {
 						return;
@@ -209,39 +217,12 @@ public class SharedFateClient implements ClientModInitializer {
 		// 드래곤 패턴 타이머 HUD. 받은 묶음을 통째로 바꿔 들고 틱마다 스스로 줄인다
 		// (ClientTrialTimers). TrialTimersHud 가 그리기 스레드에서 읽으므로 갱신도 클라이언트 본
 		// 스레드에서 한다. 서버는 canSend 를 먼저 묻기 때문에 이 등록이 있어야 보내기 시작한다.
-		ClientPlayNetworking.registerGlobalReceiver(TrialTimersPayload.TYPE,
+		registerPlay(TrialTimersPayload.TYPE,
 				(payload, context) -> context.client().execute(() -> ClientTrialTimers.update(payload)));
 
-		// 접속하자마자 자기 판을 한 번 알린다. 서버는 로그에만 적는다 — 막는 일은 규약
-		// 번호가 하고, 이것은 「누가 어떤 클라이언트를 쓰는지」를 서버에서 볼 수 있게 하는
-		// 기록일 뿐이다. 그것이 없어서 화면이 안 보이던 원인을 찾는 데 오래 걸린 적이 있다.
-		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
-				ClientPlayNetworking.send(new ClientVersionPayload(sharedfate$modVersion())));
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-			ClientTeamState.clear();
-			ClientSwapTimer.clear();
-			// 남겨 두면 다음 서버의 첫 화면에 남의 판 붉은 칸이 뜬다. 낡으면 스스로 지우지만
-			// (STALE_TICKS 3초) 그 3초가 곧 다른 서버의 첫 3초다.
-			ClientHotbarLock.clear();
-			// 끊기는 길로는 서버가 「그만 그려라」를 못 보낸다. 남겨 두면 다음 서버의 첫 화면에 남의
-			// 드래곤 시계가 0 에 멈춘 채 떠 있다.
-			ClientTrialTimers.clear();
-			SelectedSlotReporter.reset();
-			DamageAlertHud.clear();
-			ExpandedInventoryManager.clearNegotiatedClientLayout();
-			GameOverClientDisplay.clear();
-			PerkClientState.clear();
-			ClientPerkFeatures.clear();
-			// 여기서 안 비우면 서버의 LAST_SENT 와 어긋난다. 세트가 그대로인 채 다시 들어온
-			// 사람에게는 서버가 "이미 보냈다"고 여겨 패킷을 다시 보내지 않고, 클라이언트는
-			// 월드에서 나가며 값을 버렸으므로 그 회차 내내 세트 줄이 영영 안 뜬다.
-			ClientPerkSets.clear();
-			ClientStatSnapshot.clear();
-			PerkProcHud.clear();
-			DamageWardHud.clear();
-			DoubleJumpHandler.reset();
-		});
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> resetConnection());
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			if (!ClientModGate.active()) return;
 			SelectedSlotReporter.tick(client);
 			DamageAlertHud.tick();
 			GameOverClientDisplay.tick(client);
@@ -253,49 +234,49 @@ public class SharedFateClient implements ClientModInitializer {
 		HudElementRegistry.attachElementAfter(
 				VanillaHudElements.HOTBAR,
 				SharedFateMod.id("hotbar_highlight"),
-				new HotbarHighlight());
+				gated(new HotbarHighlight()));
 		HudElementRegistry.addLast(
 				SharedFateMod.id("damage_alert"),
-				new DamageAlertHud());
+				gated(new DamageAlertHud()));
 		// 전멸 뒤 서버 종료까지의 5초 카운트다운. 사망 화면 위에 겹쳐 보여야 하는데 HUD 가
 		// 화면보다 먼저 그려지므로, 단추에 가리지 않는 자리를 직접 골라 그린다.
 		HudElementRegistry.addLast(
 				SharedFateMod.id("game_over"),
-				new GameOverHud());
+				gated(new GameOverHud()));
 		// 경험치 레벨 숫자 바로 뒤에 붙인다. 그려지는 자리도 그 옆이라 순서를 맞춰 둔다.
 		// F1 로 HUD 를 끄면 바닐라가 이 구간 자체를 건너뛰므로 같이 사라진다.
 		HudElementRegistry.attachElementAfter(
 				VanillaHudElements.EXPERIENCE_LEVEL,
 				SharedFateMod.id("team_level"),
-				new TeamLevelHud());
+				gated(new TeamLevelHud()));
 		// 다음 증강까지의 게이지. 레벨 숫자 바로 위에 그린다.
 		HudElementRegistry.attachElementAfter(
 				VanillaHudElements.EXPERIENCE_LEVEL,
 				SharedFateMod.id("perk_progress"),
-				new PerkProgressHud());
+				gated(new PerkProgressHud()));
 		// 증강 발동 알림 줄. 액션바보다 위에 서므로 그 뒤에 그려 바닐라 글자에 덮이지 않게 한다.
 		HudElementRegistry.attachElementAfter(
 				VanillaHudElements.OVERLAY_MESSAGE,
 				SharedFateMod.id("perk_proc"),
-				new PerkProcHud());
+				gated(new PerkProcHud()));
 		// 「호위」 준비 표. 하트 맨 아랫줄 왼쪽에 붙으므로 하트 바로 뒤에 그린다.
 		HudElementRegistry.attachElementAfter(
 				VanillaHudElements.HEALTH_BAR,
 				SharedFateMod.id("damage_ward"),
-				new DamageWardHud());
+				gated(new DamageWardHud()));
 		// 화면 왼쪽 위의 좌표·바이옴. 이 모드도 바닐라도 쓰지 않는 자리라 기준으로 삼을
 		// 바닐라 요소가 없다. 그래서 순서를 따지지 않고 맨 뒤에 붙인다 — 겹치는 것이
 		// 없으므로 언제 그려지든 결과가 같다.
 		HudElementRegistry.addLast(
 				SharedFateMod.id("coordinates"),
-				new CoordinateHud());
+				gated(new CoordinateHud()));
 		// 드래곤 패턴 타이머 — 오른쪽 위 패널(상태이상 아이콘 바로 아래)과 가운데 위 시전 바(보스바들
 		// 바로 아래). 둘 다 그 바닐라 요소들의 자리에 기대어 서므로 보스바 바로 뒤에 붙인다. 자리를
 		// 정하는 셈은 TrialTimersLayout 에 있다.
 		HudElementRegistry.attachElementAfter(
 				VanillaHudElements.BOSS_BAR,
 				SharedFateMod.id("trial_timers"),
-				new TrialTimersHud());
+				gated(new TrialTimersHud()));
 
 		// 「장님 거인」 처럼 HUD 를 가리는 증강. 바닐라 요소를 지우지 않고 "가려야 할 때만
 		// 건너뛰는" 껍데기로 감싼다. removeElement 는 되돌릴 수 없어 증강을 잃어도 영영
@@ -325,10 +306,50 @@ public class SharedFateClient implements ClientModInitializer {
 				.orElse("");
 	}
 
+	private static void resetConnection() {
+		ClientModGate.resetClient();
+		EnchantmentDiamondCost.resetShown();
+		CoordinateHud.clear();
+		ClientTeamState.clear();
+		ClientSwapTimer.clear();
+		// 남겨 두면 다음 서버의 첫 화면에 남의 판 붉은 칸이 뜬다. 낡으면 스스로 지우지만
+		// (STALE_TICKS 3초) 그 3초가 곧 다른 서버의 첫 3초다.
+		ClientHotbarLock.clear();
+		// 끊기는 길로는 서버가 「그만 그려라」를 못 보낸다. 남겨 두면 다음 서버의 첫 화면에 남의
+		// 드래곤 시계가 0 에 멈춘 채 떠 있다.
+		ClientTrialTimers.clear();
+		SelectedSlotReporter.reset();
+		DamageAlertHud.clear();
+		GameOverClientDisplay.clear();
+		PerkClientState.clear();
+		ClientPerkFeatures.clear();
+		// 여기서 안 비우면 서버의 LAST_SENT 와 어긋난다. 세트가 그대로인 채 다시 들어온
+		// 사람에게는 서버가 "이미 보냈다"고 여겨 패킷을 다시 보내지 않고, 클라이언트는
+		// 월드에서 나가며 값을 버렸으므로 그 회차 내내 세트 줄이 영영 안 뜬다.
+		ClientPerkSets.clear();
+		ClientStatSnapshot.clear();
+		PerkProcHud.clear();
+		DamageWardHud.clear();
+		DoubleJumpHandler.reset();
+	}
+
+	private static <T extends CustomPacketPayload> void registerPlay(CustomPacketPayload.Type<T> type,
+			ClientPlayNetworking.PlayPayloadHandler<T> receiver) {
+		ClientPlayNetworking.registerGlobalReceiver(type, (payload, context) -> {
+			if (ClientModGate.active()) receiver.receive(payload, context);
+		});
+	}
+
+	private static HudElement gated(HudElement element) {
+		return graphics -> {
+			if (ClientModGate.active()) element.extractRenderState(graphics);
+		};
+	}
+
 	private static void hideWhenPerkSays(Identifier vanillaElement, HideHudEffect.Element element) {
 		HudElementRegistry.replaceElement(vanillaElement, original -> {
 			HudElement wrapped = graphics -> {
-				if (ClientPerkFeatures.isHidden(element)) {
+				if (ClientModGate.active() && ClientPerkFeatures.isHidden(element)) {
 					return;
 				}
 				original.extractRenderState(graphics);

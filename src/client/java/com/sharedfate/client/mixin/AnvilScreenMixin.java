@@ -1,5 +1,6 @@
 package com.sharedfate.client.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.sharedfate.enchant.AnvilDiamondLabel;
 import net.minecraft.client.gui.screens.inventory.AnvilScreen;
@@ -65,6 +66,7 @@ public abstract class AnvilScreenMixin {
 			allow = 1
 	)
 	private MutableComponent sharedfate$diamondCostLabel(MutableComponent original) {
+		if (!ClientModGate.active()) return original;
 		return AnvilDiamondLabel.rewrite(original);
 	}
 }

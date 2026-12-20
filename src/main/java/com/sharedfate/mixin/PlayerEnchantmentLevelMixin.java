@@ -1,5 +1,6 @@
 package com.sharedfate.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -25,6 +26,6 @@ public abstract class PlayerEnchantmentLevelMixin {
 			index = 2
 	)
 	private int sharedfate$noExperienceLevelCost(int levels) {
-		return 0;
+		return ClientModGate.enabledFor((Player) (Object) this) ? 0 : levels;
 	}
 }

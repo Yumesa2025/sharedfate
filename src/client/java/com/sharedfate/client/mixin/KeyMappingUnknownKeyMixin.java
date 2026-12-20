@@ -1,5 +1,6 @@
 package com.sharedfate.client.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import org.spongepowered.asm.mixin.Mixin;
@@ -33,6 +34,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class KeyMappingUnknownKeyMixin {
 	@Inject(method = "click", at = @At("HEAD"), cancellable = true)
 	private static void sharedfate$ignoreUnknownClick(InputConstants.Key key, CallbackInfo ci) {
+		if (!ClientModGate.active()) return;
 		if (InputConstants.UNKNOWN.equals(key)) {
 			ci.cancel();
 		}
@@ -40,6 +42,7 @@ public abstract class KeyMappingUnknownKeyMixin {
 
 	@Inject(method = "set", at = @At("HEAD"), cancellable = true)
 	private static void sharedfate$ignoreUnknownSet(InputConstants.Key key, boolean down, CallbackInfo ci) {
+		if (!ClientModGate.active()) return;
 		if (InputConstants.UNKNOWN.equals(key)) {
 			ci.cancel();
 		}

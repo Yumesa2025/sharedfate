@@ -1,5 +1,8 @@
 package com.sharedfate.mixin;
 
+import com.sharedfate.net.ClientModGate;
+import com.sharedfate.net.ClientModGate;
+
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.sharedfate.enchant.AnvilDiamondAccess;
 import com.sharedfate.enchant.AnvilDiamondCost;
@@ -116,6 +119,7 @@ public abstract class AnvilMenuDiamondMixin implements AnvilDiamondAccess {
 	private void sharedfate$addDiamondSlot(
 			int containerId, Inventory inventory, ContainerLevelAccess levelAccess,
 			CallbackInfo ci) {
+		if (!ClientModGate.enabledFor(inventory.player)) return;
 		sharedfate$diamonds = new SimpleContainer(1);
 		sharedfate$diamondSlot = ((AbstractContainerMenu) (Object) this).slots.size();
 		((AbstractContainerMenuAccessor) this).sharedfate$invokeAddSlot(
@@ -134,7 +138,7 @@ public abstract class AnvilMenuDiamondMixin implements AnvilDiamondAccess {
 					opcode = Opcodes.GETFIELD),
 			require = 1)
 	private int sharedfate$dropLevelRequirement(int experienceLevel) {
-		return Integer.MAX_VALUE;
+		return sharedfate$diamonds == null ? experienceLevel : Integer.MAX_VALUE;
 	}
 
 	/** 다이아몬드가 모자라면 결과를 집지 못하게 한다. 크리에이티브는 그대로 통과한다. */
@@ -144,7 +148,7 @@ public abstract class AnvilMenuDiamondMixin implements AnvilDiamondAccess {
 			cancellable = true)
 	private void sharedfate$requireDiamonds(
 			Player player, boolean hasItem, CallbackInfoReturnable<Boolean> cir) {
-		if (!player.hasInfiniteMaterials()
+		if (sharedfate$diamonds != null && !player.hasInfiniteMaterials()
 				&& !AnvilDiamondCost.canAfford(player, sharedfate$diamonds)) {
 			cir.setReturnValue(false);
 		}
@@ -165,6 +169,10 @@ public abstract class AnvilMenuDiamondMixin implements AnvilDiamondAccess {
 					target = "Lnet/minecraft/world/entity/player/Player;"
 							+ "giveExperienceLevels(I)V"))
 	private void sharedfate$chargeDiamondsInsteadOfLevels(Player player, int negatedCost) {
+		if (sharedfate$diamonds == null) {
+			player.giveExperienceLevels(negatedCost);
+			return;
+		}
 		AnvilDiamondCost.consume(player, sharedfate$diamonds);
 	}
 
@@ -185,7 +193,7 @@ public abstract class AnvilMenuDiamondMixin implements AnvilDiamondAccess {
 					ordinal = 1),
 			require = 1)
 	private int sharedfate$neverTooExpensive(int vanillaCost) {
-		return 0;
+		return sharedfate$diamonds == null ? vanillaCost : 0;
 	}
 
 	/**
@@ -195,6 +203,7 @@ public abstract class AnvilMenuDiamondMixin implements AnvilDiamondAccess {
 	 */
 	@Inject(method = "getCost()I", at = @At("HEAD"), cancellable = true)
 	private void sharedfate$showDiamondCost(CallbackInfoReturnable<Integer> cir) {
+		if (sharedfate$diamonds == null) return;
 		cir.setReturnValue(AnvilDiamondCost.displayCost(cost.get()));
 	}
 }

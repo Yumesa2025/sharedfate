@@ -1,5 +1,6 @@
 package com.sharedfate.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import com.sharedfate.inventory.ExpandedInventoryContainer;
 import com.sharedfate.inventory.ExpandedInventoryManager;
 import net.minecraft.world.entity.player.Player;
@@ -50,6 +51,7 @@ public abstract class PlayerExpandedInventoryMixin {
 	private void sharedfate$findProjectileInExtra(
 			ItemStack weapon, CallbackInfoReturnable<ItemStack> cir) {
 		if (!cir.getReturnValue().isEmpty()
+				|| !ClientModGate.enabledFor((Player) (Object) this)
 				|| !ExpandedInventoryManager.enabled()
 				|| !(weapon.getItem() instanceof ProjectileWeaponItem projectileWeapon)) {
 			return;

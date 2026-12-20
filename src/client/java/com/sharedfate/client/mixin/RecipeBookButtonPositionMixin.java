@@ -1,5 +1,6 @@
 package com.sharedfate.client.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import com.sharedfate.client.RecipeBookGate;
 import net.minecraft.client.gui.navigation.ScreenPosition;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -47,6 +48,7 @@ public abstract class RecipeBookButtonPositionMixin {
 			at = @At("RETURN"),
 			cancellable = true)
 	private void sharedfate$liftButtonToWindow(CallbackInfoReturnable<ScreenPosition> cir) {
+		if (!ClientModGate.active()) return;
 		int lift = RecipeBookGate.buttonLift(
 				((AbstractContainerScreen<?>) (Object) this).getMenu());
 		if (lift == 0) {

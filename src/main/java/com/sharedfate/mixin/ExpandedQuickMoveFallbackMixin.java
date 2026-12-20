@@ -1,5 +1,6 @@
 package com.sharedfate.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.sharedfate.inventory.ExpandedQuickMoveFallback;
@@ -39,6 +40,7 @@ public abstract class ExpandedQuickMoveFallbackMixin {
 							+ "Lnet/minecraft/world/item/ItemStack;"))
 	private ItemStack sharedfate$quickMoveFallback(
 			AbstractContainerMenu menu, Player player, int index, Operation<ItemStack> original) {
+		if (!ClientModGate.enabledFor(player)) return original.call(menu, player, index);
 		return ExpandedQuickMoveFallback.quickMove(
 				menu, player, index, (owner, slot) -> original.call(menu, owner, slot));
 	}

@@ -1,5 +1,6 @@
 package com.sharedfate.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import com.sharedfate.inventory.ExpandedInventoryContainer;
 import com.sharedfate.inventory.ExpandedInventoryManager;
 import com.sharedfate.inventory.ExpandedInventoryMoves;
@@ -83,7 +84,7 @@ public abstract class ExpandedStandardMenuMixin implements ExpandedMenuLayout {
 	private void sharedfate$rememberStandardInventoryStart(
 			Container container, int x, int y, CallbackInfo ci) {
 		if (ExpandedInventoryManager.enabled()
-				&& container instanceof Inventory
+				&& container instanceof Inventory inventory && ClientModGate.enabledFor(inventory.player)
 				&& !((Object) this instanceof InventoryMenu)) {
 			sharedfate$playerStart = slots.size();
 			sharedfate$inventoryTop = y;
@@ -94,7 +95,7 @@ public abstract class ExpandedStandardMenuMixin implements ExpandedMenuLayout {
 	private void sharedfate$appendExtraInventory(
 			Container container, int x, int y, CallbackInfo ci) {
 		if (!ExpandedInventoryManager.enabled()
-				|| !(container instanceof Inventory inventory)
+				|| !(container instanceof Inventory inventory) || !ClientModGate.enabledFor(inventory.player)
 				|| (Object) this instanceof InventoryMenu
 				|| sharedfate$extraStart >= 0) {
 			return;

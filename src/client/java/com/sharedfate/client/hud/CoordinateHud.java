@@ -166,6 +166,10 @@ public class CoordinateHud implements HudElement {
 	/** {@link #occupied} 의 몸. 그리기 스레드에서만 쓰고 읽는다. */
 	private static TrialTimersLayout.Rect occupied;
 
+	public static void clear() {
+		occupied = null;
+	}
+
 	/**
 	 * 지금 떠 있는 화면이 세트를 이미 또렷하게 그리고 있는가.
 	 *

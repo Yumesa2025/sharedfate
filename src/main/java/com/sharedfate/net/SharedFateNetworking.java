@@ -333,7 +333,8 @@ public final class SharedFateNetworking {
 	//     화면과 실제가 어긋난다. 그림 · 호위 표시도 새 클라이언트에만 있다. 「또 안 되는 것을 보고
 	//     싶지 않다」고 해서 옛 클라이언트는 접속 단계에서 막는다.
 	//     ⚠ 서버와 클라이언트 jar 을 **둘 다** 바꿔야 한다.
-	public static final int PROTOCOL_VERSION = 42;
+	// 43 — 설정 단계에서 판을 주고받고 악수에 팀 잠금 여부를 싣는다.
+	public static final int PROTOCOL_VERSION = 43;
 
 	private SharedFateNetworking() {
 	}
@@ -391,7 +392,9 @@ public final class SharedFateNetworking {
 		PayloadTypeRegistry.serverboundPlay().register(
 				TrialEntranceAcceptC2SPayload.TYPE, TrialEntranceAcceptC2SPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(DoubleJumpPayload.TYPE, DoubleJumpPayload.CODEC);
-		PayloadTypeRegistry.serverboundPlay().register(
+		PayloadTypeRegistry.clientboundConfiguration().register(
+				ClientVersionPayload.TYPE, ClientVersionPayload.CODEC);
+		PayloadTypeRegistry.serverboundConfiguration().register(
 				ClientVersionPayload.TYPE, ClientVersionPayload.CODEC);
 		PayloadTypeRegistry.clientboundConfiguration().register(HandshakePayload.TYPE, HandshakePayload.CODEC);
 
@@ -423,18 +426,6 @@ public final class SharedFateNetworking {
 		// 공중 점프 요청. 세기도 가능 여부도 전부 서버가 다시 따진다.
 		ServerPlayNetworking.registerGlobalReceiver(DoubleJumpPayload.TYPE,
 				(payload, context) -> PerkClientRules.onDoubleJumpRequest(context.player()));
-		// 클라이언트가 알려 준 자기 판. 로그에 적고 ClientVersionRegistry 에 기억해 둔다 —
-		// 이 값으로 아무 판단도 하지 않는 것은 그대로다. 막는 일은 규약 번호가 한다.
-		// 「누가 어떤 클라이언트를 쓰는지」를 서버에서 알 수 없어 진단이 오래 걸렸던 적이 있고,
-		// 로그는 서버를 켤 수 있는 사람만 본다. 기억해 두면 /shareteam version 이 게임 안에서
-		// 같은 물음에 답할 수 있다.
-		ServerPlayNetworking.registerGlobalReceiver(ClientVersionPayload.TYPE,
-				(payload, context) -> {
-					String version = sanitizeVersion(payload.version());
-					ClientVersionRegistry.remember(context.player().getUUID(), version);
-					SharedFateMod.LOGGER.info("[CLIENT] {} — sharedfate {}",
-							context.player().getPlainTextName(), version);
-				});
 		ServerTickEvents.END_SERVER_TICK.register(TeamBroadcaster::flushSelectedSlots);
 		ServerTickEvents.END_SERVER_TICK.register(TeamBroadcaster::flushTeamLevels);
 		// 서버만 아는 능력치(공격력·받는 피해 배율·몹 배율). 팀에 속하지 않은 사람도

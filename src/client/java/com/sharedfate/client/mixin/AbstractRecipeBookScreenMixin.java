@@ -1,5 +1,6 @@
 package com.sharedfate.client.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import com.sharedfate.client.RecipeBookGate;
 import net.minecraft.client.gui.components.ImageButton;
 import net.minecraft.client.gui.components.Tooltip;
@@ -141,6 +142,7 @@ public abstract class AbstractRecipeBookScreenMixin {
 	 */
 	@Inject(method = "initButton", at = @At("HEAD"), cancellable = true)
 	private void sharedfate$noButtonWhenTooNarrow(CallbackInfo ci) {
+		if (!ClientModGate.active()) return;
 		Screen self = (Screen) (Object) this;
 		if (!RecipeBookGate.tooNarrow(self.width, recipeBookComponent.isWidthTooNarrow())) {
 			return;
@@ -180,6 +182,7 @@ public abstract class AbstractRecipeBookScreenMixin {
 	 */
 	@Inject(method = "init", at = @At("TAIL"))
 	private void sharedfate$closeWhenTooNarrow(CallbackInfo ci) {
+		if (!ClientModGate.active()) return;
 		Screen self = (Screen) (Object) this;
 		if (RecipeBookGate.tooNarrow(self.width, recipeBookComponent.isWidthTooNarrow())
 				&& recipeBookComponent.isVisible()) {

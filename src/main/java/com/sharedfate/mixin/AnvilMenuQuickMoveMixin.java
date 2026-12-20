@@ -1,5 +1,6 @@
 package com.sharedfate.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import com.sharedfate.enchant.AnvilDiamondAccess;
 import com.sharedfate.inventory.ExpandedInventoryManager;
 import com.sharedfate.inventory.ExpandedInventoryMoves;
@@ -60,7 +61,7 @@ public abstract class AnvilMenuQuickMoveMixin {
 	@Inject(method = "quickMoveStack", at = @At("HEAD"), cancellable = true)
 	private void sharedfate$quickMoveAnvilDiamonds(
 			Player player, int index, CallbackInfoReturnable<ItemStack> cir) {
-		if (!((Object) this instanceof AnvilMenu anvil)) {
+		if (!ClientModGate.enabledFor(player) || !((Object) this instanceof AnvilMenu anvil)) {
 			return;
 		}
 		AbstractContainerMenu menu = (AbstractContainerMenu) (Object) this;
@@ -133,7 +134,7 @@ public abstract class AnvilMenuQuickMoveMixin {
 	 */
 	@Inject(method = "removed", at = @At("TAIL"))
 	private void sharedfate$returnAnvilDiamonds(Player player, CallbackInfo ci) {
-		if (!((Object) this instanceof AnvilMenu anvil)) {
+		if (!ClientModGate.enabledFor(player) || !((Object) this instanceof AnvilMenu anvil)) {
 			return;
 		}
 		Container diamonds = ((AnvilDiamondAccess) anvil).sharedfate$diamondContainer();

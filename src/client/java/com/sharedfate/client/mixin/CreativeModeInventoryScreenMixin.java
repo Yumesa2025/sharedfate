@@ -1,5 +1,6 @@
 package com.sharedfate.client.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import com.sharedfate.client.ClientTeamState;
 import com.sharedfate.mixin.SlotAccessor;
 import com.sharedfate.inventory.CreativeInventoryLayout;
@@ -22,6 +23,7 @@ public abstract class CreativeModeInventoryScreenMixin {
 	private void sharedfate$includeExpandedInventoryInClickBounds(
 			double mouseX, double mouseY,
 			CallbackInfoReturnable<Boolean> cir) {
+		if (!ClientModGate.active()) return;
 		CreativeModeInventoryScreen screen = (CreativeModeInventoryScreen) (Object) this;
 		if (!ExpandedInventoryManager.enabled()
 				|| !ClientTeamState.inTeam() || !screen.isInventoryOpen()) {
@@ -49,11 +51,13 @@ public abstract class CreativeModeInventoryScreenMixin {
 	// 위젯이 절대 좌표를 저장하기 전에 먼저 슬롯 위치를 맞춘다.
 	@Inject(method = "updateSlotWidgets", at = @At("HEAD"))
 	private void sharedfate$layoutExpandedInventoryTab(CallbackInfo ci) {
+		if (!ClientModGate.active()) return;
 		sharedfate$refreshExpandedInventoryTab();
 	}
 
 	@Inject(method = "containerTick", at = @At("HEAD"))
 	private void sharedfate$refreshExpandedInventoryTab(CallbackInfo ci) {
+		if (!ClientModGate.active()) return;
 		AbstractContainerScreenAccessor accessor = (AbstractContainerScreenAccessor) this;
 		int oldLeft = accessor.sharedfate$getLeftPos();
 		sharedfate$refreshExpandedInventoryTab();

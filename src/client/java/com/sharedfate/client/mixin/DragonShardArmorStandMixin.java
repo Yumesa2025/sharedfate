@@ -1,5 +1,6 @@
 package com.sharedfate.client.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import com.sharedfate.sync.DragonLastStandObjects;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.world.entity.EntityDimensions;
@@ -20,6 +21,7 @@ abstract class DragonShardArmorStandMixin {
 	@Inject(method = "recreateFromPacket(Lnet/minecraft/network/protocol/game/ClientboundAddEntityPacket;)V",
 			at = @At("TAIL"))
 	private void sharedfate$readShard(ClientboundAddEntityPacket packet, CallbackInfo ci) {
+		if (!ClientModGate.active()) return;
 		if (packet.getData() == DragonLastStandObjects.SHARD_SPAWN_DATA) {
 			sharedfate$dragonShard = true;
 			((ArmorStand) (Object) this).refreshDimensions();
@@ -30,6 +32,7 @@ abstract class DragonShardArmorStandMixin {
 	@Inject(method = "getDefaultDimensions(Lnet/minecraft/world/entity/Pose;)Lnet/minecraft/world/entity/EntityDimensions;",
 			at = @At("HEAD"), cancellable = true)
 	private void sharedfate$shardDimensions(Pose pose, CallbackInfoReturnable<EntityDimensions> cir) {
+		if (!ClientModGate.active()) return;
 		if (sharedfate$dragonShard) {
 			cir.setReturnValue(DragonLastStandObjects.shardDimensions());
 		}
