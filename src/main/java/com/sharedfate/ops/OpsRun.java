@@ -28,6 +28,8 @@ final class OpsRun {
 
 	final OpsFiles.Assignment assignment;
 	final int number;
+	// 이전 체크포인트에는 운영 전용 번호가 없다.
+	int resultNumber;
 	final long assignedAt;
 	Long lastOnline;
 	Map<UUID, Long> lastSeen;
@@ -82,7 +84,7 @@ final class OpsRun {
 		List<Player> players = started.stream().map(id -> new Player(id, names.get(id),
 				damage.getOrDefault(id, 0.0), sources.get(id), !left.containsKey(id),
 				left.containsKey(id) ? timestamp(left.get(id)) : null)).toList();
-		result = new Result(1, id(), instance, version, startedAt == null ? null : number, outcome,
+		result = new Result(1, id(), instance, version, startedAt == null ? null : (resultNumber == 0 ? number : resultNumber), outcome,
 				startedAt != null && !"reset".equals(outcome),
 				assignment.members(), started, Set.copyOf(turnedAway), timestamp(assignedAt),
 				startedAt == null ? null : timestamp(startedAt), timestamp(end),

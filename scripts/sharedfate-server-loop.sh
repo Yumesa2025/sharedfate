@@ -79,8 +79,13 @@ write_run_state() {
 	mv -f "$temporary" "$RUN_STATE_PATH" || die "회차 상태를 옮기지 못했습니다: $RUN_STATE_PATH"
 }
 
-# 운영 설정이나 v2 결과가 있을 때만 Python 3으로 JSON 필드와 자료형을 확인한다.
-check_ops() {
+ops_enabled() {
+	local config="$SERVER_ROOT/config/sharedfate-ops.json"
+	[ -f "$config" ] && tr -d '\r\n' < "$config" | grep -Eq '"enabled"[[:space:]]*:[[:space:]]*true[[:space:]]*[,}]'
+}
+
+# 운영 모드의 v2 표식이 있을 때만 Python 3으로 결과를 검증한다.
+check_result() {
 	local python=python3
 	command -v python3 >/dev/null || python=python
 	"$python" -X utf8 - "$SERVER_ROOT" "$@" <<'PY'
@@ -91,16 +96,15 @@ from pathlib import Path
 root = Path(sys.argv[1])
 path = root / "config/sharedfate-ops.json"
 config = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-if len(sys.argv) == 2:
-    print("true" if config.get("enabled") is True else "false", end="")
-else:
-    run_id = sys.argv[2]
-    directory = config.get("resultDir", "daepoong/results")
-    if not isinstance(directory, str) or not directory.strip():
-        sys.exit("resultDir 오류")
-    result = json.loads((root / directory / (run_id + ".json")).read_text(encoding="utf-8"))
-    if result.get("run_id") != run_id or result.get("outcome") not in ("wipe", "clear", "abandoned", "reset"):
-        sys.exit("run_id 또는 outcome 오류")
+if config.get("enabled") is not True:
+    sys.exit("운영 모드가 꺼져 있습니다.")
+run_id = sys.argv[2]
+directory = config.get("resultDir", "daepoong/results")
+if not isinstance(directory, str) or not directory.strip():
+    sys.exit("resultDir 오류")
+result = json.loads((root / directory / (run_id + ".json")).read_text(encoding="utf-8"))
+if result.get("run_id") != run_id or result.get("outcome") not in ("wipe", "clear", "abandoned", "reset"):
+    sys.exit("run_id 또는 outcome 오류")
 PY
 }
 
@@ -117,7 +121,8 @@ process_pending_reset() {
 		run_id="$(sed -n '3p' "$MARKER_PATH")"
 		[[ "$run_id" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || die "표식의 run_id 오류: $MARKER_PATH"
 		extra="$(sed -n '4,$=' "$MARKER_PATH")"
-		check_ops "$run_id" || die "회차 결과를 확인할 수 없습니다: $run_id"
+		ops_enabled || die "운영 모드에서만 v2 표식을 처리할 수 있습니다."
+		check_result "$run_id" || die "회차 결과를 확인할 수 없습니다: $run_id"
 	else
 		[ "$header" = "$MARKER_HEADER" ] || die "표식 형식이 올바르지 않습니다: $MARKER_PATH"
 	fi
@@ -210,9 +215,7 @@ while true; do
 
 	if [ ! -e "$MARKER_PATH" ]; then
 		printf '[SharedFate] 서버가 종료되었습니다. exit=%s\n' "$exit_code"
-		[ -f "$SERVER_ROOT/config/sharedfate-ops.json" ] || exit "$exit_code"
-		enabled="$(check_ops)" || die "운영 설정을 읽지 못했습니다. Python 3과 설정 파일을 확인하세요."
-		[ "$enabled" = true ] || exit "$exit_code"
+		ops_enabled || exit "$exit_code"
 		if (( SECONDS - started < 60 )); then
 			(( ++rapid_exits ))
 			(( rapid_exits < 3 )) || die "서버가 60초 이내에 3회 연속 종료되어 재시작을 중단합니다."

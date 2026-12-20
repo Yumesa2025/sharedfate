@@ -32,6 +32,31 @@ class OpsFilesTest {
 				"created_at", OpsRun.timestamp(NOW - age), "members", List.of(A, B), "extra", true)).getAsJsonObject();
 	}
 
+	@Test void 운영_번호는_설치_기동과_취소를_건너뛴다() throws IOException {
+		var assignment = new OpsFiles.Assignment("run", NOW, List.of(A));
+		var cancelled = files.newRun(assignment, 1, NOW);
+		cancelled.finish("s", "v", "cancelled", NOW, null, 0, null, List.of());
+		assertNull(cancelled.result.sharedfate_run_number());
+		var run = files.newRun(new OpsFiles.Assignment("next", NOW, List.of(A)), 1, NOW);
+		run.start(Map.of(A, "Steve"), NOW);
+		files.commitNumber(run);
+		files.commitNumber(run);
+		run.finish("s", "v", "wipe", NOW, null, 1, 1L, List.of());
+		assertEquals(1, run.result.sharedfate_run_number());
+		assertEquals(2, run.number);
+		var restored = new OpsFiles(root, OpsConfig.load(root));
+		assertEquals(2, restored.newRun(assignment, 2, NOW).resultNumber);
+	}
+
+	@Test void 화이트리스트를_다시_켜면_배정_대기로_복귀한다() {
+		var availability = new OpsServer.Availability();
+		assertTrue(availability.update(false));
+		assertFalse(availability.update(false));
+		assertEquals("unavailable", OpsRun.status(null, false, "s", "v", NOW, availability.ready).state());
+		assertTrue(availability.update(true));
+		assertEquals("idle", OpsRun.status(null, false, "s", "v", NOW, availability.ready).state());
+	}
+
 	@Test void 기본값과_상대경로() throws IOException {
 		var config = OpsConfig.load(root);
 		assertFalse(config.enabled);
