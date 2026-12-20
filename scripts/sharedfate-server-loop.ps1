@@ -142,6 +142,36 @@ function Save-RunState {
     Move-Item -LiteralPath $temporary -Destination $statePath -Force -ErrorAction Stop
 }
 
+function Read-OpsConfig {
+    param([string]$Root)
+    $path = Join-Path $Root 'config/sharedfate-ops.json'
+    if (Test-Path -LiteralPath $path) {
+        $config = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($config -isnot [pscustomobject]) { throw "운영 설정 오류: $path" }
+        return $config
+    }
+    return [pscustomobject]@{}
+}
+
+function Assert-ResetResult {
+    param([string]$Root, [string]$RunId)
+    $config = Read-OpsConfig -Root $Root
+    $dir = 'daepoong/results'
+    if ($config.PSObject.Properties['resultDir']) {
+        $dir = $config.resultDir
+        if ($dir -isnot [string] -or [string]::IsNullOrWhiteSpace($dir)) {
+            throw 'resultDir 오류'
+        }
+    }
+    $path = [IO.Path]::Combine($Root, $dir, "$RunId.json")
+    $result = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($result -isnot [pscustomobject] -or $result.run_id -isnot [string] -or
+            -not $RunId.Equals($result.run_id) -or $result.outcome -isnot [string] -or
+            $result.outcome -cnotin @('wipe', 'clear', 'abandoned', 'reset')) {
+        throw "회차 결과가 올바르지 않습니다: $path"
+    }
+}
+
 function Invoke-ValidatedWorldReset {
     param(
         [Parameter(Mandatory = $true)][string]$Root,
@@ -165,6 +195,7 @@ function Invoke-ValidatedWorldReset {
     if (-not $isV2 -and ($lines.Count -ne 2 -or $lines[0] -cne $markerHeader)) {
         throw "월드 초기화 표식 형식이 올바르지 않습니다: $resolvedMarker"
     }
+    if ($isV2) { Assert-ResetResult -Root $resolvedRoot -RunId $lines[2] }
     $pathRoot = [System.IO.Path]::GetPathRoot($lines[1])
     if (-not [System.IO.Path]::IsPathRooted($lines[1]) -or
             [string]::IsNullOrWhiteSpace($pathRoot) -or
@@ -243,7 +274,9 @@ if ($null -eq $jarParent -or
 Confirm-Eula -Root $resolvedServerRoot -PreAccepted:$AcceptEula
 
 Set-Location -LiteralPath $resolvedServerRoot
+$rapidExits = 0
 while ($true) {
+    $timer = [Diagnostics.Stopwatch]::StartNew()
     Write-Host '[SharedFate] Minecraft 서버를 시작합니다.' -ForegroundColor Cyan
     # Java 가 콘솔로 내보내는 글자도 UTF-8 로 고정한다. stdout/stderr 인코딩을 지정하지
     # 않으면 Windows 에서는 콘솔 코드페이지를 따라가 위에서 맞춰 둔 것과 어긋난다.
@@ -254,9 +287,19 @@ while ($true) {
 
     if (-not (Test-Path -LiteralPath $markerPath)) {
         Write-Host "[SharedFate] 서버가 종료되었습니다. exit=$serverExitCode"
-        exit $serverExitCode
+        $enabled = (Read-OpsConfig -Root $resolvedServerRoot).enabled
+        if ($enabled -isnot [bool] -or -not $enabled) { exit $serverExitCode }
+        if ($timer.Elapsed.TotalSeconds -lt 60) {
+            $rapidExits++
+            if ($rapidExits -ge 3) {
+                throw '서버가 60초 이내에 3회 연속 종료되어 재시작을 중단합니다.'
+            }
+        } else {
+            $rapidExits = 0
+        }
+    } else {
+        Invoke-ValidatedWorldReset -Root $resolvedServerRoot -Marker $markerPath
+        $rapidExits = 0
     }
-
-    Invoke-ValidatedWorldReset -Root $resolvedServerRoot -Marker $markerPath
     Start-Sleep -Seconds 2
 }

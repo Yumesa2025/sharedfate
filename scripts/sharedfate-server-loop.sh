@@ -79,6 +79,31 @@ write_run_state() {
 	mv -f "$temporary" "$RUN_STATE_PATH" || die "회차 상태를 옮기지 못했습니다: $RUN_STATE_PATH"
 }
 
+# 운영 설정이나 v2 결과가 있을 때만 Python 3으로 JSON 필드와 자료형을 확인한다.
+check_ops() {
+	local python=python3
+	command -v python3 >/dev/null || python=python
+	"$python" -X utf8 - "$SERVER_ROOT" "$@" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+path = root / "config/sharedfate-ops.json"
+config = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+if len(sys.argv) == 2:
+    print("true" if config.get("enabled") is True else "false", end="")
+else:
+    run_id = sys.argv[2]
+    directory = config.get("resultDir", "daepoong/results")
+    if not isinstance(directory, str) or not directory.strip():
+        sys.exit("resultDir 오류")
+    result = json.loads((root / directory / (run_id + ".json")).read_text(encoding="utf-8"))
+    if result.get("run_id") != run_id or result.get("outcome") not in ("wipe", "clear", "abandoned", "reset"):
+        sys.exit("run_id 또는 outcome 오류")
+PY
+}
+
 # 표식에 적힌 월드 폴더 하나만 검증해서 지운다. 검증에 하나라도 걸리면 아무것도 지우지 않는다.
 process_pending_reset() {
 	[ -f "$MARKER_PATH" ] || die "월드 초기화 표식이 없습니다: $MARKER_PATH"
@@ -92,6 +117,7 @@ process_pending_reset() {
 		run_id="$(sed -n '3p' "$MARKER_PATH")"
 		[[ "$run_id" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || die "표식의 run_id 오류: $MARKER_PATH"
 		extra="$(sed -n '4,$=' "$MARKER_PATH")"
+		check_ops "$run_id" || die "회차 결과를 확인할 수 없습니다: $run_id"
 	else
 		[ "$header" = "$MARKER_HEADER" ] || die "표식 형식이 올바르지 않습니다: $MARKER_PATH"
 	fi
@@ -173,7 +199,9 @@ JAR_PATH="$SERVER_ROOT/$JAR_FILE"
 confirm_eula
 
 cd "$SERVER_ROOT" || die "서버 폴더로 이동하지 못했습니다: $SERVER_ROOT"
+rapid_exits=0
 while true; do
+	started=$SECONDS
 	printf '[SharedFate] Minecraft 서버를 시작합니다.\n'
 	"$JAVA_EXECUTABLE" "-Xms$MIN_MEMORY" "-Xmx$MAX_MEMORY" \
 		-Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
@@ -182,9 +210,18 @@ while true; do
 
 	if [ ! -e "$MARKER_PATH" ]; then
 		printf '[SharedFate] 서버가 종료되었습니다. exit=%s\n' "$exit_code"
-		exit "$exit_code"
+		[ -f "$SERVER_ROOT/config/sharedfate-ops.json" ] || exit "$exit_code"
+		enabled="$(check_ops)" || die "운영 설정을 읽지 못했습니다. Python 3과 설정 파일을 확인하세요."
+		[ "$enabled" = true ] || exit "$exit_code"
+		if (( SECONDS - started < 60 )); then
+			(( ++rapid_exits ))
+			(( rapid_exits < 3 )) || die "서버가 60초 이내에 3회 연속 종료되어 재시작을 중단합니다."
+		else
+			rapid_exits=0
+		fi
+	else
+		process_pending_reset
+		rapid_exits=0
 	fi
-
-	process_pending_reset
 	sleep 2
 done

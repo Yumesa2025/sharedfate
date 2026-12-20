@@ -14,11 +14,13 @@ import de.maxhenkel.voicechat.api.events.VoicechatServerStartedEvent;
 import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 /** Simple Voice Chat 이 불러오는 선택 진입점. */
 public final class PartyVoicePlugin implements VoicechatPlugin, PartyVoice.Groups {
 	private final PartyVoice party = new PartyVoice(OpsConfig::voiceGroupsEnabled, this);
+	private volatile MinecraftServer currentServer;
 	private volatile VoicechatServerApi api;
 	private Group group;
 
@@ -30,7 +32,9 @@ public final class PartyVoicePlugin implements VoicechatPlugin, PartyVoice.Group
 	@Override
 	public void initialize(VoicechatApi voicechat) {
 		OpsEvents.register(party);
+		ServerLifecycleEvents.SERVER_STARTING.register(server -> currentServer = server);
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+			currentServer = null;
 			party.reset();
 			group = null;
 			api = null;
@@ -39,7 +43,13 @@ public final class PartyVoicePlugin implements VoicechatPlugin, PartyVoice.Group
 
 	@Override
 	public void registerEvents(EventRegistration events) {
-		events.registerEvent(VoicechatServerStartedEvent.class, event -> api = event.getVoicechat());
+		events.registerEvent(VoicechatServerStartedEvent.class, event -> {
+			api = event.getVoicechat();
+			var server = currentServer;
+			if (server != null) server.execute(() -> {
+				if (server == currentServer) party.apiReady();
+			});
+		});
 		events.registerEvent(PlayerConnectedEvent.class, event -> {
 			if (!OpsMode.enabled) return;
 			if (event.getConnection().getPlayer().getPlayer() instanceof ServerPlayer player) {
@@ -51,10 +61,7 @@ public final class PartyVoicePlugin implements VoicechatPlugin, PartyVoice.Group
 
 	@Override
 	public boolean create(String name, String password) {
-		if (api == null) {
-			SharedFateMod.LOGGER.warn("음성 서버가 준비되지 않아 파티 음성 그룹을 만들지 못했습니다.");
-			return false;
-		}
+		if (api == null) return false;
 		// 전원이 잠시 끊겨도 재접속할 수 있도록 종료 때까지 빈 그룹을 유지한다.
 		group = api.groupBuilder().setName(name).setPassword(password)
 				.setHidden(true).setPersistent(true).build();
