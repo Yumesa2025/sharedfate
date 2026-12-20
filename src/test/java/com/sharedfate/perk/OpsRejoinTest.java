@@ -9,6 +9,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -18,6 +19,51 @@ class OpsRejoinTest {
 	private final UUID player = UUID.randomUUID();
 	private final UUID team = UUID.randomUUID();
 	private final boolean previous = OpsMode.enabled;
+
+	@Test void 읽기_복구_시_완료를_반영하고_기한과_예약을_병합한다() throws Exception {
+		var old = OpsRejoin.load(world, 1, 0);
+		var other = UUID.randomUUID();
+		var keep = UUID.randomUUID();
+		var home = new OpsRejoin.Home(team, "minecraft:overworld", 1, 2, 3, 0, 0, 300);
+		old.gather(List.of(), Map.of(player, home, other, home, keep, home), 0);
+		old.begin(player, "a", 500);
+		old.finish(player, "a", 10);
+		Path file = world.resolve("sharedfate-rejoin-1.json");
+		Path backup = Files.move(file, world.resolve("backup"));
+		Files.createDirectory(file);
+		var memory = OpsRejoin.load(world, 1, 20);
+		memory.begin(player, "a", 50);
+		memory.finish(player, "a", 30);
+		var newer = new OpsRejoin.Home(team, "minecraft:overworld", 9, 8, 7, 0, 0, 340);
+		memory.gather(List.of(player, other), Map.of(player, newer, other, newer), 40);
+		memory.complete(other);
+		Files.delete(file);
+		Files.move(backup, file);
+		memory.gather(List.of(), Map.of(), 60);
+		var restored = OpsRejoin.load(world, 1, 70);
+		assertEquals(Map.of(player, newer, keep, home), restored.due(400));
+		assertEquals(440, restored.remaining(player, "a", 70));
+	}
+
+	@Test void 끝내_못_읽으면_마지막_저장보다_오래된_예약만_버린다() throws Exception {
+		var old = OpsRejoin.load(world, 1, 0);
+		old.begin(player, "a", 500);
+		old.finish(player, "a", 10);
+		var home = new OpsRejoin.Home(team, "minecraft:overworld", 1, 2, 3, 0, 0, 300);
+		var other = UUID.randomUUID();
+		var boundary = new OpsRejoin.Home(team, "minecraft:overworld", 4, 5, 6, 0, 0, 320);
+		old.gather(List.of(), Map.of(player, home, other, boundary), 10);
+		Path file = world.resolve("sharedfate-rejoin-1.json");
+		Path backup = Files.move(file, world.resolve("backup"));
+		Files.createDirectory(file);
+		OpsRejoin.load(world, 1, 310).gather(List.of(), Map.of(), 320);
+		Files.delete(file);
+		Files.move(backup, file);
+		var restored = OpsRejoin.load(world, 1, 330);
+		assertEquals(Map.of(other, boundary), restored.due(330));
+		assertEquals(Map.of(other, boundary), OpsRejoin.load(world, 1, 340).due(340));
+		assertEquals(180, restored.remaining(player, "a", 330));
+	}
 
 	@BeforeEach
 	void enable() {
@@ -74,6 +120,7 @@ class OpsRejoinTest {
 		assertNull(OpsRejoin.current(null));
 		assertFalse(OpsRejoin.restore(null, null));
 		assertDoesNotThrow(() -> OpsRejoin.finish(null, player, null));
+		assertDoesNotThrow(() -> OpsRejoin.forget(team));
 	}
 
 	@Test

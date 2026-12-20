@@ -80,7 +80,7 @@ final class OpsRun {
 		if (!available || run == null)
 			return new Status(1, instance, available ? "idle" : "unavailable", null,
 					List.of(), List.of(), null, version, timestamp(now));
-		String phase = run.startedAt == null ? "waiting" : ending ? "ending" : "running";
+		String phase = ending ? "ending" : run.startedAt == null ? "waiting" : "running";
 		return new Status(1, instance, phase, run.id(), run.assignment.members(), run.started,
 				run.startedAt == null ? null : timestamp(run.startedAt), version, timestamp(now));
 	}

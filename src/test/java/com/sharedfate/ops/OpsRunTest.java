@@ -77,6 +77,21 @@ class OpsRunTest {
 		}
 	}
 
+	@Test void 취소_재시도도_종료_상태와_갱신_시각을_보낸다() {
+		run.finish("s", "v", "cancelled", 90000, null, 0, null, List.of());
+		for (long now : List.of(90000L, 120000L, 150000L)) {
+			var status = OpsRun.status(run, true, "s", "v", now);
+			assertEquals("ending", status.state());
+			assertEquals(run.id(), status.run_id());
+			assertEquals(List.of(a, b), status.members());
+			assertTrue(status.started_members().isEmpty());
+			assertNull(status.started_at());
+			assertTrue(status.allowed().isEmpty());
+			assertEquals(OpsRun.timestamp(now), status.updated_at());
+		}
+		assertEquals("idle", OpsRun.status(null, false, "s", "v", 150001).state());
+	}
+
 	@Test void 취소_결과는_명시적으로_빈값을_쓴다() {
 		run.finish("s", "v", "cancelled", 90000, null, 0, null, List.of());
 		JsonObject json = OpsConfig.JSON.toJsonTree(run.result).getAsJsonObject();
