@@ -1,18 +1,25 @@
 package com.sharedfate.sync;
 
 import com.sharedfate.SharedFateMod;
+import com.sharedfate.ops.OpsMode;
+import com.sharedfate.ops.OpsServer;
+import com.sharedfate.perk.OpsRejoin;
 import com.sharedfate.perk.PerkChoiceSession;
 import com.sharedfate.perk.effect.SwapExplosionEffect;
 import com.sharedfate.team.ShareTeam;
 import com.sharedfate.team.TeamManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -66,6 +73,7 @@ public final class RallyPointManager {
 	/** 팀이 전멸·해체될 때 그 팀의 대기만 지운다. */
 	public static void forget(UUID teamId) {
 		PENDING.remove(teamId);
+		OpsRejoin.forget(teamId);
 	}
 
 	/**
@@ -82,6 +90,13 @@ public final class RallyPointManager {
 			RandomGenerator random, List<SwapExplosionEffect> explosions) {
 		if (players.size() < 2) {
 			return;
+		}
+		if (OpsMode.enabled) {
+			// 재접속한 틱에 다음 집합이 겹쳐도 밀린 복귀를 덮어쓰지 않는다.
+			var server = players.getFirst().level().getServer();
+			var due = OpsRejoin.current(server).due(server.overworld().getGameTime());
+			players = players.stream().filter(player -> !due.containsKey(player.getUUID())).toList();
+			if (players.size() < 2) return;
 		}
 		// 엔드 전투 중에는 기준점을 엔드 안으로 돌린다. 까닭은 TeamGathering.gatherTeam 과 같다.
 		int anchor = EndFightTeleportLock.preferEndAnchor(players, random.nextInt(players.size()));
@@ -117,12 +132,32 @@ public final class RallyPointManager {
 		}
 
 		announce(players, players.get(anchor).getPlainTextName());
+		if (OpsMode.enabled) {
+			var server = destination.level().getServer();
+			long now = server.overworld().getGameTime();
+			Map<UUID, OpsRejoin.Home> homes = new HashMap<>();
+			for (int i = 0; i < moverIds.size(); i++) {
+				var pos = moverOrigins.get(i);
+				homes.put(moverIds.get(i), new OpsRejoin.Home(team.teamId(),
+						pos.level().dimension().identifier().toString(), pos.x(), pos.y(), pos.z(),
+						pos.yaw(), pos.pitch(), now + RETURN_DELAY_TICKS));
+			}
+			OpsRejoin.current(server).gather(players.stream().map(ServerPlayer::getUUID).toList(), homes, now);
+			return;
+		}
 		// 같은 팀 키에 새로 넣으면 이전에 대기 중이던 복귀는 조용히 사라진다.
 		PENDING.put(team.teamId(), new PendingReturn(moverIds, moverOrigins, RETURN_DELAY_TICKS));
 	}
 
 	/** 대기 중인 복귀들을 한 틱씩 줄이고, 다 된 것은 돌려보낸다. */
 	public static void tick(MinecraftServer server) {
+		if (server != null && OpsMode.enabled) {
+			var data = OpsRejoin.current(server);
+			if (!PerkChoiceSession.isActive() && !WorldResetCoordinator.countingDown() && !OpsServer.decided()) {
+				returnDue(server, data);
+			}
+			return;
+		}
 		// 게임 오버 카운트다운 5초 동안은 복귀시키지 않는다. 「정거장」의 복귀 지점은 검사를
 		// 거치지 않으므로, 종료 직전에 옮기면 막힌 자리에 박힌 채 저장될 수 있다.
 		if (server == null || PENDING.isEmpty() || PerkChoiceSession.isActive()
@@ -157,17 +192,36 @@ public final class RallyPointManager {
 			if (mover == null || mover.isRemoved() || mover.isDeadOrDying()) {
 				continue;
 			}
-			PositionSwapManager.Position origin = pending.moverOrigins.get(i);
-			if (EndFightTeleportLock.blocks(mover, origin.level())) {
-				EndFightTeleportLock.refuse(mover);
-				continue;
-			}
-			if (origin.teleport(mover)) {
-				mover.sendSystemMessage(Component.literal("정거장에서 원래 자리로 돌아왔습니다."));
-			} else {
-				SharedFateMod.LOGGER.warn("정거장 복귀 중 {} 이동이 실패했습니다.", mover.getPlainTextName());
-			}
+			moveHome(mover, pending.moverOrigins.get(i));
 		}
+	}
+
+	/** 복귀 시각이 지난 사람은 다시 접속해 이동할 수 있는 첫 틱에 처리한다. */
+	private static void returnDue(MinecraftServer server, OpsRejoin data) {
+		data.due(server.overworld().getGameTime()).forEach((id, home) -> {
+			ServerPlayer mover = server.getPlayerList().getPlayer(id);
+			if (mover == null || mover.isRemoved() || mover.isDeadOrDying() || mover.isSpectator()) return;
+			ShareTeam team = TeamManager.get(server).teamOf(id);
+			if (team == null || !team.teamId().equals(home.team())) return;
+			var level = server.getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse(home.dimension())));
+			if (level == null) return;
+			var origin = new PositionSwapManager.Position(level, home.x(), home.y(), home.z(), home.yaw(), home.pitch());
+			if (moveHome(mover, origin)) data.complete(id);
+		});
+	}
+
+	private static boolean moveHome(ServerPlayer mover, PositionSwapManager.Position origin) {
+		if (EndFightTeleportLock.blocks(mover, origin.level())) {
+			EndFightTeleportLock.refuse(mover);
+			// 기존 규칙대로 엔드에 남긴다. 잠금이 풀린 뒤 옛 자리로 끌어내지 않는다.
+			return true;
+		}
+		if (origin.teleport(mover)) {
+			mover.sendSystemMessage(Component.literal("정거장에서 원래 자리로 돌아왔습니다."));
+			return true;
+		}
+		SharedFateMod.LOGGER.warn("정거장 복귀 중 {} 이동이 실패했습니다.", mover.getPlainTextName());
+		return false;
 	}
 
 	private static void announce(List<ServerPlayer> players, String anchorName) {

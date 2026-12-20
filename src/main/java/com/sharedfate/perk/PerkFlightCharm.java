@@ -1,6 +1,7 @@
 package com.sharedfate.perk;
 
 import com.sharedfate.SharedFateMod;
+import com.sharedfate.ops.OpsMode;
 import com.sharedfate.inventory.ExpandedInventoryManager;
 import com.sharedfate.perk.effect.FlightCharmEffect;
 import com.sharedfate.sync.TitleMessenger;
@@ -247,7 +248,7 @@ public final class PerkFlightCharm {
 			refuse(user, "고른 사람만 쓸 수 있습니다");
 			return InteractionResult.FAIL;
 		}
-		if (user.getCooldowns().isOnCooldown(held)) {
+		if (user.getCooldowns().isOnCooldown(held) || OpsRejoin.restore(user, FlightCharmEffect.COOLDOWN_GROUP)) {
 			return InteractionResult.FAIL;
 		}
 		if (ACTIVE.containsKey(user.getUUID())) {
@@ -277,6 +278,10 @@ public final class PerkFlightCharm {
 	 */
 	private static void start(ServerPlayer user, FlightCharmEffect effect, int flightTicks,
 			ItemStack cooldownKey) {
+		if (OpsMode.enabled) {
+			OpsRejoin.current(user.level().getServer()).begin(user.getUUID(),
+					FlightCharmEffect.COOLDOWN_GROUP.getPath(), effect.cooldownTicks());
+		}
 		boolean couldAlreadyFly = user.getAbilities().mayfly;
 		if (!couldAlreadyFly) {
 			user.getAbilities().mayfly = true;
@@ -402,6 +407,7 @@ public final class PerkFlightCharm {
 			Map.Entry<UUID, Session> entry = iterator.next();
 			ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
 			if (player == null) {
+				if (OpsMode.enabled) OpsRejoin.finish(server, entry.getKey(), FlightCharmEffect.COOLDOWN_GROUP);
 				// 접속이 끊겼다. onPlayerLeave 가 이미 되돌렸으므로 기록만 지운다.
 				iterator.remove();
 				continue;
@@ -461,11 +467,10 @@ public final class PerkFlightCharm {
 	 * <p>부르는 곳은 비행이 끝나는 세 자리다 — 시간 만료 · 죽음 · 증강 상실. 셋 다 건다.
 	 * 죽어서 끝난 것을 빼 주면 「죽으면 쿨타임이 없다」가 되어 죽는 것이 이득이 된다.
 	 *
-	 * <p><b>접속이 끊기면 걸지 않는다.</b> 바닐라의 {@code ItemCooldowns} 는 플레이어 저장
-	 * 자료에 안 적혀서 다시 접속하면 어차피 비기 때문이다. 예전 방식에서도 마찬가지였으므로
-	 * 이 판에서 새로 생긴 구멍은 아니다.
+	 * <p>운영 회차에서는 접속이 끊겨도 종료 시각부터 개인 쿨타임을 센다.
 	 */
 	private static void startCooldown(ServerPlayer player, Session session) {
+		if (OpsMode.enabled) OpsRejoin.finish(player.level().getServer(), player.getUUID(), FlightCharmEffect.COOLDOWN_GROUP);
 		if (session.cooldownTicks <= 0 || session.cooldownKey.isEmpty()) {
 			return;
 		}
@@ -631,6 +636,7 @@ public final class PerkFlightCharm {
 		if (session != null) {
 			stop(player, session);
 		}
+		if (OpsMode.enabled) finishPersonalEffects(player);
 	}
 
 	/**
@@ -644,6 +650,10 @@ public final class PerkFlightCharm {
 	public static void onPlayerJoin(@Nullable ServerPlayer player) {
 		if (player == null || ACTIVE.containsKey(player.getUUID())) {
 			return;
+		}
+		if (OpsMode.enabled) {
+			OpsRejoin.restore(player, FlightCharmEffect.COOLDOWN_GROUP);
+			PerkDiamondSundial.restore(player);
 		}
 		if (player.isCreative() || player.isSpectator() || !player.getAbilities().mayfly) {
 			return;
@@ -667,6 +677,7 @@ public final class PerkFlightCharm {
 	 */
 	public static void onRespawn(@Nullable ServerPlayer oldPlayer, @Nullable ServerPlayer newPlayer) {
 		if (oldPlayer != null) {
+			if (OpsMode.enabled) finishPersonalEffects(oldPlayer);
 			ACTIVE.remove(oldPlayer.getUUID());
 		}
 		onPlayerJoin(newPlayer);
@@ -679,6 +690,7 @@ public final class PerkFlightCharm {
 	 * 서버를 끄는 순간 날고 있던 사람의 저장 자료에 비행 허가가 그대로 남는다.
 	 */
 	public static void reset() {
+		OpsRejoin.reset();
 		ACTIVE.clear();
 		sweepCounter = 0;
 		warned = false;
@@ -693,6 +705,10 @@ public final class PerkFlightCharm {
 			ACTIVE.clear();
 			return;
 		}
+		if (OpsMode.enabled) {
+			PerkDiamondSundial.finishAll(server);
+			for (UUID id : ACTIVE.keySet()) OpsRejoin.finish(server, id, FlightCharmEffect.COOLDOWN_GROUP);
+		}
 		for (UUID id : List.copyOf(ACTIVE.keySet())) {
 			ServerPlayer player = server.getPlayerList().getPlayer(id);
 			Session session = ACTIVE.remove(id);
@@ -700,6 +716,13 @@ public final class PerkFlightCharm {
 				stop(player, session);
 			}
 		}
+	}
+
+	/** 두 증강이 공유하는 접속 종료·부활 처리. */
+	private static void finishPersonalEffects(ServerPlayer player) {
+		var server = player.level().getServer();
+		OpsRejoin.finish(server, player.getUUID(), FlightCharmEffect.COOLDOWN_GROUP);
+		PerkDiamondSundial.finish(server, player.getUUID());
 	}
 
 	// ------------------------------------------------------------------ 도우미

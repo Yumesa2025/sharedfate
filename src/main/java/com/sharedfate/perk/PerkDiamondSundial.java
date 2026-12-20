@@ -1,6 +1,7 @@
 package com.sharedfate.perk;
 
 import com.sharedfate.SharedFateMod;
+import com.sharedfate.ops.OpsMode;
 import com.sharedfate.inventory.ExpandedInventoryManager;
 import com.sharedfate.perk.effect.DiamondSundialEffect;
 import com.sharedfate.sync.TitleMessenger;
@@ -67,13 +68,8 @@ import java.util.UUID;
  *
  * <p>판이 끝나는 자리는 넷이다 — 시간 만료 · 죽음 · 증강 상실 · 접속 끊김. 앞의 셋은 모두
  * 쿨타임을 건다. 죽은 것을 빼 주면 「죽으면 쿨타임이 없다」가 되어 죽는 쪽이 이득이 된다.
- * 접속이 끊긴 것만 걸지 않는데, 바닐라 {@code ItemCooldowns} 가 플레이어 저장 자료에 적히지
- * 않아 다시 접속하면 어차피 비기 때문이다.
- *
- * <p>비행 부적과 달리 <b>접속 종료·부활에 따로 붙는 자리가 없다.</b> 그쪽은 {@code mayfly} 가
- * 저장 자료에 새어 나가는 것을 막아야 해서 저장 전에 끼어들 자리가 필요했지만, 여기서 남는
- * 것은 이 클래스 안의 기록 하나뿐이라 {@link #tick} 이 「그 사람이 없다」·「죽어 있다」를 보고
- * 지우는 것으로 충분하다.
+ * 운영 회차에서는 비행 부적과 같은 접속 처리 경로로 이탈 즉시 판을 마치고 대기를 저장한다.
+ * 일반 모드에서는 이탈한 사람의 기록만 틱에서 지운다.
  *
  * <h2>통신 규약을 올리지 않는다</h2>
  * <p>파티클({@code ClientboundLevelParticlesPacket})과 액션바({@code ClientboundSetActionBarTextPacket})
@@ -265,7 +261,7 @@ public final class PerkDiamondSundial {
 			// 증강을 잃었으면 시계는 남아 있어도 아무 일도 하지 않는다.
 			return InteractionResult.PASS;
 		}
-		if (user.getCooldowns().isOnCooldown(held)) {
+		if (user.getCooldowns().isOnCooldown(held) || OpsRejoin.restore(user, DiamondSundialEffect.COOLDOWN_GROUP)) {
 			return InteractionResult.FAIL;
 		}
 		if (ACTIVE.containsKey(user.getUUID())) {
@@ -287,6 +283,10 @@ public final class PerkDiamondSundial {
 	 */
 	private static void start(ServerPlayer user, DiamondSundialEffect effect,
 			ItemStack cooldownKey) {
+		if (OpsMode.enabled) {
+			OpsRejoin.current(user.level().getServer()).begin(user.getUUID(),
+					DiamondSundialEffect.COOLDOWN_GROUP.getPath(), effect.cooldownTicks());
+		}
 		Session session =
 				new Session(effect.durationTicks(), effect.cooldownTicks(), cooldownKey);
 		ACTIVE.put(user.getUUID(), session);
@@ -375,8 +375,8 @@ public final class PerkDiamondSundial {
 			Session session = entry.getValue();
 			ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
 			if (player == null) {
-				// 접속이 끊겼다. 되돌릴 것이 없으므로 기록만 지운다. 쿨타임을 걸지 않는 까닭은
-				// 클래스 문서에 적어 두었다 — 다시 접속하면 어차피 비어 있다.
+				if (OpsMode.enabled) OpsRejoin.finish(server, entry.getKey(), DiamondSundialEffect.COOLDOWN_GROUP);
+				// 일반 모드에서는 이전처럼 기록만 지운다.
 				iterator.remove();
 				continue;
 			}
@@ -428,7 +428,7 @@ public final class PerkDiamondSundial {
 	 * <p>찾지 못했을 때도 건다. 그래야 연타로 훑는 일이 없다 — 예전에 쓰는 자리에서 걸던 이유가
 	 * 그것이었고, 자리만 옮겼을 뿐 그 뜻은 그대로다.
 	 *
-	 * <p><b>죽어서 끝난 판의 쿨타임은 부활하면 사라진다.</b> 26.2 의
+	 * <p><b>일반 모드에서 죽어서 끝난 판의 쿨타임은 부활하면 사라진다.</b> 26.2 의
 	 * {@code ServerPlayer.restoreFrom} 이 부활할 때 옮기는 것은 인벤토리·경험치·상태이상·엔더
 	 * 상자 따위이고 {@code ItemCooldowns} 는 거기 없다. 그래도 여기서 거는 것은 부활하지 않고
 	 * 죽음 화면에 머무는 동안에도 판은 끝나야 하고, {@link PerkFlightCharm} 과 다르게 굴면 두
@@ -436,10 +436,23 @@ public final class PerkDiamondSundial {
 	 * 다시 걸어야 하는데, 그것은 「소집의 조각」이 쓰는 팀 쿨타임 짜임에 가깝다.
 	 */
 	private static void startCooldown(ServerPlayer player, Session session) {
+		if (OpsMode.enabled) OpsRejoin.finish(player.level().getServer(), player.getUUID(), DiamondSundialEffect.COOLDOWN_GROUP);
 		if (session.cooldownTicks <= 0 || session.cooldownKey.isEmpty()) {
 			return;
 		}
 		player.getCooldowns().addCooldown(session.cooldownKey, session.cooldownTicks);
+	}
+
+	static void restore(ServerPlayer player) {
+		OpsRejoin.restore(player, DiamondSundialEffect.COOLDOWN_GROUP);
+	}
+
+	static void finish(MinecraftServer server, UUID id) {
+		if (ACTIVE.remove(id) != null) OpsRejoin.finish(server, id, DiamondSundialEffect.COOLDOWN_GROUP);
+	}
+
+	static void finishAll(MinecraftServer server) {
+		for (UUID id : List.copyOf(ACTIVE.keySet())) finish(server, id);
 	}
 
 	/**
