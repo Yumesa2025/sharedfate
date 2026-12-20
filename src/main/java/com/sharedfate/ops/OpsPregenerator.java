@@ -50,6 +50,10 @@ final class OpsPregenerator {
 		stopped = radius == 0;
 	}
 
+	boolean running() {
+		return !stopped;
+	}
+
 	void stop() {
 		stopped = true;
 		pending.keySet().forEach(requests::release);
