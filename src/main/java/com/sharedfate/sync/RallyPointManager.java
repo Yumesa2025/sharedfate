@@ -205,24 +205,30 @@ public final class RallyPointManager {
 		data.processDue(server.overworld().getGameTime(), (id, home) -> {
 			ServerPlayer mover = server.getPlayerList().getPlayer(id);
 			if (mover == null || mover.isRemoved()) return ReturnResult.WAIT;
-			if (mover.isSpectator()) return ReturnResult.SPECTATOR;
+			if (mover.isSpectator()) return cancelReturn(mover, ReturnResult.SPECTATOR);
 			ShareTeam team = TeamManager.get(server).teamOf(id);
-			if (team == null || !team.teamId().equals(home.team())) return ReturnResult.WRONG_TEAM;
+			if (team == null || !team.teamId().equals(home.team())) return cancelReturn(mover, ReturnResult.WRONG_TEAM);
 			if (mover.isDeadOrDying()) return ReturnResult.WAIT;
 			var dimension = Identifier.tryParse(home.dimension());
-			if (dimension == null) return ReturnResult.MISSING_LEVEL;
+			if (dimension == null) return cancelReturn(mover, ReturnResult.MISSING_LEVEL);
 			var level = server.getLevel(ResourceKey.create(Registries.DIMENSION, dimension));
-			if (level == null) return ReturnResult.MISSING_LEVEL;
+			if (level == null) return cancelReturn(mover, ReturnResult.MISSING_LEVEL);
 			if (EndFightTeleportLock.blocks(mover, level)) {
 				EndFightTeleportLock.refuse(mover);
 				return ReturnResult.DONE;
 			}
 			var spot = RallyLanding.find(level, new Vec3(home.x(), home.y(), home.z()),
-					mover.getScale(), level.getWorldBorder()::isWithinBounds);
-			if (spot == null) return ReturnResult.UNSAFE;
+					mover.getDimensions(mover.getPose()), level.getWorldBorder()::isWithinBounds);
+			if (spot == null) return cancelReturn(mover, ReturnResult.UNSAFE);
 			var origin = new PositionSwapManager.Position(level, spot.x, spot.y, spot.z, home.yaw(), home.pitch());
-			return moveHome(mover, origin) ? ReturnResult.DONE : ReturnResult.FAILED;
+			return moveHome(mover, origin) ? ReturnResult.DONE : cancelReturn(mover, ReturnResult.FAILED);
 		});
+	}
+
+	private static ReturnResult cancelReturn(ServerPlayer mover, ReturnResult reason) {
+		mover.sendSystemMessage(Component.translatableWithFallback("sharedfate.rally.return_cancelled",
+				"원래 자리로 돌아갈 수 없어 정거장에 그대로 남았습니다."));
+		return reason;
 	}
 
 	private static boolean moveHome(ServerPlayer mover, PositionSwapManager.Position origin) {

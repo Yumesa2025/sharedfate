@@ -510,11 +510,6 @@ public final class OpsServer {
 	}
 
 	private void publishStatus(long now) throws IOException {
-		// 취소는 시작 신호 없이 대기에서 바로 배정 대기로 돌아간다.
-		if (ending && run != null && run.startedAt == null) {
-			whitelist(List.of());
-			return;
-		}
 		statusPending = true;
 		var status = OpsRun.status(run, ending, config.instance, version, clock.millis(), availability.ready);
 		whitelist(status.allowed());
