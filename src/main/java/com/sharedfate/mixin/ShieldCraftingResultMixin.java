@@ -1,5 +1,6 @@
 package com.sharedfate.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import com.sharedfate.recipe.PerkCraftingRecipes;
 import com.sharedfate.team.TeamLookup;
 import net.minecraft.core.NonNullList;
@@ -20,6 +21,7 @@ public abstract class ShieldCraftingResultMixin {
 	@Inject(method = "getRemainingItems", at = @At("HEAD"), cancellable = true)
 	private void sharedfate$consumeInputs(CraftingInput input, Level level,
 			CallbackInfoReturnable<NonNullList<ItemStack>> cir) {
+		if (!ClientModGate.enabledFor(player)) return;
 		ItemStack result = PerkCraftingRecipes.resultFor(player.containerMenu, input.items(),
 				TeamLookup.stateOf(player.getUUID()));
 		if (result != null && !result.isEmpty()) cir.setReturnValue(NonNullList.withSize(input.size(), ItemStack.EMPTY));

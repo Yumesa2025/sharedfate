@@ -6,6 +6,7 @@ import com.sharedfate.client.hud.DamageAlertHud;
 import com.sharedfate.client.hud.DamageWardHud;
 import com.sharedfate.client.hud.GameOverHud;
 import com.sharedfate.client.hud.HotbarHighlight;
+import com.sharedfate.client.hud.PendingDamageHearts;
 import com.sharedfate.client.hud.PerkProcHud;
 import com.sharedfate.client.hud.PerkProgressHud;
 import com.sharedfate.client.hud.TeamLevelHud;
@@ -72,6 +73,7 @@ import java.util.UUID;
 public class SharedFateClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
+		ClientModGate.setClientThread(Thread.currentThread());
 		// 이 컴퓨터에만 저장하는 설정(증강 발동 알림 글자·소리). 서버와 무관하다.
 		ClientPreferences.load();
 		// 「먹방」 — 클라이언트의 Player.canEat 이 서버가 내려 준 허기 상한을 보게 한다. 먹는 동작은
@@ -331,6 +333,7 @@ public class SharedFateClient implements ClientModInitializer {
 		// 월드에서 나가며 값을 버렸으므로 그 회차 내내 세트 줄이 영영 안 뜬다.
 		ClientPerkSets.clear();
 		ClientStatSnapshot.clear();
+		PendingDamageHearts.clear();
 		PerkProcHud.clear();
 		DamageWardHud.clear();
 		DoubleJumpHandler.reset();

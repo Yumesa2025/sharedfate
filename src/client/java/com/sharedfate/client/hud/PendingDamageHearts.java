@@ -54,6 +54,11 @@ public final class PendingDamageHearts {
 	private PendingDamageHearts() {
 	}
 
+	public static void clear() {
+		active = false;
+		noted = 0;
+	}
+
 	/** 하트를 그리기 시작한다. 덮을 것이 없으면 이번 프레임은 아무것도 적지 않는다. */
 	public static void begin() {
 		active = ClientStatSnapshot.spreadPending() > 0.0F;

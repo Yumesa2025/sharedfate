@@ -1,5 +1,6 @@
 package com.sharedfate.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -25,6 +26,7 @@ public abstract class ShieldEnchantmentSlotsMixin {
 	@Inject(method = "forEachModifier(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/EquipmentSlot;Ljava/util/function/BiConsumer;)V", at = @At("RETURN"))
 	private static void sharedfate$shieldAttributes(ItemStack stack, EquipmentSlot slot,
 			BiConsumer<Holder<Attribute>, AttributeModifier> consumer, CallbackInfo ci) {
+		if (!ClientModGate.enabledOnCurrentThread()) return;
 		for (var entry : stack.getEnchantments().entrySet()) {
 			Enchantment enchantment = entry.getKey().value();
 			if (enchantment.matchingSlot(slot) || !ShieldEnchantments.allowsHand(enchantment, slot, stack, null)) continue;
@@ -37,6 +39,8 @@ public abstract class ShieldEnchantmentSlotsMixin {
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/enchantment/Enchantment;matchingSlot(Lnet/minecraft/world/entity/EquipmentSlot;)Z"))
 	private static boolean sharedfate$shieldHands(Enchantment enchantment, EquipmentSlot slot, Operation<Boolean> original,
 			@Local(argsOnly = true) ItemStack stack, @Local(argsOnly = true) LivingEntity wearer) {
-		return original.call(enchantment, slot) || ShieldEnchantments.allowsHand(enchantment, slot, stack, wearer);
+		if (original.call(enchantment, slot)) return true;
+		return ClientModGate.enabledOnCurrentThread()
+				&& ShieldEnchantments.allowsHand(enchantment, slot, stack, wearer);
 	}
 }
