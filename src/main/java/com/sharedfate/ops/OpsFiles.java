@@ -16,14 +16,37 @@ import static java.nio.file.StandardCopyOption.*;
 final class OpsFiles {
 	record Assignment(String id, long created, List<UUID> members) {}
 
-	final Path inbox, results, status;
+	final Path inbox, results, status, counter;
 	private final OpsConfig config;
 
 	OpsFiles(Path root, OpsConfig config) {
 		this.config = config;
+		counter = root.resolve("sharedfate-ops-number.json");
 		inbox = root.resolve(config.assignDir).normalize();
 		results = root.resolve(config.resultDir).normalize();
 		status = root.resolve(config.statusFile).normalize();
+	}
+
+	OpsRun newRun(Assignment assignment, int current, long now) throws IOException {
+		var run = new OpsRun(assignment, current == Integer.MAX_VALUE ? current : current + 1, now);
+		run.resultNumber = nextNumber();
+		return run;
+	}
+
+	int nextNumber() throws IOException {
+		if (Files.notExists(counter)) return 1;
+		try {
+			int last = Integer.parseInt(Files.readString(counter).trim());
+			if (last > 0 && last < Integer.MAX_VALUE) return last + 1;
+		} catch (NumberFormatException e) {
+			throw new IOException("운영 회차 번호를 읽지 못했습니다.", e);
+		}
+		throw new IOException("운영 회차 번호 범위 오류");
+	}
+
+	void commitNumber(OpsRun run) throws IOException {
+		// 시작 체크포인트를 먼저 쓰므로 복구 때도 같은 번호로 재시도할 수 있다.
+		if (run.startedAt != null && run.resultNumber > 0) write(counter, run.resultNumber, false);
 	}
 
 	void prepare() throws IOException {

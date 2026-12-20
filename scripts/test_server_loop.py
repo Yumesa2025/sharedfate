@@ -11,6 +11,15 @@ MARKER = ".sharedfate-world-reset.pending"
 
 
 class ServerLoopTest(unittest.TestCase):
+    def test_disabled_without_python(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            for name in ("python", "python3"):
+                stub = root / name
+                stub.write_bytes(b"#!/bin/sh\nexit 127\n")
+                stub.chmod(0o755)
+            self.check_loop(root, "bash", "disabled")
+
     def test_decisions(self):
         for shell in ("bash", "powershell"):
             for case in ("missing", "cancelled", "mismatch", "enabled", "disabled", "wipe", "v1"):
@@ -38,7 +47,8 @@ if test -f pending; then mv pending {MARKER}; elif test -f off; then cp off conf
 exit 7
 """.encode())
             fake.chmod(0o755)
-            bash = os.environ.get("BASH_EXE", "bash")
+            git_bash = Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Git/bin/bash.exe"
+            bash = os.environ.get("BASH_EXE") or (str(git_bash) if git_bash.exists() else "bash")
             world = subprocess.check_output([bash, "-c", "pwd -P"], cwd=root, text=True).strip() + "/world"
             cmd = [bash, (SCRIPTS / "sharedfate-server-loop.sh").as_posix(), "--root", ".", "--java", "./fake"]
         else:
@@ -65,7 +75,8 @@ exit /b 7
             if version == "v2":
                 lines.append("run")
             (root / "pending").write_bytes(("\n".join(lines) + "\n").encode())
-        proc = subprocess.run(cmd, cwd=root, capture_output=True, timeout=25)
+        env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"])
+        proc = subprocess.run(cmd, cwd=root, env=env, capture_output=True, timeout=25)
         reset = case in ("wipe", "v1")
         self.assertEqual((root / "world").exists(), not reset, proc.stderr)
         self.assertEqual((root / MARKER).exists(), marked and not reset)

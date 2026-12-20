@@ -44,7 +44,8 @@ public final class OpsServer {
 	private final long origin = System.nanoTime();
 	private final OpsRetry retry = new OpsRetry();
 	private long nextPoll, nextStatus, nextSave;
-	private boolean unavailable, warned, numberPending, statusPending;
+	private final Availability availability = new Availability();
+	private boolean warned, numberPending, statusPending;
 
 	private long elapsed() {
 		return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - origin);
@@ -124,10 +125,14 @@ public final class OpsServer {
 	}
 
 	private void process(long now) throws IOException {
+		if (run == null && availability.update(server.getPlayerList().isUsingWhitelist())) {
+			statusPending = true;
+			if (availability.ready) initialized = false;
+			else SharedFateMod.LOGGER.error("white-list 설정이 꺼져 있습니다. /whitelist on 으로 켜세요.");
+		}
 		if (!initialized) initialize(now);
-		if (run == null && !unavailable && !server.getPlayerList().isUsingWhitelist()) disableAssignments();
 		if (statusPending || now >= nextStatus) publishStatus(now);
-		if (unavailable) return;
+		if (!availability.ready) return;
 		if (run == null) {
 			if (now < nextPoll) return;
 			files.prepare();
@@ -160,17 +165,20 @@ public final class OpsServer {
 		}
 	}
 
-	private void disableAssignments() {
-		if (!unavailable) SharedFateMod.LOGGER.error("white-list 설정이 꺼져 있습니다. 설정 후 다시 시작하세요.");
-		unavailable = true;
-		statusPending = true;
+	static final class Availability {
+		boolean ready = true;
+
+		boolean update(boolean whitelist) {
+			if (ready == whitelist) return false;
+			ready = whitelist;
+			return true;
+		}
 	}
 
 	private void initialize(long now) throws IOException {
 		whitelist(List.of());
 		files.prepare();
-		if (!server.getPlayerList().isUsingWhitelist()) {
-			disableAssignments();
+		if (!availability.ready) {
 			publishStatus(now);
 			initialized = true;
 			return;
@@ -183,7 +191,7 @@ public final class OpsServer {
 			run = saved;
 			ending = true;
 			publishStatus(now);
-			if (run.startedAt != null) RunProgressManager.assignmentNumber(run.number);
+			if (run.startedAt != null) commitNumber();
 			if (Files.exists(resultPath())) {
 				var existing = OpsConfig.JSON.fromJson(Files.readString(resultPath()), OpsRun.Result.class);
 				if (!run.result.equals(existing)) throw new IOException("기존 결과가 다릅니다: " + resultPath());
@@ -197,6 +205,7 @@ public final class OpsServer {
 			if (saved != null && saved.assignment.equals(claimed)) {
 				run = saved;
 				if (run.startedAt == null) {
+					if (run.resultNumber == 0) run.resultNumber = files.nextNumber();
 					DamageLedger.clearAllRecords();
 					DamageLedger.flushIfDirty();
 					replaceTeam(claimed.members());
@@ -205,7 +214,7 @@ public final class OpsServer {
 						replaceTeam(run.started);
 						state().runStarted = true;
 					}
-					RunProgressManager.assignmentNumber(run.number);
+					commitNumber();
 					run.restoreOffline();
 					timers.empty();
 					OpsEvents.fireRunStarted(server, run.id(), run.started);
@@ -220,8 +229,7 @@ public final class OpsServer {
 	}
 
 	private void accept(OpsFiles.Assignment assignment, long now) throws IOException {
-		int current = RunProgressManager.runNumber();
-		run = new OpsRun(assignment, current == Integer.MAX_VALUE ? current : current + 1, clock.millis());
+		run = files.newRun(assignment, RunProgressManager.runNumber(), clock.millis());
 		// 후보 번호는 시작 신호 때만 확정한다.
 		save();
 		warned = false;
@@ -284,9 +292,14 @@ public final class OpsServer {
 		}
 	}
 
+	private void commitNumber() throws IOException {
+		files.commitNumber(run);
+		RunProgressManager.assignmentNumber(run.number);
+	}
+
 	private void saveNumber() throws IOException {
 		save();
-		RunProgressManager.assignmentNumber(run.number);
+		commitNumber();
 		numberPending = false;
 	}
 
@@ -495,7 +508,7 @@ public final class OpsServer {
 
 	private void publishStatus(long now) throws IOException {
 		statusPending = true;
-		var status = OpsRun.status(run, ending, config.instance, version, clock.millis(), !unavailable);
+		var status = OpsRun.status(run, ending, config.instance, version, clock.millis(), availability.ready);
 		whitelist(status.members());
 		OpsFiles.write(files.status, status, false);
 		nextStatus = now + 30_000;
