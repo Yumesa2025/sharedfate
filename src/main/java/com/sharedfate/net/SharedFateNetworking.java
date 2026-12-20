@@ -333,7 +333,7 @@ public final class SharedFateNetworking {
 	//     화면과 실제가 어긋난다. 그림 · 호위 표시도 새 클라이언트에만 있다. 「또 안 되는 것을 보고
 	//     싶지 않다」고 해서 옛 클라이언트는 접속 단계에서 막는다.
 	//     ⚠ 서버와 클라이언트 jar 을 **둘 다** 바꿔야 한다.
-	// 43 — 설정 단계에서 판을 주고받고 악수에 팀 잠금 여부를 싣는다.
+	// 43 — 설정 단계에서 판을 주고받고 팀 잠금 여부를 따로 보낸다.
 	public static final int PROTOCOL_VERSION = 43;
 
 	private SharedFateNetworking() {
@@ -397,6 +397,7 @@ public final class SharedFateNetworking {
 		PayloadTypeRegistry.serverboundConfiguration().register(
 				ClientVersionPayload.TYPE, ClientVersionPayload.CODEC);
 		PayloadTypeRegistry.clientboundConfiguration().register(HandshakePayload.TYPE, HandshakePayload.CODEC);
+		PayloadTypeRegistry.clientboundConfiguration().register(TeamLockPayload.TYPE, TeamLockPayload.CODEC);
 
 		ServerPlayNetworking.registerGlobalReceiver(SelectedSlotC2SPayload.TYPE,
 				(payload, context) -> TeamBroadcaster.reportSelectedSlot(

@@ -18,28 +18,33 @@ import java.util.function.Consumer;
 
 public final class ClientModGate {
 	private static final PacketContext.Key<String> VERSION = PacketContext.key(SharedFateMod.id("client_version"));
-	private static volatile HandshakePayload handshake;
+	private static volatile boolean active;
+	private static volatile boolean teamLocked;
 
 	private ClientModGate() {
 	}
 
 	public static void resetClient() {
-		handshake = null;
+		active = false;
+		teamLocked = false;
 		ExpandedInventoryManager.clearNegotiatedClientLayout();
 	}
 
 	public static void accept(HandshakePayload payload) {
 		ExpandedInventoryManager.applyNegotiatedClientLayout(payload.inventoryLayout());
-		handshake = payload;
+		active = true;
+	}
+
+	public static void accept(TeamLockPayload payload) {
+		if (active) teamLocked = payload.teamLocked();
 	}
 
 	public static boolean active() {
-		return handshake != null;
+		return active;
 	}
 
 	public static boolean teamLocked() {
-		var current = handshake;
-		return current != null && current.teamLocked();
+		return active && teamLocked;
 	}
 
 	/** 통합 서버의 메뉴도 같은 클래스를 쓰므로 논리 클라이언트에만 악수를 요구한다. */
@@ -47,12 +52,29 @@ public final class ClientModGate {
 		return player == null || player.level() == null || !player.level().isClientSide() || active();
 	}
 
+	static String missingMod(String required, boolean ops) {
+		return ops ? "이 서버는 SharedFate 모드가 필요합니다. 모드팩을 설치하세요. 필요한 판: " + required
+				: "이 서버는 SharedFate 모드가 필요합니다.\n클라이언트에 모드를 설치한 뒤 다시 접속해 주세요.";
+	}
+
+	static String legacyRejection(String required) {
+		return updateMessage(required, "구판(0.46 이하)");
+	}
+
 	static @Nullable String rejection(String required, @Nullable String actual) {
-		if (actual == null || actual.isEmpty()) {
-			return "이 서버는 SharedFate 모드가 필요합니다. 모드팩을 설치하세요. 필요한 판: " + required;
-		}
 		return required.equals(actual) ? null
-				: "모드팩을 갱신하세요. 필요한 SharedFate 판: " + required + " / 지금 판: " + actual;
+				: updateMessage(required, actual == null || actual.isEmpty() ? "응답 없음" : actual);
+	}
+
+	private static String updateMessage(String required, String actual) {
+		return "모드팩을 갱신하세요. 필요한 SharedFate 판: " + required + " / 지금 판: " + actual;
+	}
+
+	private static void sendHandshake(ServerConfigurationPacketListenerImpl handler) {
+		ServerConfigurationNetworking.send(handler, HandshakePayload.current());
+		if (ServerConfigurationNetworking.canSend(handler, TeamLockPayload.TYPE)) {
+			ServerConfigurationNetworking.send(handler, TeamLockPayload.current());
+		}
 	}
 
 	public static void register() {
@@ -62,15 +84,15 @@ public final class ClientModGate {
 			if (!ServerConfigurationNetworking.canSend(handler, HandshakePayload.TYPE)) {
 				if (OpsMode.requireExactVersion || SharedFateMod.config.requireClientMod
 						|| SharedFateMod.config.mainInventoryRows == 6) {
-					handler.disconnect(Component.literal(rejection(required, null)));
+					handler.disconnect(Component.literal(missingMod(required, OpsMode.enabled)));
 				}
 				return;
 			}
 			if (!ServerConfigurationNetworking.canSend(handler, ClientVersionPayload.TYPE)) {
 				if (OpsMode.requireExactVersion) {
-					handler.disconnect(Component.literal(rejection(required, null)));
+					handler.disconnect(Component.literal(legacyRejection(required)));
 				} else {
-					ServerConfigurationNetworking.send(handler, HandshakePayload.current());
+					sendHandshake(handler);
 				}
 				return;
 			}
@@ -130,7 +152,7 @@ public final class ClientModGate {
 			if (version != null) {
 				handler.getPacketContext().set(VERSION, SharedFateNetworking.sanitizeVersion(version));
 			}
-			ServerConfigurationNetworking.send(handler, HandshakePayload.current());
+			sendHandshake(handler);
 			handler.completeTask(TYPE);
 		}
 	}
