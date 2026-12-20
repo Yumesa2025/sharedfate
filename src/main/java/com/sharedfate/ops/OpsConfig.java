@@ -7,7 +7,15 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-final class OpsConfig {
+public final class OpsConfig {
+	private static volatile boolean loadedVoiceGroups;
+
+	OpsConfig() {}
+
+	public static boolean voiceGroupsEnabled() {
+		return loadedVoiceGroups;
+	}
+
 	static final Gson JSON = new GsonBuilder().setStrictness(Strictness.STRICT)
 			.serializeNulls().setPrettyPrinting().create();
 
@@ -40,6 +48,7 @@ final class OpsConfig {
 				|| config.assignMaxAgeSeconds < 0 || config.pregenerateRadiusChunks < 0) {
 			throw new IOException("운영 모드 설정값 오류: " + path);
 		}
+		loadedVoiceGroups = config.voiceGroups;
 		return config;
 	}
 }
