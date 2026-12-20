@@ -41,7 +41,15 @@ public final class OpsServer {
 			Thread.ofPlatform().daemon().name("SharedFate-ops").factory());
 	private OpsTimers timers;
 	private OpsRun run;
-	private long nextPoll, nextStatus, nextSave, retry;
+	private final long origin = System.nanoTime();
+	private final OpsRetry retry = new OpsRetry();
+	private long nextPoll, nextStatus, nextSave;
+	private boolean unavailable, warned, numberPending, statusPending;
+
+	private long elapsed() {
+		return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - origin);
+	}
+
 	private boolean initialized, ending, published, sent, halted;
 	private record Hit(long order, String cause) {}
 	private long hitOrder, confirmedOrder;
@@ -100,75 +108,105 @@ public final class OpsServer {
 	}
 
 	private void tick() {
-		long now = clock.millis();
-		if (halted || now < retry) return;
+		long now = elapsed();
+		if (halted) return;
 		try {
-			if (!initialized) initialize(now);
-			if (now >= nextStatus) publishStatus(now);
-			if (run == null) {
-				if (now < nextPoll) return;
-				nextPoll = now + 1000;
-				files.prepare();
-				var assignment = files.poll(now, SharedFateMod.config.maxTeamSize,
-						server.getPlayerList().isUsingWhitelist());
-				if (assignment != null) {
-					initialized = false;
-					accept(assignment, clock.millis());
-					initialized = true;
-				}
+			if (retry.blocked(now)) {
+				if (initialized && !statusPending && now >= nextStatus) publishStatus(now);
 				return;
 			}
-			if (run.result == null) {
-				if (run.startedAt == null) waiting(now);
-				else {
-					observe();
-					Long abandoned = timers.abandonment();
-					if (abandoned != null) decide("abandoned", abandoned, new OpsRun.End(run.lastLeft, null));
-				}
-			}
-			if (run.result != null && !VictoryCelebration.isRunning()) finish(now);
-			if (!halted && run != null && now >= nextSave) save();
+			process(now);
+			retry.success();
 		} catch (IOException | RuntimeException e) {
-			retry = now + 1000;
-			SharedFateMod.LOGGER.error("운영 회차 처리 실패, 다시 시도합니다.", e);
+			if (retry.fail(now, e)) SharedFateMod.LOGGER.error("운영 회차 처리 실패, 다시 시도합니다.", e);
+			else SharedFateMod.LOGGER.error("운영 회차 재시도 실패: {}", e.toString());
 		}
+	}
+
+	private void process(long now) throws IOException {
+		if (!initialized) initialize(now);
+		if (run == null && !unavailable && !server.getPlayerList().isUsingWhitelist()) disableAssignments();
+		if (statusPending || now >= nextStatus) publishStatus(now);
+		if (unavailable) return;
+		if (run == null) {
+			if (now < nextPoll) return;
+			files.prepare();
+			var assignment = files.poll(clock.millis(), SharedFateMod.config.maxTeamSize, true);
+			nextPoll = now + 1000;
+			if (assignment != null) {
+				initialized = false;
+				accept(assignment, now);
+				initialized = true;
+			}
+			return;
+		}
+		if (numberPending) saveNumber();
+		if (run.result == null) {
+			if (run.startedAt == null) waiting();
+			else {
+				observe();
+				if (timers.abandoned()) decide("abandoned", run.lastOnline, run.abandonedBy());
+			}
+		}
+		if (run.result != null && !run.waitForCelebration(VictoryCelebration.isRunning(),
+				server.getPlayerList().getPlayers().isEmpty())) finish(now);
+		if (!halted && run != null && now >= nextSave) save();
+		if (run != null && run.result == null && !warned && now >= nextPoll) {
+			if (files.hasPending()) {
+				warned = true;
+				SharedFateMod.LOGGER.warn("회차 중 배정 파일 발견. idle 때만 놓으세요. 수락 시 기한을 검사합니다.");
+			}
+			nextPoll = now + 1000;
+		}
+	}
+
+	private void disableAssignments() {
+		if (!unavailable) SharedFateMod.LOGGER.error("white-list 설정이 꺼져 있습니다. 설정 후 다시 시작하세요.");
+		unavailable = true;
+		statusPending = true;
 	}
 
 	private void initialize(long now) throws IOException {
 		whitelist(List.of());
 		files.prepare();
-		if (!server.getPlayerList().isUsingWhitelist()) SharedFateMod.LOGGER.error("white-list 설정이 꺼져 있습니다.");
+		if (!server.getPlayerList().isUsingWhitelist()) {
+			disableAssignments();
+			publishStatus(now);
+			initialized = true;
+			return;
+		}
 		var claimed = files.claimed();
 		OpsRun saved = Files.exists(checkpoint)
 				? OpsConfig.JSON.fromJson(Files.readString(checkpoint), OpsRun.class) : null;
-		timers = new OpsTimers(clock, config);
+		timers = new OpsTimers(System::nanoTime, config);
 		if (saved != null && saved.result != null && (claimed == null || claimed.id().equals(saved.id()))) {
 			run = saved;
+			ending = true;
+			publishStatus(now);
+			if (run.startedAt != null) RunProgressManager.assignmentNumber(run.number);
 			if (Files.exists(resultPath())) {
 				var existing = OpsConfig.JSON.fromJson(Files.readString(resultPath()), OpsRun.Result.class);
 				if (!run.result.equals(existing)) throw new IOException("기존 결과가 다릅니다: " + resultPath());
 				published = true;
 			}
-			ending = true;
+			initialized = true;
+			return;
 		} else if (claimed != null) {
 			if (Files.exists(files.results.resolve(claimed.id() + ".json")))
 				throw new IOException("처리 중인 배정의 결과가 이미 있습니다: " + claimed.id());
 			if (saved != null && saved.assignment.equals(claimed)) {
 				run = saved;
 				if (run.startedAt == null) {
-					RunProgressManager.assignmentNumber(run.number);
 					DamageLedger.clearAllRecords();
 					DamageLedger.flushIfDirty();
-					run.assignedAt = now;
 					replaceTeam(claimed.members());
 				} else {
 					if (state() == null || !state().runStarted) {
 						replaceTeam(run.started);
 						state().runStarted = true;
 					}
-					for (UUID id : run.started) {
-						if (run.left.putIfAbsent(id, now) == null) run.lastLeft = id;
-					}
+					RunProgressManager.assignmentNumber(run.number);
+					run.restoreOffline();
 					timers.empty();
 					OpsEvents.fireRunStarted(server, run.id(), run.started);
 				}
@@ -183,11 +221,11 @@ public final class OpsServer {
 
 	private void accept(OpsFiles.Assignment assignment, long now) throws IOException {
 		int current = RunProgressManager.runNumber();
-		run = new OpsRun(assignment, current == Integer.MAX_VALUE ? current : current + 1, now);
-		// 수락과 회차 파일 저장 사이에 중단돼도 같은 번호를 다시 쓴다.
+		run = new OpsRun(assignment, current == Integer.MAX_VALUE ? current : current + 1, clock.millis());
+		// 후보 번호는 시작 신호 때만 확정한다.
 		save();
-		RunProgressManager.assignmentNumber(run.number);
-		timers = new OpsTimers(clock, config);
+		warned = false;
+		timers = new OpsTimers(System::nanoTime, config);
 		pendingSources.clear();
 		DamageLedger.clearAllRecords();
 		DamageLedger.flushIfDirty();
@@ -200,7 +238,7 @@ public final class OpsServer {
 		TeamRosterStore.saveCurrent(server);
 	}
 
-	private void waiting(long now) throws IOException {
+	private void waiting() throws IOException {
 		Map<UUID, String> online = new LinkedHashMap<>();
 		for (UUID id : run.assignment.members()) {
 			ServerPlayer player = server.getPlayerList().getPlayer(id);
@@ -209,11 +247,10 @@ public final class OpsServer {
 				online.put(id, player.getPlainTextName());
 			}
 		}
-		Long cancelled = timers.cancellation(run.assignedAt);
-		if (cancelled == null && !online.isEmpty()) timers.arrive();
-		if (cancelled != null) {
-			run.finish(config.instance, version, "cancelled", cancelled, null, 0, null, List.of());
-			save();
+		boolean cancelled = timers.cancel(online.size());
+		if (!cancelled && !online.isEmpty()) timers.arrive();
+		if (cancelled) {
+			run.finish(config.instance, version, "cancelled", clock.millis(), null, 0, null, List.of());
 		} else if (timers.start(online.size(), run.assignment.members().size())) {
 			var manager = TeamManager.get(server);
 			for (UUID id : run.assignment.members()) if (!online.containsKey(id)) manager.removeMember(id);
@@ -236,14 +273,21 @@ public final class OpsServer {
 			if (!ops.run.started.contains(id)) TeamManager.get(ops.server).removeMember(id);
 		}
 		ops.observe();
-		ops.persist();
+		ops.numberPending = true;
 		OpsEvents.fireRunStarted(ops.server, ops.run.id(), ops.run.started);
 		try {
-			ops.publishStatus(ops.clock.millis());
+			ops.saveNumber();
+			ops.publishStatus(ops.elapsed());
 			TeamRosterStore.saveCurrent(ops.server);
 		} catch (IOException e) {
 			SharedFateMod.LOGGER.error("시작 상태 저장 실패", e);
 		}
+	}
+
+	private void saveNumber() throws IOException {
+		save();
+		RunProgressManager.assignmentNumber(run.number);
+		numberPending = false;
 	}
 
 	private void join(ServerPlayer player) {
@@ -253,7 +297,9 @@ public final class OpsServer {
 				player.setGameMode(GameType.SPECTATOR);
 			else player.connection.disconnect(Component.literal("참가할 수 있는 배정이 없습니다."));
 		} else if (run.startedAt == null) {
-			if (timers.cancellation(run.assignedAt) != null) {
+			boolean othersPresent = run.assignment.members().stream().anyMatch(other -> !other.equals(id)
+					&& server.getPlayerList().getPlayer(other) != null);
+			if (timers.cancel(othersPresent ? 1 : 0)) {
 				player.connection.disconnect(Component.literal("취소된 회차입니다"));
 				return;
 			}
@@ -274,8 +320,7 @@ public final class OpsServer {
 
 	private void leave(ServerPlayer player) {
 		if (!running() || !run.started.contains(player.getUUID())) return;
-		run.lastLeft = player.getUUID();
-		run.left.put(run.lastLeft, clock.millis());
+		run.depart(player.getUUID(), clock.millis());
 		if (run.left.keySet().containsAll(run.started)) timers.empty();
 		persist();
 	}
@@ -294,15 +339,8 @@ public final class OpsServer {
 	/** 운영자 초기화도 결과와 대응하는 v2 표식이 있어야 한다. */
 	public static boolean resetRun() {
 		if (active == null || !active.running()) return false;
-		for (UUID id : active.run.started) {
-			ServerPlayer player = active.server.getPlayerList().getPlayer(id);
-			if (player != null) {
-				if (TeamManager.get(active.server).teamOf(id) == null) continue;
-				player.kill(player.level());
-				return decided();
-			}
-		}
-		return false;
+		active.decide("reset", active.clock.millis(), null);
+		return true;
 	}
 
 	private boolean running() {
@@ -416,7 +454,7 @@ public final class OpsServer {
 			published = true;
 			OpsEvents.fireRunEnded(server, run.id(), run.result.outcome());
 		}
-		if (!run.result.counted()) {
+		if (!run.result.resetWorld()) {
 			files.done(run.id());
 			replaceTeam(List.of());
 			Files.deleteIfExists(checkpoint);
@@ -456,11 +494,12 @@ public final class OpsServer {
 	}
 
 	private void publishStatus(long now) throws IOException {
-		nextStatus = now;
-		var status = OpsRun.status(run, ending, config.instance, version, now);
+		statusPending = true;
+		var status = OpsRun.status(run, ending, config.instance, version, clock.millis(), !unavailable);
 		whitelist(status.members());
 		OpsFiles.write(files.status, status, false);
 		nextStatus = now + 30_000;
+		statusPending = false;
 	}
 
 	private void whitelist(List<UUID> allowed) {
@@ -476,8 +515,9 @@ public final class OpsServer {
 	}
 
 	private void save() throws IOException {
+		if (running()) run.seen(clock.millis());
 		OpsFiles.write(checkpoint, run, false);
-		nextSave = clock.millis() + 5000;
+		nextSave = elapsed() + 5000;
 	}
 
 	private void persist() {

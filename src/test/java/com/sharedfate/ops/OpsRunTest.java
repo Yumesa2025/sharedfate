@@ -6,7 +6,7 @@ import com.sharedfate.sync.DragonTrialManager;
 import com.sharedfate.team.TeamManager;
 import net.minecraft.world.entity.ai.attributes.*;
 import org.junit.jupiter.api.*;
-import java.time.*;
+import com.sharedfate.sync.RunProgressState;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -17,42 +17,34 @@ class OpsRunTest {
 
 	@BeforeAll static void bootstrap() { TestBootstrap.ensureInitialized(); }
 
-	static class Time extends Clock {
-		long now;
-		public ZoneId getZone() { return ZoneOffset.UTC; }
-		public Clock withZone(ZoneId zone) { return this; }
-		public Instant instant() { return Instant.ofEpochMilli(now); }
-	}
-
-	@Test void 실제_시계로_네_타이머를_판정한다() {
-		Time clock = new Time();
-		var timers = new OpsTimers(clock, new OpsConfig());
-		clock.now = 89999;
-		assertNull(timers.cancellation(0));
-		clock.now++;
-		assertEquals(90000L, timers.cancellation(0));
+	@Test void 단조_시계로_네_타이머를_판정한다() {
+		long[] time = {0};
+		var timers = new OpsTimers(() -> time[0] * 1_000_000, new OpsConfig());
+		time[0] = 89999;
+		assertFalse(timers.cancel(0));
+		time[0]++;
+		assertTrue(timers.cancel(0));
 		timers.arrive();
-		assertNull(timers.cancellation(0));
+		assertFalse(timers.cancel(0));
 		assertTrue(timers.start(2, 2));
-		clock.now += 89999;
+		time[0] += 89999;
 		assertFalse(timers.start(1, 2));
-		clock.now++;
+		time[0]++;
 		assertTrue(timers.start(1, 2));
 		timers.empty();
-		clock.now += 299999;
-		assertNull(timers.abandonment());
+		time[0] += 299999;
+		assertFalse(timers.abandoned());
 		timers.arrive();
-		clock.now += 300000;
-		assertNull(timers.abandonment());
-		long left = clock.now;
+		time[0] += 300000;
+		assertFalse(timers.abandoned());
 		timers.empty();
-		clock.now += 300000;
-		assertEquals(left, timers.abandonment());
+		time[0] += 300000;
+		assertTrue(timers.abandoned());
 		timers.sent();
 		assertTrue(timers.canStop(true));
-		clock.now += 9999;
+		time[0] += 9999;
 		assertFalse(timers.canStop(false));
-		clock.now++;
+		time[0]++;
 		assertTrue(timers.canStop(false));
 	}
 
@@ -69,7 +61,7 @@ class OpsRunTest {
 		JsonObject json = OpsConfig.JSON.toJsonTree(run.result).getAsJsonObject();
 		assertEquals(22, json.size());
 		assertFalse(run.result.counted());
-		for (String key : List.of("started_at", "ended_by", "world_seed", "duration_ms"))
+		for (String key : List.of("sharedfate_run_number", "started_at", "ended_by", "world_seed", "duration_ms"))
 			assertTrue(json.get(key).isJsonNull());
 		for (String key : List.of("started_with", "turned_away", "perks", "per_player", "dimensions_reached"))
 			assertTrue(json.getAsJsonArray(key).isEmpty());
@@ -137,6 +129,9 @@ class OpsRunTest {
 		run.finish("s", "v", "clear", 2000, new OpsRun.End(a, null), 7, 42L, List.of());
 		run.left.put(a, 12000L);
 		assertTrue(run.result.dragon_killed());
+		assertNull(run.result.ended_by().cause());
+		assertFalse(run.waitForCelebration(true, true));
+		assertTrue(run.waitForCelebration(true, false));
 		assertEquals(a, run.result.ended_by().uuid());
 		assertEquals(1000L, run.result.duration_ms());
 		assertTrue(run.result.per_player().getFirst().online_at_end());
@@ -158,5 +153,73 @@ class OpsRunTest {
 		} finally {
 			OpsMode.enabled = previous;
 		}
+	}
+
+	@Test void 첫_도착자가_떠나면_마감에_취소한다() {
+		long[] nanos = {0};
+		var timers = new OpsTimers(() -> nanos[0], new OpsConfig());
+		nanos[0] += 50_000_000_000L;
+		timers.arrive();
+		nanos[0] += 89_999_999_999L;
+		assertFalse(timers.cancel(0));
+		nanos[0]++;
+		assertTrue(timers.cancel(0));
+		assertFalse(timers.cancel(1));
+	}
+
+	@Test void 대기_복구와_취소는_번호를_쓰지_않는다(@org.junit.jupiter.api.io.TempDir java.nio.file.Path root) throws Exception {
+		var file = root.resolve("run.json");
+		var state = RunProgressState.loadOrCreate(file, true);
+		assertEquals(0, state.runNumber());
+		var restored = OpsConfig.JSON.fromJson(OpsConfig.JSON.toJson(run), OpsRun.class);
+		assertEquals(0, restored.assignedAt);
+		restored.finish("s","v","cancelled",100000,null,0,null,List.of());
+		assertNull(restored.result.sharedfate_run_number());
+		assertFalse(restored.result.resetWorld());
+		state = RunProgressState.loadOrCreate(file, true);
+		state.advanceToNextRun();
+		assertEquals(1, state.runNumber());
+	}
+
+	@Test void 운영자_초기화는_집계_없이_월드를_초기화한다() {
+		run.start(Map.of(a,"Steve"), 1);
+		run.finish("s","v","reset",123,null,1,42L,List.of());
+		assertFalse(run.result.counted());
+		assertTrue(run.result.resetWorld());
+		assertNull(run.result.ended_by());
+		assertEquals(OpsRun.timestamp(123), run.result.ended_at());
+	}
+
+	@Test void 충돌_뒤_포기는_저장된_접속과_이탈을_쓴다() {
+		run.start(Map.of(a,"Steve",b,"Alex"), 10);
+		run.seen(20);
+		run.restoreOffline();
+		assertNull(run.abandonedBy());
+		run.left.clear();
+		run.depart(a, 25);
+		run.seen(30);
+		var saved = OpsConfig.JSON.fromJson(OpsConfig.JSON.toJson(run), OpsRun.class);
+		saved.restoreOffline();
+		assertEquals(30, saved.lastOnline);
+		assertEquals(Map.of(a,25L,b,30L), saved.left);
+		assertEquals(a, saved.abandonedBy().uuid());
+	}
+
+	@Test void 반복_오류는_최대_60초까지_늦춘다() {
+		var retry = new OpsRetry();
+		for (int seconds : new int[]{1,2,4,8,16,32,60,60}) {
+			assertEquals(seconds == 1, retry.fail(100, new java.io.IOException("경로")));
+			assertTrue(retry.blocked(100 + seconds * 1000 - 1));
+			assertFalse(retry.blocked(100 + seconds * 1000));
+		}
+		assertTrue(retry.fail(500, new java.io.IOException("다른 오류")));
+	}
+
+	@Test void 접속_표본이_없는_이전_대기_파일도_시작된다() {
+		var json = OpsConfig.JSON.toJsonTree(run).getAsJsonObject();
+		json.remove("lastSeen");
+		var saved = OpsConfig.JSON.fromJson(json, OpsRun.class);
+		saved.start(Map.of(a, "Steve"), 123);
+		assertEquals(123, saved.lastSeen.get(a));
 	}
 }

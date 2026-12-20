@@ -52,7 +52,7 @@ public final class RunProgressManager {
 		DamageLedger.onServerStarted(server);
 		stateFile = server.getServerDirectory().toAbsolutePath().normalize().resolve(STATE_FILE_NAME);
 		try {
-			state = RunProgressState.loadOrCreate(stateFile);
+			state = RunProgressState.loadOrCreate(stateFile, com.sharedfate.ops.OpsMode.enabled);
 		} catch (IOException e) {
 			state = RunProgressState.firstRun();
 			SharedFateMod.LOGGER.error("회차 파일을 읽지 못해 메모리에서 1회차로 시작합니다: {}", stateFile, e);
@@ -236,6 +236,8 @@ public final class RunProgressManager {
 	}
 
 	private static Component title(@Nullable MinecraftServer server) {
+		if (com.sharedfate.ops.OpsMode.enabled && !GameStartManager.anyTeamStarted(server))
+			return Component.literal("SharedFate · 회차 시작 대기 중");
 		return Component.literal(label(runNumber(),
 				state != null && state.isVictory(),
 				state == null ? "" : state.winningTeam(),

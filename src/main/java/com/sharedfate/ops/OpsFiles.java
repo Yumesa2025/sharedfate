@@ -99,7 +99,12 @@ final class OpsFiles {
 		return paths.isEmpty() ? null : parse(paths.getFirst(), 3);
 	}
 
+	boolean hasPending() throws IOException {
+		return !candidates(inbox).isEmpty();
+	}
+
 	Assignment poll(long now, int max, boolean whitelist) throws IOException {
+		if (!whitelist) return null;
 		Assignment first = null;
 		for (Path path : candidates(inbox)) {
 			try {
@@ -110,8 +115,7 @@ final class OpsFiles {
 						throw new IllegalArgumentException("이미 쓴 run_id");
 				}
 				if (a.created < now - config.assignMaxAgeSeconds * 1000L)
-					throw new IllegalArgumentException("created_at 기한 초과");
-				if (!whitelist) throw new IllegalArgumentException("white-list 꺼짐");
+					throw new IllegalArgumentException("배정 기한 초과: created_at 이후 " + config.assignMaxAgeSeconds + "초 경과");
 				if (first == null || a.created < first.created) first = a;
 			} catch (RuntimeException | java.nio.charset.MalformedInputException e) {
 				reject(path, String.valueOf(e.getMessage()).replaceAll("\\R", " "));
