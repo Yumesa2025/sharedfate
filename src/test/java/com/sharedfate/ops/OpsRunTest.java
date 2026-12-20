@@ -1,0 +1,162 @@
+package com.sharedfate.ops;
+
+import com.google.gson.JsonObject;
+import com.sharedfate.TestBootstrap;
+import com.sharedfate.sync.DragonTrialManager;
+import com.sharedfate.team.TeamManager;
+import net.minecraft.world.entity.ai.attributes.*;
+import org.junit.jupiter.api.*;
+import java.time.*;
+import java.util.*;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class OpsRunTest {
+	final UUID a = UUID.randomUUID(), b = UUID.randomUUID();
+	final OpsRun run = new OpsRun(new OpsFiles.Assignment("abc", 0, List.of(a, b)), 12, 0);
+
+	@BeforeAll static void bootstrap() { TestBootstrap.ensureInitialized(); }
+
+	static class Time extends Clock {
+		long now;
+		public ZoneId getZone() { return ZoneOffset.UTC; }
+		public Clock withZone(ZoneId zone) { return this; }
+		public Instant instant() { return Instant.ofEpochMilli(now); }
+	}
+
+	@Test void 실제_시계로_네_타이머를_판정한다() {
+		Time clock = new Time();
+		var timers = new OpsTimers(clock, new OpsConfig());
+		clock.now = 89999;
+		assertNull(timers.cancellation(0));
+		clock.now++;
+		assertEquals(90000L, timers.cancellation(0));
+		timers.arrive();
+		assertNull(timers.cancellation(0));
+		assertTrue(timers.start(2, 2));
+		clock.now += 89999;
+		assertFalse(timers.start(1, 2));
+		clock.now++;
+		assertTrue(timers.start(1, 2));
+		timers.empty();
+		clock.now += 299999;
+		assertNull(timers.abandonment());
+		timers.arrive();
+		clock.now += 300000;
+		assertNull(timers.abandonment());
+		long left = clock.now;
+		timers.empty();
+		clock.now += 300000;
+		assertEquals(left, timers.abandonment());
+		timers.sent();
+		assertTrue(timers.canStop(true));
+		clock.now += 9999;
+		assertFalse(timers.canStop(false));
+		clock.now++;
+		assertTrue(timers.canStop(false));
+	}
+
+	@Test void 상태별_화이트리스트() {
+		assertEquals(List.of(), OpsRun.status(null, false, "s", "v", 0).members());
+		assertEquals(List.of(a,b), OpsRun.status(run, false, "s", "v", 0).members());
+		run.start(Map.of(b, "Alex"), 1);
+		assertEquals(List.of(b), OpsRun.status(run, false, "s", "v", 1).members());
+		assertEquals(List.of(), OpsRun.status(run, true, "s", "v", 2).members());
+	}
+
+	@Test void 취소_결과는_명시적으로_빈값을_쓴다() {
+		run.finish("s", "v", "cancelled", 90000, null, 0, null, List.of());
+		JsonObject json = OpsConfig.JSON.toJsonTree(run.result).getAsJsonObject();
+		assertEquals(22, json.size());
+		assertFalse(run.result.counted());
+		for (String key : List.of("started_at", "ended_by", "world_seed", "duration_ms"))
+			assertTrue(json.get(key).isJsonNull());
+		for (String key : List.of("started_with", "turned_away", "perks", "per_player", "dimensions_reached"))
+			assertTrue(json.getAsJsonArray(key).isEmpty());
+		assertEquals("1970-01-01T00:01:30.000Z", run.result.ended_at());
+		assertFalse(run.result.dragon_killed() || run.result.dragon_trial_reached());
+		assertEquals(0, run.result.team_level());
+	}
+
+	@Test void 판정_뒤_값이_고정되고_복구된다() {
+		run.start(Map.of(a,"Steve"), 1000);
+		run.damage.put(a, 10.5);
+		run.sources.put(a, "minecraft:skeleton");
+		run.turnedAway.add(b);
+		run.trial = true;
+		run.dimensions.add("minecraft:the_end");
+		run.finish("s","v","wipe",3000,new OpsRun.End(a,run.sources.get(a)),
+				7,-42L,List.of(new OpsRun.Perk("iron_skin","silver",a)));
+		run.left.put(a, 4000L);
+		run.finish("s","v","clear",5000,null,0,null,List.of());
+		var restored = OpsConfig.JSON.fromJson(OpsConfig.JSON.toJson(run), OpsRun.class);
+		assertEquals(run.result, restored.result);
+		assertEquals(2000, restored.result.duration_ms());
+		assertEquals(10.5, restored.result.per_player().getFirst().damage_taken());
+		assertTrue(restored.result.per_player().getFirst().online_at_end());
+		assertEquals(Set.of(b), restored.result.turned_away());
+		assertEquals(a, restored.result.perks().getFirst().holder());
+		assertEquals("minecraft:skeleton", restored.result.ended_by().cause());
+	}
+
+	@Test void 새_팀은_자동으로_시작하지_않고_이전_팀을_비운다() {
+		var manager = new TeamManager();
+		manager.replaceAssignment(List.of(a, b), 20);
+		assertFalse(manager.stateOf(a).runStarted);
+		assertTrue(manager.stateOf(a).dragonTrialsEnabled);
+		manager.stateOf(a).ownedPerks.add("old");
+		manager.replaceAssignment(List.of(b), 20);
+		assertNull(manager.teamOf(a));
+		assertTrue(manager.stateOf(b).ownedPerks.isEmpty());
+		assertEquals(b, manager.teamOf(b).leader());
+	}
+
+	@Test void 복귀_메시지는_길이가_붙은_두_문자열이다() throws Exception {
+		var bytes = new java.io.ByteArrayOutputStream();
+		new ConnectPayload("live").writeTo(new java.io.DataOutputStream(bytes));
+		assertArrayEquals(new byte[] {0, 7, 'C', 'o', 'n', 'n', 'e', 'c', 't', 0, 4, 'l', 'i', 'v', 'e'},
+				bytes.toByteArray());
+		assertEquals("bungeecord:main", ConnectPayload.TYPE.id().toString());
+	}
+
+	@Test void 포기는_마지막_이탈_시각으로_기록한다() {
+		run.start(Map.of(a, "Steve", b, "Alex"), 1000);
+		run.left.put(a, 2500L);
+		run.left.put(b, 3000L);
+		run.finish("s", "v", "abandoned", 3000, new OpsRun.End(b, null), 1, 42L, List.of());
+		assertEquals(2000L, run.result.duration_ms());
+		assertTrue(run.result.counted());
+		assertNull(run.result.ended_by().cause());
+		assertEquals(b, run.result.ended_by().uuid());
+		assertFalse(run.result.per_player().getFirst().online_at_end());
+		assertEquals("1970-01-01T00:00:02.500Z", run.result.per_player().getFirst().left_at());
+	}
+
+	@Test void 처치_시각은_연출_전에_고정한다() {
+		run.start(Map.of(a, "Steve"), 1000);
+		run.finish("s", "v", "clear", 2000, new OpsRun.End(a, null), 7, 42L, List.of());
+		run.left.put(a, 12000L);
+		assertTrue(run.result.dragon_killed());
+		assertEquals(a, run.result.ended_by().uuid());
+		assertEquals(1000L, run.result.duration_ms());
+		assertTrue(run.result.per_player().getFirst().online_at_end());
+	}
+
+	@Test void 운영_드래곤만_바닐라_상한을_넘는다() {
+		var attribute = new AttributeInstance(Attributes.MAX_HEALTH, ignored -> {});
+		attribute.setBaseValue(200);
+		attribute.addOrReplacePermanentModifier(new AttributeModifier(DragonTrialManager.HEALTH_MODIFIER_ID,
+				8, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+		boolean previous = OpsMode.enabled;
+		try {
+			OpsMode.enabled = false;
+			assertEquals(1024, attribute.getValue());
+			assertEquals(4, OpsServer.dragonPartySize(4));
+			assertFalse(OpsServer.late(a));
+			OpsMode.enabled = true;
+			assertEquals(1800, attribute.getValue());
+		} finally {
+			OpsMode.enabled = previous;
+		}
+	}
+}

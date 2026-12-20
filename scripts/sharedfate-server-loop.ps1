@@ -160,7 +160,9 @@ function Invoke-ValidatedWorldReset {
     }
 
     $lines = @(Get-Content -LiteralPath $resolvedMarker -Encoding UTF8)
-    if ($lines.Count -ne 2 -or $lines[0] -cne $markerHeader) {
+    $isV2 = $lines.Count -eq 3 -and $lines[0] -ceq 'sharedfate-world-reset-v2' -and
+        $lines[2] -cmatch '^[A-Za-z0-9_-]{1,64}\z'
+    if (-not $isV2 -and ($lines.Count -ne 2 -or $lines[0] -cne $markerHeader)) {
         throw "월드 초기화 표식 형식이 올바르지 않습니다: $resolvedMarker"
     }
     $pathRoot = [System.IO.Path]::GetPathRoot($lines[1])
@@ -204,7 +206,8 @@ function Invoke-ValidatedWorldReset {
     }
     $runState.status = 'playing'
     $runState.winningTeam = ''
-    Save-RunState -Root $resolvedRoot -State $runState
+    # v2 회차 번호는 다음 배정을 받을 때 모드가 올린다.
+    if (-not $isV2) { Save-RunState -Root $resolvedRoot -State $runState }
     Remove-Item -LiteralPath $resolvedMarker -Force -ErrorAction Stop
     Write-Host "[SharedFate] 월드 초기화 완료. $($runState.runNumber)회차 새 월드를 생성합니다." -ForegroundColor Green
 }

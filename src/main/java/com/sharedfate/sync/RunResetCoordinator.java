@@ -68,6 +68,7 @@ public final class RunResetCoordinator {
 		ALREADY_RUNNING,
 		/** 회차 표식을 쓰지 못했다. <b>아무것도 지우지 않았다.</b> */
 		MARKER_FAILED,
+		NO_ACTIVE_ASSIGNMENT,
 		/**
 		 * 월드 폴더가 서버 루트 바로 아래가 아니다 — 싱글플레이·LAN.
 		 * <b>아무것도 지우지 않았다.</b>
@@ -95,6 +96,7 @@ public final class RunResetCoordinator {
 			return switch (this) {
 				case STARTED -> "";
 				case ALREADY_RUNNING -> RunResetMessages.alreadyCountingDown();
+				case NO_ACTIVE_ASSIGNMENT -> "운영 모드에서는 참가자가 접속한 진행 중 회차만 초기화할 수 있습니다.";
 				case MARKER_FAILED -> RunResetMessages.markerFailed();
 				case WORLD_NOT_UNDER_SERVER_ROOT -> RunResetMessages.worldNotResettable();
 				case STALE_WORLD_MARKER -> RunResetMessages.staleWorldMarker(worldMarkerPath);
@@ -161,6 +163,9 @@ public final class RunResetCoordinator {
 			return blocked;
 		}
 
+		if (com.sharedfate.ops.OpsMode.enabled) {
+			return com.sharedfate.ops.OpsServer.resetRun() ? Result.STARTED : Result.NO_ACTIVE_ASSIGNMENT;
+		}
 		Path serverDirectory = server.getServerDirectory().toAbsolutePath().normalize();
 		try {
 			RunResetMarker.write(serverDirectory);

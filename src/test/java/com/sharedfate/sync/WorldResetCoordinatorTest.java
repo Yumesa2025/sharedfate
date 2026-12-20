@@ -10,6 +10,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WorldResetCoordinatorTest {
+	@Test
+	void 운영_표식만_회차를_세번째_줄에_쓴다(@TempDir Path server) {
+		Path world = server.resolve("world");
+		String nl = System.lineSeparator();
+		assertEquals("sharedfate-world-reset-v1" + nl + world + nl, WorldResetCoordinator.markerContents(world));
+		assertEquals("sharedfate-world-reset-v2\n" + world + "\nabc-1_2\n",
+				WorldResetCoordinator.markerContents(world, "abc-1_2"));
+		assertThrows(IllegalArgumentException.class, () -> WorldResetCoordinator.markerContents(world, "a\nb"));
+	}
+
 
 	@Test
 	void 서버_바로_아래_월드만_초기화_대상으로_허용한다(@TempDir Path server) {

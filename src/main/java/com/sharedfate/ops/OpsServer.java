@@ -1,0 +1,492 @@
+package com.sharedfate.ops;
+
+import com.sharedfate.SharedFateMod;
+import com.sharedfate.net.ClientVersionRegistry;
+import com.sharedfate.perk.PerkHolderManager;
+import com.sharedfate.perk.PerkRegistry;
+import com.sharedfate.perk.effect.HolderEffect;
+import com.sharedfate.sync.*;
+import com.sharedfate.team.*;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.NameAndId;
+import net.minecraft.server.players.UserWhiteListEntry;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.storage.LevelResource;
+
+import java.io.IOException;
+import java.nio.file.*;
+import java.time.Clock;
+import java.util.*;
+import java.util.concurrent.*;
+
+public final class OpsServer {
+	private static OpsServer active;
+	private final MinecraftServer server;
+	private final OpsConfig config;
+	private final OpsFiles files;
+	private final Clock clock = Clock.systemUTC();
+	private final String version = ClientVersionRegistry.serverModVersion();
+	private final Path checkpoint;
+	private final ScheduledExecutorService heartbeat = Executors.newSingleThreadScheduledExecutor(
+			Thread.ofPlatform().daemon().name("SharedFate-ops").factory());
+	private OpsTimers timers;
+	private OpsRun run;
+	private long nextPoll, nextStatus, nextSave, retry;
+	private boolean initialized, ending, published, sent, halted;
+	private record Hit(long order, String cause) {}
+	private long hitOrder, confirmedOrder;
+	private final Map<UUID, Hit> pendingSources = new HashMap<>();
+
+	private OpsServer(MinecraftServer server, OpsConfig config) {
+		this.server = server;
+		this.config = config;
+		files = new OpsFiles(server.getServerDirectory().toAbsolutePath(), config);
+		checkpoint = server.getWorldPath(LevelResource.ROOT).resolve("sharedfate-ops-state.json");
+	}
+
+	public static void register() {
+		var loader = net.fabricmc.loader.api.FabricLoader.getInstance();
+		if (loader.getEnvironmentType() != net.fabricmc.api.EnvType.SERVER) return;
+		OpsConfig config;
+		try {
+			config = OpsConfig.load(loader.getGameDir());
+		} catch (IOException | RuntimeException e) {
+			throw new IllegalStateException("운영 설정을 읽을 수 없습니다.", e);
+		}
+		OpsMode.requireExactVersion = config.enabled && config.requireExactVersion;
+		OpsMode.enabled = config.enabled;
+		if (!config.enabled) return;
+		ConnectPayload.register();
+		ServerLifecycleEvents.SERVER_STARTING.register(server -> active = new OpsServer(server, config));
+		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+			if (active == null) return;
+			OpsServer ops = active;
+			ops.tick();
+			// 빈 서버는 Fabric 틱 사건까지 멈춘다. 실제 처리는 항상 서버 스레드에서 한다.
+			ops.heartbeat.scheduleWithFixedDelay(() -> server.execute(() -> {
+				if (active == ops) ops.tick();
+			}), 1, 1, TimeUnit.SECONDS);
+		});
+		ServerTickEvents.END_SERVER_TICK.register(server -> {
+			if (active != null) active.tick();
+		});
+		ServerPlayerEvents.JOIN.register(player -> {
+			if (active != null) active.join(player);
+		});
+		ServerPlayerEvents.LEAVE.register(player -> {
+			if (active != null) active.leave(player);
+		});
+		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+			if (active != null) {
+				active.heartbeat.shutdownNow();
+				active.persist();
+				active = null;
+			}
+		});
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+			OpsMode.enabled = false;
+			OpsMode.requireExactVersion = false;
+		});
+	}
+
+	private void tick() {
+		long now = clock.millis();
+		if (halted || now < retry) return;
+		try {
+			if (!initialized) initialize(now);
+			if (now >= nextStatus) publishStatus(now);
+			if (run == null) {
+				if (now < nextPoll) return;
+				nextPoll = now + 1000;
+				files.prepare();
+				var assignment = files.poll(now, SharedFateMod.config.maxTeamSize,
+						server.getPlayerList().isUsingWhitelist());
+				if (assignment != null) {
+					initialized = false;
+					accept(assignment, clock.millis());
+					initialized = true;
+				}
+				return;
+			}
+			if (run.result == null) {
+				if (run.startedAt == null) waiting(now);
+				else {
+					observe();
+					Long abandoned = timers.abandonment();
+					if (abandoned != null) decide("abandoned", abandoned, new OpsRun.End(run.lastLeft, null));
+				}
+			}
+			if (run.result != null && !VictoryCelebration.isRunning()) finish(now);
+			if (!halted && run != null && now >= nextSave) save();
+		} catch (IOException | RuntimeException e) {
+			retry = now + 1000;
+			SharedFateMod.LOGGER.error("운영 회차 처리 실패, 다시 시도합니다.", e);
+		}
+	}
+
+	private void initialize(long now) throws IOException {
+		whitelist(List.of());
+		files.prepare();
+		if (!server.getPlayerList().isUsingWhitelist()) SharedFateMod.LOGGER.error("white-list 설정이 꺼져 있습니다.");
+		var claimed = files.claimed();
+		OpsRun saved = Files.exists(checkpoint)
+				? OpsConfig.JSON.fromJson(Files.readString(checkpoint), OpsRun.class) : null;
+		timers = new OpsTimers(clock, config);
+		if (saved != null && saved.result != null && (claimed == null || claimed.id().equals(saved.id()))) {
+			run = saved;
+			if (Files.exists(resultPath())) {
+				var existing = OpsConfig.JSON.fromJson(Files.readString(resultPath()), OpsRun.Result.class);
+				if (!run.result.equals(existing)) throw new IOException("기존 결과가 다릅니다: " + resultPath());
+				published = true;
+			}
+			ending = true;
+		} else if (claimed != null) {
+			if (Files.exists(files.results.resolve(claimed.id() + ".json")))
+				throw new IOException("처리 중인 배정의 결과가 이미 있습니다: " + claimed.id());
+			if (saved != null && saved.assignment.equals(claimed)) {
+				run = saved;
+				if (run.startedAt == null) {
+					RunProgressManager.assignmentNumber(run.number);
+					DamageLedger.clearAllRecords();
+					DamageLedger.flushIfDirty();
+					run.assignedAt = now;
+					replaceTeam(claimed.members());
+				} else {
+					if (state() == null || !state().runStarted) {
+						replaceTeam(run.started);
+						state().runStarted = true;
+					}
+					for (UUID id : run.started) {
+						if (run.left.putIfAbsent(id, now) == null) run.lastLeft = id;
+					}
+					timers.empty();
+					OpsEvents.fireRunStarted(server, run.id(), run.started);
+				}
+			} else accept(claimed, now);
+		} else {
+			run = null;
+			replaceTeam(List.of());
+		}
+		publishStatus(now);
+		initialized = true;
+	}
+
+	private void accept(OpsFiles.Assignment assignment, long now) throws IOException {
+		int current = RunProgressManager.runNumber();
+		run = new OpsRun(assignment, current == Integer.MAX_VALUE ? current : current + 1, now);
+		// 수락과 회차 파일 저장 사이에 중단돼도 같은 번호를 다시 쓴다.
+		save();
+		RunProgressManager.assignmentNumber(run.number);
+		timers = new OpsTimers(clock, config);
+		pendingSources.clear();
+		DamageLedger.clearAllRecords();
+		DamageLedger.flushIfDirty();
+		replaceTeam(assignment.members());
+		publishStatus(now);
+	}
+
+	private void replaceTeam(List<UUID> ids) throws IOException {
+		TeamManager.get(server).replaceAssignment(ids, (float) SharedFateMod.config.sharedMaxHealth);
+		TeamRosterStore.saveCurrent(server);
+	}
+
+	private void waiting(long now) throws IOException {
+		Map<UUID, String> online = new LinkedHashMap<>();
+		for (UUID id : run.assignment.members()) {
+			ServerPlayer player = server.getPlayerList().getPlayer(id);
+			if (player != null) {
+				if (player.isSpectator()) player.setGameMode(GameType.SURVIVAL);
+				online.put(id, player.getPlainTextName());
+			}
+		}
+		Long cancelled = timers.cancellation(run.assignedAt);
+		if (cancelled == null && !online.isEmpty()) timers.arrive();
+		if (cancelled != null) {
+			run.finish(config.instance, version, "cancelled", cancelled, null, 0, null, List.of());
+			save();
+		} else if (timers.start(online.size(), run.assignment.members().size())) {
+			var manager = TeamManager.get(server);
+			for (UUID id : run.assignment.members()) if (!online.containsKey(id)) manager.removeMember(id);
+			ServerPlayer leader = server.getPlayerList().getPlayer(online.keySet().iterator().next());
+			if (manager.teamOf(leader.getUUID()) == null) replaceTeam(List.copyOf(online.keySet()));
+			if (GameStartManager.start(server, leader) != GameStartManager.StartResult.STARTED) {
+				throw new IllegalStateException("배정 팀을 시작하지 못했습니다.");
+			}
+		}
+	}
+
+	public static void started(ShareTeam team, List<ServerPlayer> players) {
+		if (active == null || active.run == null || active.run.startedAt != null) return;
+		OpsServer ops = active;
+		Map<UUID, String> online = new LinkedHashMap<>();
+		for (ServerPlayer player : players) online.put(player.getUUID(), player.getPlainTextName());
+		if (Collections.disjoint(online.keySet(), ops.run.assignment.members())) return;
+		ops.run.start(online, ops.clock.millis());
+		for (UUID id : team.members()) {
+			if (!ops.run.started.contains(id)) TeamManager.get(ops.server).removeMember(id);
+		}
+		ops.observe();
+		ops.persist();
+		OpsEvents.fireRunStarted(ops.server, ops.run.id(), ops.run.started);
+		try {
+			ops.publishStatus(ops.clock.millis());
+			TeamRosterStore.saveCurrent(ops.server);
+		} catch (IOException e) {
+			SharedFateMod.LOGGER.error("시작 상태 저장 실패", e);
+		}
+	}
+
+	private void join(ServerPlayer player) {
+		UUID id = player.getUUID();
+		if (!initialized || run == null || ending || !run.assignment.members().contains(id)) {
+			if (server.getPlayerList().isOp(new NameAndId(player.getGameProfile())))
+				player.setGameMode(GameType.SPECTATOR);
+			else player.connection.disconnect(Component.literal("참가할 수 있는 배정이 없습니다."));
+		} else if (run.startedAt == null) {
+			if (timers.cancellation(run.assignedAt) != null) {
+				player.connection.disconnect(Component.literal("취소된 회차입니다"));
+				return;
+			}
+			timers.arrive();
+		} else if (run.started.contains(id)) {
+			timers.arrive();
+			if (run.result == null) {
+				run.left.remove(id);
+				run.names.put(id, player.getPlainTextName());
+				persist();
+				OpsEvents.firePlayerRejoined(player, run.id());
+			}
+		} else {
+			late(id);
+			player.connection.disconnect(Component.literal("이미 시작된 회차입니다"));
+		}
+	}
+
+	private void leave(ServerPlayer player) {
+		if (!running() || !run.started.contains(player.getUUID())) return;
+		run.lastLeft = player.getUUID();
+		run.left.put(run.lastLeft, clock.millis());
+		if (run.left.keySet().containsAll(run.started)) timers.empty();
+		persist();
+	}
+
+	public static boolean late(UUID id) {
+		if (active == null || !active.running() || !active.run.assignment.members().contains(id)
+				|| active.run.started.contains(id)) return false;
+		if (active.run.turnedAway.add(id)) active.persist();
+		return true;
+	}
+
+	public static boolean decided() {
+		return active != null && active.run != null && active.run.result != null;
+	}
+
+	/** 운영자 초기화도 결과와 대응하는 v2 표식이 있어야 한다. */
+	public static boolean resetRun() {
+		if (active == null || !active.running()) return false;
+		for (UUID id : active.run.started) {
+			ServerPlayer player = active.server.getPlayerList().getPlayer(id);
+			if (player != null) {
+				if (TeamManager.get(active.server).teamOf(id) == null) continue;
+				player.kill(player.level());
+				return decided();
+			}
+		}
+		return false;
+	}
+
+	private boolean running() {
+		return run != null && run.startedAt != null && run.result == null;
+	}
+
+	private TeamState state() {
+		TeamManager manager = TeamManager.get(server);
+		for (UUID id : run.started) if (manager.stateOf(id) != null) return manager.stateOf(id);
+		return null;
+	}
+
+	private void observe() {
+		for (UUID id : run.started) {
+			var player = server.getPlayerList().getPlayer(id);
+			if (player != null) run.dimensions.add(player.level().dimension().identifier().toString());
+		}
+		TeamState state = state();
+		if (state == null) return;
+		var manager = TeamManager.get(server);
+		var team = run.started.stream().map(manager::teamOf).filter(Objects::nonNull).findFirst().orElseThrow();
+		for (String id : state.ownedPerks) PerkRegistry.byId(id).ifPresent(perk -> {
+			for (var effect : perk.effects()) {
+				if (effect instanceof HolderEffect holder) {
+					UUID owner = PerkHolderManager.holderOf(holder, team.teamId());
+					if (owner != null) run.holders.put(id, owner);
+				}
+			}
+		});
+	}
+
+	public static int dragonPartySize(int fallback) {
+		return active != null && active.run != null && !active.run.started.isEmpty()
+				? active.run.started.size() : fallback;
+	}
+
+	public static void trial() {
+		if (active != null && active.running() && !active.run.trial) {
+			active.run.trial = true;
+			active.persist();
+		}
+	}
+
+	private static String cause(DamageSource source) {
+		if (source.getEntity() != null)
+			return BuiltInRegistries.ENTITY_TYPE.getKey(source.getEntity().getType()).toString();
+		return source.typeHolder().unwrapKey().map(key -> key.identifier().toString()).orElse(source.getMsgId());
+	}
+
+	public static void source(UUID id, DamageSource source) {
+		if (active != null && active.running() && active.run.started.contains(id))
+			active.pendingSources.put(id, new Hit(++active.hitOrder, cause(source)));
+	}
+
+	public static void damage(UUID id, float damage) {
+		if (active == null || !active.running() || !active.run.started.contains(id)) return;
+		OpsRun run = active.run;
+		run.damage.merge(id, (double) damage, Double::sum);
+		// 공유 체력은 명단 순서로 합산한다. 마지막 피해자는 실제 피격 순서로 정한다.
+		Hit hit = active.pendingSources.remove(id);
+		if (hit != null) {
+			run.sources.put(id, hit.cause());
+			if (hit.order() > active.confirmedOrder) {
+				active.confirmedOrder = hit.order();
+				run.lastHit = id;
+			}
+		} else {
+			run.lastHit = id;
+		}
+	}
+
+	public static void wipe(UUID dead, DamageSource source, boolean mirrored) {
+		if (active == null || !active.running() || !active.run.started.contains(dead)) return;
+		OpsRun run = active.run;
+		UUID victim = mirrored && run.lastHit != null ? run.lastHit : dead;
+		String cause = mirrored ? run.sources.get(victim) : cause(source);
+		if (cause != null) run.sources.put(victim, cause);
+		active.decide("wipe", active.clock.millis(), new OpsRun.End(victim, cause));
+	}
+
+	public static void clear(UUID killer) {
+		if (active != null && active.running())
+			active.decide("clear", active.clock.millis(), new OpsRun.End(killer, null));
+	}
+
+	private void decide(String outcome, long end, OpsRun.End by) {
+		observe();
+		TeamState state = state();
+		List<OpsRun.Perk> perks = new ArrayList<>();
+		if (state != null) for (String id : state.ownedPerks) {
+			String tier = PerkRegistry.byId(id).map(p -> p.rarity().id()).orElse(null);
+			perks.add(new OpsRun.Perk(id, tier, run.holders.get(id)));
+		}
+		run.finish(config.instance, version, outcome, end, by, state == null ? 0 : state.xpLevel,
+				server.overworld().getSeed(), perks);
+		persist();
+	}
+
+	private Path resultPath() {
+		return files.results.resolve(run.id() + ".json");
+	}
+
+	private void finish(long now) throws IOException {
+		if (!ending) {
+			ending = true;
+			publishStatus(now);
+		}
+		if (!published) {
+			save();
+			OpsFiles.write(resultPath(), run.result, true);
+			published = true;
+			OpsEvents.fireRunEnded(server, run.id(), run.result.outcome());
+		}
+		if (!run.result.counted()) {
+			files.done(run.id());
+			replaceTeam(List.of());
+			Files.deleteIfExists(checkpoint);
+			run = null;
+			ending = published = false;
+			publishStatus(now);
+			return;
+		}
+		if (!run.result.outcome().equals("abandoned")) {
+			if (!sent) {
+				returnPlayers();
+				timers.sent();
+				sent = true;
+			}
+			if (!timers.canStop(server.getPlayerList().getPlayers().isEmpty())) return;
+		}
+		files.done(run.id());
+		WorldResetCoordinator.finishOps(server, run.id());
+		halted = true;
+	}
+
+	private void returnPlayers() {
+		var list = server.getPlayerList();
+		for (var player : List.copyOf(list.getPlayers())) {
+			if (player.isDeadOrDying()) {
+				var connection = player.connection;
+				connection.player = list.respawn(player, false, Entity.RemovalReason.KILLED);
+				connection.resetPosition();
+			}
+		}
+		for (var player : list.getPlayers()) {
+			player.connection.send(new ClientboundSetTitleTextPacket(Component.literal("라이브로 돌아갑니다")));
+		}
+		for (var player : list.getPlayers()) {
+			ServerPlayNetworking.send(player, new ConnectPayload(config.liveServerName));
+		}
+	}
+
+	private void publishStatus(long now) throws IOException {
+		nextStatus = now;
+		var status = OpsRun.status(run, ending, config.instance, version, now);
+		whitelist(status.members());
+		OpsFiles.write(files.status, status, false);
+		nextStatus = now + 30_000;
+	}
+
+	private void whitelist(List<UUID> allowed) {
+		var list = server.getPlayerList().getWhiteList();
+		for (var entry : List.copyOf(list.getEntries())) {
+			var profile = entry.getUser();
+			if (profile != null && !allowed.contains(profile.id())) list.remove(profile);
+		}
+		for (UUID id : allowed) {
+			var profile = new NameAndId(id, run.names.getOrDefault(id, id.toString().substring(0, 8)));
+			if (!list.isWhiteListed(profile)) list.add(new UserWhiteListEntry(profile));
+		}
+	}
+
+	private void save() throws IOException {
+		OpsFiles.write(checkpoint, run, false);
+		nextSave = clock.millis() + 5000;
+	}
+
+	private void persist() {
+		if (run == null || halted || !initialized) return;
+		try {
+			save();
+		} catch (IOException e) {
+			nextSave = 0;
+			SharedFateMod.LOGGER.error("운영 회차 복구 정보 저장 실패", e);
+		}
+	}
+}

@@ -265,6 +265,22 @@ public class TeamManager extends SavedData {
 		setDirty();
 	}
 
+	/** 운영 배정은 이전 팀의 아이템·유산과 미처리 쪽지를 이어받지 않는다. */
+	public void replaceAssignment(List<UUID> ids, float maxHealth) {
+		teams.clear();
+		states.clear();
+		playerToTeam.clear();
+		pendingEffectClears.clear();
+		pendingExperienceClears.clear();
+		pendingSpawnReturns.clear();
+		setDirty();
+		if (ids.isEmpty()) return;
+		TeamState state = TeamState.fresh(maxHealth);
+		TeamCreationSettings.defaults(maxHealth).withDragonTrials(true).applyTo(state);
+		ShareTeam team = createTeam("대풍", ids.getFirst(), state);
+		for (UUID id : ids.subList(1, ids.size())) addMember(team.teamId(), id, ids.size());
+	}
+
 	public void disband(UUID teamId) {
 		TeamState state = states.get(teamId);
 		if (state != null && state.hasSharedItems()) {

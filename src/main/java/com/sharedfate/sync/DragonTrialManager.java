@@ -114,7 +114,7 @@ public final class DragonTrialManager {
 	 * 잘린다(바이트코드로 확인). 걷어내는 길은 {@link #releaseOrphanDragon} 한 곳 — 시련 세션이 하나도
 	 * 없는 판의 드래곤에서 뗀다.
 	 */
-	private static final net.minecraft.resources.Identifier HEALTH_MODIFIER_ID =
+	public static final net.minecraft.resources.Identifier HEALTH_MODIFIER_ID =
 			SharedFateMod.id("trial/dragon_health");
 	/**
 	 * 마지막으로 본 드래곤 체력 · 최대 체력. 드래곤이 <b>먼저 내려가고</b> 그 뒤에 멈추는 길
@@ -865,7 +865,8 @@ public final class DragonTrialManager {
 		}
 		DragonTrialSession session = new DragonTrialSession(team.teamId(), now, trials);
 		SESSIONS.put(team.teamId(), session);
-		int memberCount = Math.max(1, team.members().size());
+		if (trials) com.sharedfate.ops.OpsServer.trial();
+		int memberCount = com.sharedfate.ops.OpsServer.dragonPartySize(Math.max(1, team.members().size()));
 		// 끈 팀에게는 강화 자체를 건너뛴다. 지금 값을 그대로 로그에 적어 「바닐라 200 이다」가
 		// 눈으로 확인되게 한다.
 		EnderDragon dragon = findDragon(end);
@@ -1449,7 +1450,7 @@ public final class DragonTrialManager {
 		CRYSTALS_AT_START.remove(team.teamId());
 		if (session.trialsEnabled()) {
 			TrialRisks.restoreDone(session);
-			restrengthen(dragon, Math.max(1, team.members().size()),
+			restrengthen(dragon, com.sharedfate.ops.OpsServer.dragonPartySize(Math.max(1, team.members().size())),
 					DragonTrialSuspend.healthCeiling(session.fired()));
 			float restored = DragonTrialSuspend.restoredHealth(saved, dragon.getHealth(),
 					dragon.getMaxHealth());

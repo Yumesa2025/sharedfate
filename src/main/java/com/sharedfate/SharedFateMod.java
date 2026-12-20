@@ -79,7 +79,7 @@ public class SharedFateMod implements ModInitializer {
 			// 회차 번호를 먼저 읽어야 한다. 바로 아래에서 명단을 맞출 때 「2회차 이상이면 언제나
 			// 진행 중」이라는 규칙을 적용하는데, 그 판단의 근거가 회차 번호 하나뿐이다.
 			RunProgressManager.onServerStarted(server);
-			TeamRosterStore.onServerStarted(server);
+			if (!com.sharedfate.ops.OpsMode.enabled) TeamRosterStore.onServerStarted(server);
 			WorldResetCoordinator.onServerStarted(server);
 			// 전투 중에 서버가 내려갔다 올라오면 체력만 강화된 채 타이머가 0 인 상태가 된다.
 			com.sharedfate.sync.DragonTrialManager.onServerStarted(server);
@@ -416,6 +416,7 @@ public class SharedFateMod implements ModInitializer {
 		ServerEntityEvents.ENTITY_LOAD.register(com.sharedfate.sync.DifficultyEscalation::onEntityLoad);
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) ->
 				ShareTeamCommand.register(dispatcher, config));
+		com.sharedfate.ops.OpsServer.register();
 		LOGGER.info("SharedFate 로드됨");
 	}
 }
