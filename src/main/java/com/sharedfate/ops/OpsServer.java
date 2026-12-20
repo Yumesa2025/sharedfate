@@ -40,6 +40,7 @@ public final class OpsServer {
 			Thread.ofPlatform().daemon().name("SharedFate-ops").factory());
 	private OpsTimers timers;
 	private OpsRun run;
+	private OpsPregenerator pregenerator;
 	private final long origin = System.nanoTime();
 	private final OpsRetry retry = new OpsRetry();
 	private long nextPoll, nextStatus, nextSave;
@@ -97,6 +98,7 @@ public final class OpsServer {
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			if (active != null) {
 				active.heartbeat.shutdownNow();
+				if (active.pregenerator != null) active.pregenerator.stop();
 				active.persist();
 				active = null;
 			}
@@ -117,6 +119,12 @@ public final class OpsServer {
 			}
 			process(now);
 			retry.success();
+			if (availability.ready && config.pregenerateRadiusChunks > 0
+					&& (run == null || (run.startedAt == null && run.result == null))) {
+				if (pregenerator == null)
+					pregenerator = OpsPregenerator.create(server.overworld(), config.pregenerateRadiusChunks);
+				pregenerator.tick();
+			}
 		} catch (IOException | RuntimeException e) {
 			if (retry.fail(now, e)) SharedFateMod.LOGGER.error("운영 회차 처리 실패, 다시 시도합니다.", e);
 			else SharedFateMod.LOGGER.error("운영 회차 재시도 실패: {}", e.toString());
@@ -275,6 +283,7 @@ public final class OpsServer {
 		Map<UUID, String> online = new LinkedHashMap<>();
 		for (ServerPlayer player : players) online.put(player.getUUID(), player.getPlainTextName());
 		if (Collections.disjoint(online.keySet(), ops.run.assignment.members())) return;
+		if (ops.pregenerator != null) ops.pregenerator.stop();
 		ops.run.start(online, ops.clock.millis());
 		for (UUID id : team.members()) {
 			if (!ops.run.started.contains(id)) TeamManager.get(ops.server).removeMember(id);

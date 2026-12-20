@@ -147,13 +147,26 @@ class OpsRunTest {
 		assertEquals("bungeecord:main", ConnectPayload.TYPE.id().toString());
 	}
 
+	@Test void 결과별_전광판_집계와_번호_및_월드_초기화() {
+		Map.of("wipe", true, "clear", true, "abandoned", false, "cancelled", false, "reset", false)
+				.forEach((outcome, counted) -> {
+					var attempt = new OpsRun(run.assignment, 12, 0);
+					boolean started = !outcome.equals("cancelled");
+					if (started) attempt.start(Map.of(a, "Steve"), 1000);
+					attempt.finish("s", "v", outcome, 3000, null, 1, 42L, List.of());
+					assertEquals(counted, attempt.result.counted(), outcome);
+					assertEquals(started, attempt.result.resetWorld(), outcome);
+					assertEquals(started ? 12 : null, attempt.result.sharedfate_run_number(), outcome);
+				});
+	}
+
 	@Test void 포기는_마지막_이탈_시각으로_기록한다() {
 		run.start(Map.of(a, "Steve", b, "Alex"), 1000);
 		run.left.put(a, 2500L);
 		run.left.put(b, 3000L);
 		run.finish("s", "v", "abandoned", 3000, new OpsRun.End(b, null), 1, 42L, List.of());
 		assertEquals(2000L, run.result.duration_ms());
-		assertTrue(run.result.counted());
+		assertFalse(run.result.counted());
 		assertNull(run.result.ended_by().cause());
 		assertEquals(b, run.result.ended_by().uuid());
 		assertFalse(run.result.per_player().getFirst().online_at_end());

@@ -92,7 +92,7 @@ final class OpsRun {
 				damage.getOrDefault(id, 0.0), sources.get(id), !left.containsKey(id),
 				left.containsKey(id) ? timestamp(left.get(id)) : null)).toList();
 		result = new Result(1, id(), instance, version, startedAt == null ? null : (resultNumber == 0 ? number : resultNumber), outcome,
-				startedAt != null && !"reset".equals(outcome),
+				"wipe".equals(outcome) || "clear".equals(outcome),
 				assignment.members(), started, Set.copyOf(turnedAway), timestamp(assignedAt),
 				startedAt == null ? null : timestamp(startedAt), timestamp(end),
 				startedAt == null ? null : end - startedAt, by, outcome.equals("clear"),
