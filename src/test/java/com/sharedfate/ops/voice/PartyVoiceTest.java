@@ -70,6 +70,37 @@ class PartyVoiceTest {
 	}
 
 	@Test
+	void connectionRetriesMissingGroupForWholeParty() {
+		groups.ready = false;
+		party.onRunStarted(null, "resume", List.of(first, second));
+		groups.connected.addAll(Set.of(first, second));
+		groups.ready = true;
+		party.connected(first);
+		assertEquals("파티 resume", groups.name);
+		assertEquals(Set.of(first, second), Set.copyOf(groups.joins));
+	}
+
+	@Test
+	void apiReadyRetriesOnceAndIgnoresEndedRuns() {
+		groups.ready = false;
+		party.onRunStarted(null, "old", List.of(first));
+		party.onRunEnded(null, "old", "reset");
+		assertNull(groups.removed);
+		groups.ready = true;
+		party.apiReady();
+		assertNull(groups.name);
+
+		groups.ready = false;
+		party.onRunStarted(null, "new", List.of(second));
+		groups.connected.add(second);
+		groups.ready = true;
+		party.apiReady();
+		party.apiReady();
+		assertEquals("파티 new", groups.name);
+		assertEquals(List.of(second), groups.joins);
+	}
+
+	@Test
 	void shortIdsAndFreshPasswords() {
 		party.onRunStarted(null, "x", List.of(first));
 		assertEquals("파티 x", groups.name);
@@ -96,11 +127,13 @@ class PartyVoiceTest {
 	private static final class FakeGroups implements PartyVoice.Groups {
 		final Set<UUID> connected = new HashSet<>();
 		final List<UUID> joins = new ArrayList<>();
+		boolean ready = true;
 		String name;
 		String password;
 		Set<UUID> removed;
 
 		public boolean create(String name, String password) {
+			if (!ready) return false;
 			this.name = name;
 			this.password = password;
 			return true;

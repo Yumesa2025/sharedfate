@@ -20,6 +20,7 @@ final class PartyVoice implements OpsListener {
 	private final BooleanSupplier voiceGroups;
 	private final Groups groups;
 	private String runId;
+	private boolean created;
 	private Set<UUID> members = Set.of();
 
 	PartyVoice(BooleanSupplier voiceGroups, Groups groups) {
@@ -31,10 +32,16 @@ final class PartyVoice implements OpsListener {
 	public void onRunStarted(MinecraftServer server, String id, List<UUID> startedWith) {
 		if (!OpsMode.enabled || runId != null || !voiceGroups.getAsBoolean()) return;
 
-		String name = "파티 " + id.substring(0, Math.min(8, id.length()));
-		if (!groups.create(name, UUID.randomUUID().toString())) return;
 		runId = id;
 		members = Set.copyOf(startedWith);
+		apiReady();
+	}
+
+	void apiReady() {
+		if (!OpsMode.enabled || runId == null || created) return;
+		String name = "파티 " + runId.substring(0, Math.min(8, runId.length()));
+		if (!groups.create(name, UUID.randomUUID().toString())) return;
+		created = true;
 		members.forEach(groups::joinIfConnected);
 	}
 
@@ -44,7 +51,9 @@ final class PartyVoice implements OpsListener {
 	}
 
 	void connected(UUID member) {
-		if (OpsMode.enabled && members.contains(member)) groups.joinIfConnected(member);
+		if (!OpsMode.enabled || !members.contains(member)) return;
+		if (created) groups.joinIfConnected(member);
+		else apiReady();
 	}
 
 	@Override
@@ -52,11 +61,13 @@ final class PartyVoice implements OpsListener {
 		if (!OpsMode.enabled || !id.equals(runId)) return;
 
 		var previous = members;
+		boolean remove = created;
 		reset();
-		groups.remove(previous);
+		if (remove) groups.remove(previous);
 	}
 
 	void reset() {
+		created = false;
 		runId = null;
 		members = Set.of();
 	}
