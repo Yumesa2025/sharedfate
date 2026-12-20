@@ -18,7 +18,6 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
-import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
@@ -288,7 +287,8 @@ public abstract class LivingEntityPerkDamageMixin implements SpreadSliceAccess {
 		// 「무엇에 맞았나」를 여기서 적어 둔다. 실제로 기록하는 자리(StatMirror)는 체력이 얼마나
 		// 줄었는지만 보고 출처를 모른다. 사망 알림을 끈 팀에서는 이것이 죽은 까닭을 아는
 		// 유일한 단서가 된다.
-		if (self instanceof net.minecraft.server.level.ServerPlayer victim) {
+		// 눈덩이처럼 밀침만 주는 공격이 같은 틱의 실제 피해 출처를 덮지 않게 한다.
+		if (amount > 0.0F && self instanceof net.minecraft.server.level.ServerPlayer victim) {
 			com.sharedfate.sync.DamageLedger.noteSource(victim, source);
 		}
 		// 최후의 저항의 고정 피해는 증강 배율도 「난이도 상승」도 받지 않는다 — 적힌 값 그대로다
@@ -303,27 +303,11 @@ public abstract class LivingEntityPerkDamageMixin implements SpreadSliceAccess {
 	/**
 	 * 「완충」이 피해를 미뤄 가는 자리. <b>방패가 막고 남은 양</b>만 미룬다.
 	 *
-	 * <p>26.3 {@code LivingEntity.hurtServer} 는 79행에서 {@code applyItemBlocking(amount)} 로 막은
-	 * 양을 받고 88행에서 {@code amount -= 막은 양} 을 지역변수 3번에 되쓴다. 이 처리기는 그
-	 * 되쓰기 <b>바로 뒤</b>에 붙는다 — {@code slice} 로 {@code applyItemBlocking} 호출부터 보게 해
-	 * 그 뒤 첫 번째 3번 저장(88행)을 집는다. 앞쪽 저장(65행, 음수를 0 으로)이나 다른 모드가 HEAD
-	 * 근처에 끼워 넣는 저장이 있어도 순번이 밀리지 않는다.
-	 *
-	 * <p>그래서 처음 맞는 순간은 바닐라와 같다. 방패가 원래 피해를 막고(내구도·밀쳐내기·막는
-	 * 소리도 그 한 번), 다 막았으면 남은 양이 0 이라 미룰 것도 없다. 막은 피해는 AFTER_DAMAGE
-	 * 의 {@code blocked} 도 참이라 팀원 피격음({@code SharedHurtFeedback})도 바닐라처럼 안 난다.
-	 * 버그 보고는 사람 말 「이미 나눠 피해받을 때 방패 올려도 막으면 안 돼」(2026-10-04)에서
-	 * 시작했고, 같은 원인의 다른 반쪽이 「처음 맞을 때 방패로 못 막는다」였다.
-	 *
-	 * <p>이 뒤의 바닐라 처리(얼음 피해 5배, 모루 따위의 투구 0.75배, 무적시간 판정)는 미뤄진 0 을
-	 * 보고, 나뉜 몫이 들어올 때 몫을 상대로 한 번씩 돈다. 예전에 HEAD 에서 0 으로 넘길 때와 같다.
-	 *
-	 * <p>몫을 넣는 중이면 {@link SpreadDamageManager#intercept} 가 받은 값을 그대로 돌려준다.
+	 * <p>26.4에서는 방패로 막은 경우에만 피해를 빼서 저장한다. 저장 지점에 끼면 방패가 없는
+	 * 피해는 나뉘지 않는다. 두 갈래가 다시 합쳐진 직후인 동결 피해 검사 앞에서 한 번만 나눈다.
 	 */
-	@ModifyVariable(method = "hurtServer",
-			slice = @Slice(from = @At(value = "INVOKE",
-					target = "Lnet/minecraft/world/entity/LivingEntity;applyItemBlocking(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)F")),
-			at = @At(value = "STORE", ordinal = 0), index = 3)
+	@ModifyVariable(method = "hurtServer", at = @At(value = "FIELD",
+			target = "Lnet/minecraft/tags/DamageTypeTags;IS_FREEZING:Lnet/minecraft/tags/TagKey;"), index = 3)
 	private float sharedfate$deferAfterShield(float amount, ServerLevel level, DamageSource source) {
 		return SpreadDamageManager.intercept((LivingEntity) (Object) this, source, amount);
 	}
@@ -343,9 +327,9 @@ public abstract class LivingEntityPerkDamageMixin implements SpreadSliceAccess {
 	 */
 	@Inject(method = "applyItemBlocking", at = @At("HEAD"), cancellable = true)
 	private void sharedfate$sliceIgnoresShield(ServerLevel level, DamageSource source, float amount,
-			CallbackInfoReturnable<Float> callback) {
+			CallbackInfoReturnable<java.util.Optional<Float>> callback) {
 		if (SpreadDamageManager.ignoresShield((LivingEntity) (Object) this)) {
-			callback.setReturnValue(0.0F);
+			callback.setReturnValue(java.util.Optional.empty());
 		}
 	}
 

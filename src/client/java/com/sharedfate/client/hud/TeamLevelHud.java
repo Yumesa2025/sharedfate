@@ -3,7 +3,6 @@ package com.sharedfate.client.hud;
 import com.sharedfate.client.ClientTeamState;
 import com.sharedfate.ui.DragonPrepStyle;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -21,7 +20,7 @@ public class TeamLevelHud implements HudElement {
 	private static final int REMAINING_COLOR = 0xFFFFD24A;
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		if (!ClientTeamState.inTeam()) {
 			return;
 		}

@@ -13,12 +13,12 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
  * <h2>무는 자리 (26.3 바이트코드로 확인)</h2>
  * <pre>{@code
  * private void add(int food, float saturation) {
- *     this.foodLevel = Mth.clamp(food + this.foodLevel, 0, 20);
- *     this.saturationLevel = Mth.clamp(saturation + this.saturationLevel, 0.0F, (float) this.foodLevel);
+ *     this.foodLevel = Math.clamp(food + this.foodLevel, 0, 20);
+ *     this.saturationLevel = Math.clamp(saturation + this.saturationLevel, 0.0F, (float) this.foodLevel);
  * }
  * }</pre>
  *
- * <p>첫째 {@code clamp(III)I} 의 끝(20)을 {@link PerkFoodCapacity#vanillaAddCeiling} 으로,
+ * <p>첫째 {@code clamp(JII)I} 의 끝(20)을 {@link PerkFoodCapacity#vanillaAddCeiling} 으로,
  * 둘째 {@code clamp(FFF)F} 의 끝(허기)을 {@link PerkFoodCapacity#saturationCeiling} 으로 바꾼다.
  * 증강이 없는 사람은 허기가 20 을 넘지 않으므로 두 값 모두 바닐라와 똑같다.
  *
@@ -37,7 +37,7 @@ public abstract class FoodDataCapacityMixin {
 	private int foodLevel;
 
 	@ModifyArg(method = "add",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;clamp(III)I"),
+			at = @At(value = "INVOKE", target = "Ljava/lang/Math;clamp(JII)I"),
 			index = 2)
 	private int sharedfate$keepStoredFood(int vanillaMax) {
 		// 이 자리에서 foodLevel 은 아직 더하기 전의 값이다(대입은 clamp 가 끝난 뒤).
@@ -45,7 +45,7 @@ public abstract class FoodDataCapacityMixin {
 	}
 
 	@ModifyArg(method = "add",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;clamp(FFF)F"),
+			at = @At(value = "INVOKE", target = "Ljava/lang/Math;clamp(FFF)F"),
 			index = 2)
 	private float sharedfate$capSaturation(float foodAsMax) {
 		return PerkFoodCapacity.saturationCeiling(foodAsMax);

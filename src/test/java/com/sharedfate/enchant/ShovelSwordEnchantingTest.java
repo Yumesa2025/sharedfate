@@ -127,7 +127,7 @@ class ShovelSwordEnchantingTest {
 		RandomSource testRandom;
 
 		private TableLevel() {
-			super(null, null, null, null, null, null, false, 0L, null, false);
+			super(null, null, null, null, null, null, null, false);
 			throw new AssertionError("이 생성자는 절대 불리지 않습니다");
 		}
 
@@ -526,7 +526,7 @@ class ShovelSwordEnchantingTest {
 		Field field = Holder.Reference.class.getDeclaredField("tags");
 		field.setAccessible(true);
 		savedTags.putIfAbsent(holder, field.get(holder));
-		field.set(holder, Set.copyOf(tags));
+		field.set(holder, new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<>(Set.copyOf(tags)));
 	}
 
 	/**

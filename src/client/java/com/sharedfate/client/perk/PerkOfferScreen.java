@@ -27,7 +27,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -493,7 +493,7 @@ public class PerkOfferScreen extends Screen {
 			return;
 		}
 		this.minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance
-				.forUI(net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 1.1F, 0.7F));
+				.forUI(net.minecraft.core.Holder.direct(net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP), 1.1F, 0.7F));
 	}
 
 	/** 결과를 보여 주는 중인지. */
@@ -760,7 +760,7 @@ public class PerkOfferScreen extends Screen {
 		ownedButton.active = ownedOpen || canOpenOwnedPanel();
 		// 결과를 보여 주는 동안에는 왼쪽 판과 함께 접는다. 고른 카드 하나만 남기는 화면이다.
 		boolean hide = showingResult();
-		ownedButton.visible = !hide;
+		ownedButton.setVisible(!hide);
 		if (hide && ownedOpen) {
 			ownedOpen = false;
 			ownedButton.setMessage(Component.literal("현재 증강"));
@@ -861,7 +861,7 @@ public class PerkOfferScreen extends Screen {
 		}
 		// 「보유 증강」 판이 펴져 있는 동안에도 감춘다. 단추는 위젯이라 이 화면이 그리는 것보다
 		// 나중에 올라와, 감추지 않으면 판 위에 단추만 동동 뜬다.
-		rerollButton.visible = !showingResult() && !ownedOpen;
+		rerollButton.setVisible(!showingResult() && !ownedOpen);
 		// 글자에 표 수가 붙으므로 매번 다시 적는다. 제안 단추가 아닐 때는 같은 글자가 다시
 		// 들어갈 뿐이라 값이 없다.
 		rerollButton.setMessage(Component.literal(rerollButtonLabel()));
@@ -939,8 +939,9 @@ public class PerkOfferScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-			float partialTick) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
 		int centerX = this.width / 2;
 		if (showingResult()) {
 			// 정해진 카드 하나만 남기는 김에 나머지 화면도 가라앉힌다. 뒤에서 돌아가는 게임
@@ -989,7 +990,7 @@ public class PerkOfferScreen extends Screen {
 			ownedPanel.render(graphics, this.font);
 		}
 
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+		super.extractRenderState(graphics);
 	}
 
 	/**
@@ -1005,7 +1006,7 @@ public class PerkOfferScreen extends Screen {
 		if (!panel.visible()) {
 			return;
 		}
-		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, PerkRarityStyle.PANEL,
+		graphics.blitSprite(GuiPipeline.TEXTURED, PerkRarityStyle.PANEL,
 				panel.left() - PANEL_FRAME_OUTSET, panel.top() - PANEL_FRAME_OUTSET,
 				panel.right() - panel.left() + PANEL_FRAME_OUTSET * 2,
 				panel.bottom() - panel.top() + PANEL_FRAME_OUTSET * 2);

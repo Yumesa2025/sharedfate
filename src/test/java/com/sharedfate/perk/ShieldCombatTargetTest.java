@@ -33,8 +33,8 @@ class ShieldCombatTargetTest {
 	}
 	@Test void 거북은_바닐라_방패_판정의_각도만_바꾸는_지점을_쓴다() throws Exception {
 		MethodNode blocking = method(LivingEntity.class, "applyItemBlocking");
-		assertEquals(1, calls(blocking, "net/minecraft/world/item/component/BlocksAttacks", "resolveBlockedDamage",
-				"(Lnet/minecraft/world/damagesource/DamageSource;FD)F"));
+		assertEquals(2, calls(blocking, "net/minecraft/world/item/component/BlocksAttacks", "resolveBlockedDamage",
+				"(Lnet/minecraft/world/damagesource/DamageSource;FD)Ljava/util/Optional;"));
 		assertEquals(1, calls(blocking, "net/minecraft/world/item/component/BlocksAttacks", "hurtBlockingItem",
 				"(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/InteractionHand;F)V"));
 	}

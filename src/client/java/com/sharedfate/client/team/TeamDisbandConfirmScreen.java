@@ -3,7 +3,6 @@ package com.sharedfate.client.team;
 import com.sharedfate.ui.StatRow;
 import com.sharedfate.ui.TeamDisbandWarning;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -162,8 +161,7 @@ public class TeamDisbandConfirmScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-			float partialTick) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		int left = (this.width - PANEL_WIDTH) / 2;
 		int top = blockTop();
 
@@ -183,7 +181,7 @@ public class TeamDisbandConfirmScreen extends Screen {
 			y += ROW_HEIGHT + LINE_GAP;
 		}
 
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+		super.extractRenderState(graphics);
 	}
 
 	/** 뒤에서 세상이 계속 돈다. {@link TeamScreen} 과 같다 — 멀티에서는 멈추지도 않는다. */

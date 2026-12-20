@@ -119,7 +119,7 @@ class ExperienceSourceTargetTest {
 
 		// 대신 이 둘이 재정의하는 것은 spawnAfterBreak 이고, 그 안에서 tryDropExperience 를 부른다.
 		assertEquals(void.class, declared(DropExperienceBlock.class, "spawnAfterBreak",
-				BlockState.class, ServerLevel.class, BlockPos.class, ItemStack.class, boolean.class)
+				BlockState.class, ServerLevel.class, BlockPos.class, ItemStack.class, boolean.class, net.minecraft.world.entity.Entity.class)
 				.getReturnType());
 	}
 

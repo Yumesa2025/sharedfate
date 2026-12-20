@@ -3,6 +3,8 @@ package com.sharedfate.sync;
 import com.sharedfate.SharedFateMod;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+import net.minecraft.server.level.ServerEntity;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -514,6 +516,13 @@ public final class DragonLastStandObjects {
 
 	/** 맞는 상자의 높이(칸). <b>{@link #CRYSTAL_HEIGHT} 그 값이다.</b> */
 	static final float HIT_HEIGHT = (float) CRYSTAL_HEIGHT;
+
+	// 26.4 거치대는 소환 패킷의 data를 쓰지 않는다. 투명·무중력인 일반 거치대와 구별한다.
+	public static final int SHARD_SPAWN_DATA = 0x53465348; // SFSH
+
+	public static EntityDimensions shardDimensions() {
+		return EntityDimensions.fixed(HIT_WIDTH, HIT_HEIGHT);
+	}
 
 	/**
 	 * 크리스탈의 <b>가운데</b>가 지표에서 뜨는 높이(칸).
@@ -1573,7 +1582,13 @@ public final class DragonLastStandObjects {
 		 */
 		@Override
 		public EntityDimensions getDefaultDimensions(Pose pose) {
-			return EntityDimensions.fixed(HIT_WIDTH, HIT_HEIGHT);
+			return shardDimensions();
+		}
+
+		// 서버의 하위 클래스 정보는 전송되지 않는다. 추적을 새로 시작한 사람에게도 표식을 보낸다.
+		@Override
+		public ClientboundAddEntityPacket getAddEntityPacket(ServerEntity tracker) {
+			return new ClientboundAddEntityPacket(this, tracker, SHARD_SPAWN_DATA);
 		}
 
 		/**
@@ -1616,7 +1631,7 @@ public final class DragonLastStandObjects {
 			if (remaining > 0.0F) {
 				// block/amethyst/step* 이다. 이 저장소의 어느 카드도 쓰지 않고, 수정에 금이 가는
 				// 소리라 「들어갔다」가 들린다.
-				level.playSound(null, getX(), getY(), getZ(), SoundEvents.AMETHYST_BLOCK_HIT,
+				level.playSound(null, getX(), getY(), getZ(), SoundEvents.AMETHYST_BLOCK.hitSound().orElseThrow(),
 						SoundSource.HOSTILE, 0.8F, 1.4F);
 				level.sendParticles(ParticleTypes.CRIT, true, false,
 						getX(), getY() + HIT_HEIGHT / 2.0, getZ(), 6, 0.3, 0.3, 0.3, 0.1);
@@ -1639,7 +1654,7 @@ public final class DragonLastStandObjects {
 			level.sendParticles(ParticleTypes.REVERSE_PORTAL, true, false,
 					getX(), middle, getZ(), 40, 0.4, 0.6, 0.4, 0.12);
 			// block/amethyst/break1~4 다. 유리 깨지는 소리(random/glass)보다 수정에 가깝다.
-			level.playSound(null, getX(), getY(), getZ(), SoundEvents.AMETHYST_BLOCK_BREAK,
+			level.playSound(null, getX(), getY(), getZ(), SoundEvents.AMETHYST_BLOCK.breakSound().orElseThrow(),
 					SoundSource.HOSTILE, 1.2F, 0.9F);
 			DragonLastStandShells.drop(shell);
 			shell = null;

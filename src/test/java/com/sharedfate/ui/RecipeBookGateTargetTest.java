@@ -71,16 +71,14 @@ class RecipeBookGateTargetTest {
 	}
 
 	/**
-	 * 폭이 모자란지 바닐라가 스스로 적어 두는 밭. {@code @Shadow} 로 그대로 읽는다.
+	 * 조합법 책이 폭이 모자란지 직접 알려 준다.
 	 *
 	 * <p>이 값이 사라지면 379 를 어디선가 다시 재야 하는데, 그러면 바닐라가 문턱을 옮길 때
 	 * 조용히 어긋난다.
 	 */
 	@Test
-	void widthTooNarrow_밭이_그대로다() throws NoSuchFieldException {
-		var field = AbstractRecipeBookScreen.class.getDeclaredField("widthTooNarrow");
-		assertEquals(boolean.class, field.getType(),
-				"타입이 달라지면 @Shadow 선언이 어긋나 결합 자체가 실패한다");
+	void 좁은_화면_판정이_조합법_책에_있다() throws NoSuchMethodException {
+		assertEquals(boolean.class, RecipeBookComponent.class.getMethod("isWidthTooNarrow").getReturnType());
 	}
 
 	/**
@@ -180,7 +178,7 @@ class RecipeBookGateTargetTest {
 	@Test
 	void 책을_닫는_메서드_둘이_그대로_있다() {
 		assertDoesNotThrow(
-				() -> RecipeBookComponent.class.getDeclaredMethod("isVisible"),
+				() -> RecipeBookComponent.class.getMethod("isVisible"),
 				"없으면 지금 열려 있는지 알 길이 없다");
 		assertDoesNotThrow(
 				() -> RecipeBookComponent.class.getDeclaredMethod("toggleVisibility"),

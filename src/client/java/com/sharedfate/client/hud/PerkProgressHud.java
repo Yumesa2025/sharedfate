@@ -8,10 +8,9 @@ import com.sharedfate.ui.PerkGauge;
 import com.sharedfate.ui.PerkGaugeMotion;
 import com.sharedfate.ui.PerkRarityStyle;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.player.Player;
@@ -94,7 +93,7 @@ public class PerkProgressHud implements HudElement {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		if (!visible()) {
 			MOTION.reset();
 			return;
@@ -141,11 +140,11 @@ public class PerkProgressHud implements HudElement {
 		}
 
 		// 2. 바탕 그림. 검은 테두리가 그림 안에 있다.
-		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, theme.background(), left, top, WIDTH, HEIGHT);
+		graphics.blitSprite(GuiPipeline.TEXTURED, theme.background(), left, top, WIDTH, HEIGHT);
 
 		// 3. 찬 부분 그림을 왼쪽에서부터 찬 폭만큼만 잘라 얹는다. 늘이면 왼쪽 끝 테두리가 뭉개진다.
 		if (filled > 0) {
-			graphics.blitSprite(RenderPipelines.GUI_TEXTURED, theme.fill(), WIDTH, HEIGHT, 0, 0,
+			graphics.blitSprite(GuiPipeline.TEXTURED, theme.fill(), WIDTH, HEIGHT, 0, 0,
 					left, top, filled, HEIGHT);
 		}
 

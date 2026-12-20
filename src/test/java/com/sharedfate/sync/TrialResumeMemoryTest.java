@@ -5,6 +5,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -76,9 +77,30 @@ class TrialResumeMemoryTest {
 				"재개 첫 틱에 부활이 크리스탈 다섯을 또 살린다");
 	}
 
-	/** 연출 도중에 멈춘 부활은 이을 때 남은 연출을 마저 돌고 한 번 살린다 — 건너뛰지도 두 번 살리지도 않는다. */
 	@Test
-	void 연출_도중에_멈춘_부활은_남은_연출을_잇는다() {
+	void 첫_생성_뒤에는_연출_도중에_끊어도_다시_생성하지_않는다() {
+		var revive = risk(REVIVAL, TrialCatalog.Risk.CrystalRevive.class);
+		long granted = 2_000L;
+		DragonTrialSession session = sessionWith(REVIVAL, granted);
+		// 사람이 자리에 올라서서 목록이 전부 비었더라도 이미 생성한 판이다.
+		TrialCrystalRevive.rememberRaised(granted, revive, List.of());
+		assertEquals(TrialCrystalRevive.Step.SHOW, TrialCrystalRevive.step(granted, granted + 30, revive));
+		session.rememberDone(TrialRisks.snapshotDone(session));
+		assertEquals(1, session.riskDone().get(TrialRisks.riskKey(REVIVAL, 0)));
+		session.suspend(false, 900.0F, -1, granted + 30);
+		TrialRisks.clearState();
+		long now = granted + 530;
+		session.resume(now);
+		TrialRisks.restoreDone(session);
+		long shifted = session.grantedTick(REVIVAL);
+		assertEquals(TrialCrystalRevive.Step.NOTHING, TrialCrystalRevive.step(shifted, now, revive));
+		assertEquals(TrialCrystalRevive.Step.NOTHING,
+				TrialCrystalRevive.step(shifted, shifted + revive.showTicks(), revive));
+	}
+
+	/** 첫 생성 전에 멈춘 부활은 이을 때 남은 연출을 마저 돌고 한 번 살린다 — 건너뛰지도 두 번 살리지도 않는다. */
+	@Test
+	void 첫_생성_전에_멈춘_부활은_남은_연출을_잇는다() {
 		TrialCatalog.Risk.CrystalRevive revive = risk(REVIVAL, TrialCatalog.Risk.CrystalRevive.class);
 		long granted = 2_000L;
 		DragonTrialSession session = sessionWith(REVIVAL, granted);

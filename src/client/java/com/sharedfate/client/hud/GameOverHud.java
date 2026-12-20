@@ -4,7 +4,6 @@ import com.sharedfate.client.GameOverClientDisplay;
 import com.sharedfate.ui.GameOverCountdown;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.DeathScreen;
@@ -53,7 +52,7 @@ public class GameOverHud implements HudElement {
 	private static final int NOTICE_COLOR = 0xFFCCCCCC;
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		int seconds = GameOverClientDisplay.countdownSeconds();
 		if (seconds <= 0) {
 			return;

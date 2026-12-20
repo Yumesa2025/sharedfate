@@ -251,7 +251,7 @@ public final class VictoryCelebration {
 				TITLE_FADE_IN_TICKS, Math.max(1, subtitleDelayTicks), TITLE_FADE_OUT_TICKS);
 		for (ServerPlayer player : viewers) {
 			player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
-					first ? SoundEvents.UI_TOAST_CHALLENGE_COMPLETE : SoundEvents.NOTE_BLOCK_CHIME.value(),
+					first ? SoundEvents.UI_TOAST_CHALLENGE_COMPLETE : SoundEvents.NOTE_BLOCK_CHIME,
 					SoundSource.PLAYERS, 1.0F, 1.0F);
 		}
 		SharedFateMod.LOGGER.info("[RUN] victory card '{}' viewers={}", card.title(), viewers.size());

@@ -79,12 +79,12 @@ public final class ShieldEnchantments {
 	}
 
 	/** 칸마다 다른 씨앗({@code enchantmentSeed + 칸})을 받으므로 세 칸은 따로 뽑힌다. */
-	public static List<EnchantmentInstance> select(RegistryAccess registries, long seed) {
+	public static List<EnchantmentInstance> select(net.minecraft.core.HolderGetter.Provider registries, long seed) {
 		RandomSource random = randomFor(seed);
 		var registry = registries.lookupOrThrow(Registries.ENCHANTMENT);
 		var result = new ArrayList<EnchantmentInstance>();
 		for (Candidate candidate : choose(random)) {
-			registry.get(Identifier.parse(candidate.id())).ifPresent(holder -> result.add(
+			registry.get(net.minecraft.resources.ResourceKey.create(Registries.ENCHANTMENT, Identifier.parse(candidate.id()))).ifPresent(holder -> result.add(
 					new EnchantmentInstance(holder, 1 + random.nextInt(candidate.maximum()))));
 		}
 		return result;

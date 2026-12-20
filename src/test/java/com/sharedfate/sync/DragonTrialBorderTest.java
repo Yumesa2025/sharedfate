@@ -1,6 +1,7 @@
 package com.sharedfate.sync;
 
 import com.sharedfate.TestBootstrap;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.AfterEach;
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -21,8 +23,7 @@ import static org.junit.jupiter.api.Assertions.fail;
  *
  * <p>2026-10-18 사람 지시: 「드래곤전 시작하면 월드보더가 제일 끝에서 생기고 2페이지 넘어올 때 원래
  * 줄어들기 시작할 때부터 줄어들게 하고 싶어. 월드보더로 아예 못 넘어가게, 넘어가서 딜 입히는 건 폐기」.
- * 사람이 고른 것: 보더는 섬 가장자리에서 시작(네모라는 것을 알고), 강제 종료로 남은 보더는 <b>지문이
- * 우리 것일 때만</b> 바닐라 기본값으로 — 운영자가 정한 보더는 건드리지 않는다.
+ * 사람이 고른 것: 보더는 섬 가장자리에서 시작(네모라는 것을 알고), 강제 종료로 남은 보더는 원본 기록이 있을 때만 복구한다.
  */
 class DragonTrialBorderTest {
 
@@ -64,21 +65,37 @@ class DragonTrialBorderTest {
 		assertTrue(half > DragonLastStandZone.START_RADIUS, "섬 보더가 최후의 저항 첫 보더보다 작다");
 	}
 
-	/**
-	 * ⚠⚠ <b>지문</b> — 칸당 피해 0 이고 중심이 포디움이면 우리가 남긴 보더다. 바닐라 기본값도, 운영자가
-	 * 손으로 정한 보더도 우리 것으로 읽지 않는다.
-	 */
+	private static DragonTrialBorder.Backup reload(DragonTrialBorder.Backup backup) {
+		var codec = DragonTrialBorder.Backup.CODEC;
+		var saved = codec.encodeStart(NbtOps.INSTANCE, backup).getOrThrow();
+		return codec.parse(NbtOps.INSTANCE, saved).getOrThrow();
+	}
+
 	@Test
-	void 지문이_우리_보더만_가려낸다() {
-		WorldBorder.Settings vanilla = WorldBorder.Settings.DEFAULT;
-		assertFalse(DragonTrialBorder.looksOurs(vanilla.damagePerBlock(), vanilla.centerX(),
-				vanilla.centerZ(), PODIUM), "바닐라 기본값을 우리 것으로 읽었다");
-		assertTrue(DragonTrialBorder.looksOurs(0.0, 0.5, 0.5, PODIUM));
-		assertFalse(DragonTrialBorder.looksOurs(0.2, 0.5, 0.5, PODIUM),
-				"칸당 피해가 있는 보더를 우리 것으로 읽었다 — 우리는 언제나 0 이다");
-		assertFalse(DragonTrialBorder.looksOurs(0.0, 0.0, 0.0, PODIUM),
-				"운영자가 (0, 0) 에 피해 없이 세운 보더를 우리 것으로 읽었다");
-		assertFalse(DragonTrialBorder.looksOurs(0.0, 100.5, 0.5, PODIUM));
+	void 제단_중심에_피해가_없는_관리자_보더도_소유_기록으로만_복구한다() {
+		WorldBorder border = new WorldBorder();
+		border.setCenter(PODIUM.x, PODIUM.z);
+		border.setDamagePerBlock(0);
+		border.setSize(731);
+		border.setSafeZone(8);
+		border.setWarningTime(24);
+		border.setWarningBlocks(13);
+		var original = new WorldBorder.Settings(border);
+		var backup = new DragonTrialBorder.Backup(Optional.empty());
+		backup.restore(border);
+		assertEquals(original, new WorldBorder.Settings(border));
+
+		backup.capture(border);
+		border.setSize(210);
+		var loaded = reload(backup);
+		loaded.capture(border);
+		border.setSize(36);
+		loaded.restore(border);
+		assertEquals(original, new WorldBorder.Settings(border));
+
+		border.setSize(555);
+		reload(loaded).restore(border);
+		assertEquals(555.0, border.getSize());
 	}
 
 	/** 움직이던 보더를 기억했으면 <b>목표값</b>으로 되돌린다. 시작값으로 되돌리면 옛 크기가 튄다. */

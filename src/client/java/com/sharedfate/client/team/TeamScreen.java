@@ -31,7 +31,7 @@ import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
@@ -880,11 +880,12 @@ public class TeamScreen extends Screen {
 	// ------------------------------------------------------------------ 그리기
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-			float partialTick) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
 		int left = (this.width - PANEL_WIDTH) / 2;
 		// 바탕판. 증강 카드와 같은 금속 틀 그림을 나인 슬라이스로 늘린다.
-		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, PerkRarityStyle.PANEL, left - PANEL_SIDE,
+		graphics.blitSprite(GuiPipeline.TEXTURED, PerkRarityStyle.PANEL, left - PANEL_SIDE,
 				PANEL_FRAME_TOP, PANEL_WIDTH + PANEL_SIDE * 2,
 				this.height - PANEL_FRAME_BOTTOM - PANEL_FRAME_TOP);
 		graphics.centeredText(this.font, this.title, this.width / 2, 12, TEXT_MAIN);
@@ -901,7 +902,7 @@ public class TeamScreen extends Screen {
 			case PERKS -> renderPerks(graphics, left, mouseX, mouseY);
 			case STATS -> renderStats(graphics, left);
 		}
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+		super.extractRenderState(graphics);
 		// 위젯 다음에 그려야 단추 바탕 위에 선다. 툴팁은 다음 그리기 단계로 미뤄지므로 빛이
 		// 툴팁을 덮지는 않는다.
 		renderDragonTrialGlow(graphics);
@@ -919,7 +920,7 @@ public class TeamScreen extends Screen {
 	 */
 	private void renderDragonTrialGlow(GuiGraphicsExtractor graphics) {
 		Button button = dragonTrialButton;
-		if (button == null || !button.visible || !newTeamDragonTrials) {
+		if (button == null || !button.isVisible() || !newTeamDragonTrials) {
 			return;
 		}
 		int x = button.getX();

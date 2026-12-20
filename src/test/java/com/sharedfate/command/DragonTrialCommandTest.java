@@ -98,7 +98,10 @@ class DragonTrialCommandTest {
 		assertNotNull(provider, argument.getName() + " 에 자동 완성이 붙어 있어야 한다");
 		try {
 			// 두 제안기 모두 context 를 보지 않는다. 서버 없이 돌릴 수 있는 이유다.
-			Suggestions suggestions = provider.getSuggestions(null, new SuggestionsBuilder("", 0)).join();
+			// 정적 목록은 서버 상태를 쓰지 않는다. 브리가디어 래퍼에서 실제 등록된 제안기를 꺼낸다.
+			var suggestion = (net.minecraft.commands.suggestions.ServerOnlyCustomSuggestion)
+					net.minecraft.commands.suggestions.CustomSuggestion.unwrapOrThrow(provider);
+			Suggestions suggestions = suggestion.generate(null, null, new SuggestionsBuilder("", 0)).join();
 			return suggestions.getList();
 		} catch (CommandSyntaxException error) {
 			throw new AssertionError("자동 완성이 터졌다", error);

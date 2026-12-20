@@ -126,29 +126,10 @@ import java.util.UUID;
  * 다시 깔려 그 틱이 영영 오지 않는다({@link TrialCatalog.Risk.DragonFocus} 의 설명). 하필
  * <b>착지가 발동 조건인 카드</b>가 이 카드다 — 여기서 같은 실수를 하면 카드가 스스로를 끈다.
  *
- * <p>그래서 이 파일은 {@code setPhase}·{@code getPhaseManager}·{@code setTarget} 을 한 번도
- * 부르지 않는다. <b>페이즈를 읽지도 않는다.</b> 읽기는 허락된 일이지만, 읽지 않으면 나중에
- * 이 규칙을 어길 실마리 자체가 남지 않는다 — 「이미 페이즈를 보고 있으니 한 줄만 더」가
- * 시작되는 자리가 없다.
- *
- * <h2>그럼 착지를 어떻게 아는가 — 좌표 둘로 안다</h2>
- *
- * <p>26.3 {@code DragonLandingPhase.doServerTick} 을 풀어 보면 착지의 정의가 좌표로 적혀 있다.
- *
- * <ul>
- *   <li>착지 목표는 {@code EnderDragonFight.getPodiumLocation(fightOrigin)} 를
- *       {@code MOTION_BLOCKING_NO_LEAVES} 하이트맵에 올린 뒤 {@code Vec3.atBottomCenterOf} 로
- *       옮긴 점 — 곧 <b>포탈 꼭대기</b>다({@link #podiumOf})</li>
- *   <li>그 점까지 {@code distanceToSqr < 1.0} 이 되는 틱에 {@code SITTING_SCANNING} 으로 넘어간다.
- *       그래서 <b>「포탈 꼭대기에서 1칸 안」이 바닐라 자신이 쓰는 착지의 정의</b>다
- *       ({@link #LANDED_DISTANCE})</li>
- *   <li>앉아 있는 동안 {@code getFlyTargetLocation()} 이 {@code null} 이라 {@code aiStep} 의
- *       이동 구간이 통째로 건너뛰어진다 — {@code move()} 가 아예 불리지 않으므로 드래곤의 좌표가
- *       <b>한 틱도 변하지 않는다.</b> 그것이 둘째 조건이다({@link #STILL_SPEED})</li>
- * </ul>
- *
- * <p>둘째 조건이 있어야 <b>돌진</b>과 갈린다. 포탈 위에 선 사람에게 드래곤이 달려들면 좌표만으로는
- * 착지와 구별되지 않는데, 그때 드래곤은 매 틱 움직이고 있다.
+ * <p>페이즈에 직접 접근하지 않고 {@link DragonPerch#isPerched} 로 착석 여부만 받는다.
+ * 바닐라는 착지 접근을 마치고 목표를 한 번 정한다. 그 뒤 중앙 기둥 높이가 바뀌면 새 하이트맵으로는
+ * 실제 착지를 놓치거나 기둥이 원래 높이로 돌아온 뒤에야 고리를 터뜨리게 된다.
+ * 착석으로 바뀐 틱부터 이동이 멈추므로 예전의 정지 판정과 같은 틱에 그 자리를 중심으로 삼는다.
  *
  * <h2>한 번의 착지에 <b>고리 한 벌</b></h2>
  *
@@ -237,30 +218,6 @@ import java.util.UUID;
  * 않는다. 통째로 허공 위를 도는 고리는 {@link #touchesGround} 가 미리 빼 준다.
  */
 public final class TrialLandingShock {
-
-	// ------------------------------------------------------------------ 착지를 알아내는 값
-
-	/**
-	 * 포탈 꼭대기에서 이 거리 안이면 「앉은 자리」다.
-	 *
-	 * <p>지어낸 값이 아니라 <b>바닐라가 쓰는 값</b>이다. 26.3
-	 * {@code DragonLandingPhase.doServerTick} 이 {@code targetLocation.distanceToSqr(드래곤) < 1.0}
-	 * 인 틱에 앉기 페이즈로 넘어가고, 넘어간 뒤로는 {@code move()} 가 안 불려 좌표가 그대로
-	 * 멈춘다. 즉 <b>앉아 있는 동안 이 조건은 반드시 참</b>이고, 그것이 이 값을 고르는 유일한
-	 * 근거다. 판이 올라 저 상수가 바뀌면 여기도 함께 바꿀 것.
-	 */
-	static final double LANDED_DISTANCE = 1.0;
-	/**
-	 * 한 틱에 이만큼도 안 움직였으면 「멈춰 있다」로 본다.
-	 *
-	 * <p>앉아 있으면 {@code aiStep} 의 이동 구간을 통째로 건너뛰므로 실제 값은 <b>정확히 0</b>
-	 * 이다. 그런데도 0 으로 비교하지 않는 것은, 누가 드래곤을 한 번 {@code setPos} 로 스치기만
-	 * 해도 이 카드가 <b>영영 한 번도 안 터지는</b> 조용한 고장이 나기 때문이다.
-	 *
-	 * <p>반대쪽으로 헐거워도 안 된다 — 날고 있는 드래곤을 「멈췄다」로 읽으면 안 된다. 착지
-	 * 페이즈의 비행 속도가 1.5 이고 가장 느린 구간에서도 그 언저리라, 0.01 은 그 150분의 1 이다.
-	 */
-	static final double STILL_SPEED = 0.01;
 
 	// ------------------------------------------------------------------ 「점프해 있다」
 
@@ -452,8 +409,6 @@ public final class TrialLandingShock {
 	 * 묻는 것과 같아져 창이 아무 일도 하지 않는다.
 	 */
 	private static final Map<UUID, Long> LAST_AIRBORNE = new HashMap<>();
-	/** 직전 틱의 드래곤 자리. 「한 틱도 안 움직였는가」는 이것 없이 물을 수 없다. */
-	private static @Nullable Vec3 lastDragonAt;
 	/**
 	 * 직전 틱에 앉아 있었는가. {@code null} 이면 <b>아직 한 번도 판단하지 않았다</b>는 뜻이다.
 	 *
@@ -525,7 +480,6 @@ public final class TrialLandingShock {
 		// 지나간 사람 명단은 고리 한 벌 안에 들어 있으므로 벌을 버리면 함께 버려진다.
 		wave = null;
 		LAST_AIRBORNE.clear();
-		lastDragonAt = null;
 		sitting = null;
 	}
 
@@ -544,38 +498,24 @@ public final class TrialLandingShock {
 
 	// ------------------------------------------------------------------ 착지 잡기
 
-	/**
-	 * 드래곤이 방금 내려앉았는지 본다. <b>읽기만 한다.</b>
-	 *
-	 * <p>여기서 페이즈를 묻지 않는 까닭은 클래스 설명의 「드래곤을 읽기만 한다」에 있다. 보는 것은
-	 * <b>좌표 둘</b>뿐이다 — 포탈 꼭대기에서 얼마나 떨어져 있는가, 그리고 직전 틱에서 얼마나
-	 * 움직였는가.
-	 *
-	 * <p>드래곤이 없거나 죽었으면 기록을 놓는다. 다시 나타나면 {@link #sitting} 이 {@code null}
-	 * 부터 다시 시작하므로, 죽는 연출 중에 좌표가 멈춘 것이 착지로 읽히지 않는다.
-	 */
+	/** 드래곤이 사라진 사이의 착석을 복귀한 틱의 새 착지로 세지 않는다. */
 	private static void watchLanding(ServerLevel end, @Nullable EnderDragon dragon,
 			List<ServerPlayer> present, long now, TrialCatalog.Risk.LandingShock risk) {
-		Vec3 podium = podiumOf(end, dragon);
-		if (dragon == null || podium == null) {
-			lastDragonAt = null;
+		if (dragon == null || !dragon.isAlive() || dragon.isDeadOrDying()) {
 			sitting = null;
 			return;
 		}
-		Vec3 at = dragon.position();
-		Vec3 before = lastDragonAt;
-		lastDragonAt = at;
-		if (before == null) {
-			// 「움직였는가」를 물으려면 직전 좌표가 있어야 한다. 이 틱은 기준점만 잡는다.
-			return;
+		Vec3 center = observeLanding(DragonPerch.isPerched(dragon), dragon.position());
+		if (center != null) {
+			open(end, present, center, now, ringCount(risk.ringCount()));
 		}
-		boolean down = landed(at, before, podium);
+	}
+
+	/** 카드를 받은 시점은 고정이 시작된 시점과 다를 수 있어 직전 착석 여부는 카드가 따로 기억한다. */
+	static @Nullable Vec3 observeLanding(boolean down, Vec3 at) {
 		Boolean was = sitting;
 		sitting = down;
-		if (!touchdown(was, down)) {
-			return;
-		}
-		open(end, present, podium, now, ringCount(risk.ringCount()));
+		return touchdown(was, down) ? at : null;
 	}
 
 	/**
@@ -591,55 +531,6 @@ public final class TrialLandingShock {
 	 */
 	static boolean touchdown(@Nullable Boolean was, boolean now) {
 		return now && was != null && !was;
-	}
-
-	/**
-	 * 지금 앉아 있는가.
-	 *
-	 * @param at     이번 틱의 드래곤 자리
-	 * @param before 직전 틱의 드래곤 자리
-	 * @param podium 포탈 꼭대기 — 바닐라가 착지 목표로 삼는 그 점
-	 */
-	static boolean landed(Vec3 at, Vec3 before, Vec3 podium) {
-		return at.distanceToSqr(podium) < LANDED_DISTANCE * LANDED_DISTANCE
-				&& at.distanceToSqr(before) <= STILL_SPEED * STILL_SPEED;
-	}
-
-	/**
-	 * 드래곤이 앉는 자리. 곧 고리의 중심이다.
-	 *
-	 * <p>26.3 {@code DragonLandingPhase} 가 착지 목표를 만드는 식을 그대로 쓴다. 중앙을
-	 * {@code (0, ?, 0)} 으로 박지 않는 것은 {@code fightOrigin} 이 원점이 아닌 판이 있기
-	 * 때문이고, 좌표 하나를 읽는 것뿐이라 드래곤의 상태는 아무것도 건드리지 않는다.
-	 *
-	 * <p>⚠⚠ <b>셈은 2026-10-04 에 {@link TrialPodium#locate} 한 벌로 모았다.</b> 전에는 세 벌이었다
-	 * — 여기, {@code DragonLastStand.podium}, 그리고 {@link TrialPodium}. 앞의 둘이
-	 * {@code private} 이라 밖에서 부를 수 없어 입장 수락창이 <b>세 번째로 같은 식을 적게 된</b>
-	 * 것이 {@code TrialPodium} 이 태어난 까닭이다. 셋을 글자 단위로 대조한 결과 <b>셈은 완전히
-	 * 같았고 다른 것은 「드래곤이 없을 때」 하나뿐</b>이었다.
-	 *
-	 * <p>⚠⚠ <b>그 하나가 이 함수에 남아 있는 세 줄이다 — 옮기지 않았다.</b>
-	 *
-	 * <ul>
-	 *   <li>{@code TrialPodium.locate} 는 드래곤이 없으면 {@code BlockPos.ZERO} 를 원점으로 써
-	 *       <b>언제나 좌표를 돌려준다</b>(그쪽 클래스 설명에 26.3
-	 *       {@code EnderDragonFight.END_PODIUM_LOCATION} 이 정확히 그 값인 근거가 있다).
-	 *       수락창은 「어디로 모을까」를 묻는 자리라 그 기본값이 맞다</li>
-	 *   <li>여기는 <b>「방금 앉았는가」를 묻는 자리</b>라 반대다. 드래곤이 없거나 죽어 가면
-	 *       {@code null} 을 돌려 {@link #watchLanding} 이 기록을 놓게 해야 한다 — 그러지 않으면
-	 *       <b>죽는 연출 중에 좌표가 멈춘 것이 착지로 읽혀</b> 고리가 한 벌 더 터진다.
-	 *       {@code dragon == null} 은 부르는 쪽이 한 번 더 보지만
-	 *       {@code isDeadOrDying()} 은 <b>여기밖에 없다</b></li>
-	 * </ul>
-	 *
-	 * <p>곧 <b>셈은 합치고 문은 남긴 것</b>이다. 「같은 것으로 보이는데 다른 것」을 합치는 것이
-	 * 이 저장소에서 가장 비싼 사고라, 다른 쪽을 지우지 않고 다른 까닭을 여기 적어 둔다.
-	 */
-	private static @Nullable Vec3 podiumOf(ServerLevel end, @Nullable EnderDragon dragon) {
-		if (dragon == null || !dragon.isAlive() || dragon.isDeadOrDying()) {
-			return null;
-		}
-		return TrialPodium.locate(end, dragon);
 	}
 
 	/**

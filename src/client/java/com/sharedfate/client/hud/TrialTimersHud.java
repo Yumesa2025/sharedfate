@@ -6,7 +6,6 @@ import com.sharedfate.net.TrialTimersPayload;
 import com.sharedfate.net.TrialTimersPayload.Cast;
 import com.sharedfate.net.TrialTimersPayload.Kind;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -106,7 +105,7 @@ public class TrialTimersHud implements HudElement {
 	private static final int HEADER_NOTE_GAP = 6;
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		TrialTimersPayload payload = ClientTrialTimers.current();
 		if (payload == null) {
 			return;
@@ -125,7 +124,7 @@ public class TrialTimersHud implements HudElement {
 		int height = graphics.guiHeight();
 		int elapsed = ClientTrialTimers.elapsed();
 		boolean counting = ClientTrialTimers.counting(payload.frozen(), client.isPaused());
-		float partial = deltaTracker.getGameTimeDeltaPartialTick(true);
+		float partial = graphics.deltaTracker().getGameTimeDeltaPartialTick(true);
 
 		List<TrialTimerRows.Row> rows = TrialTimerRows.rows(payload.timers(), elapsed);
 		Optional<Cast> cast = payload.cast();

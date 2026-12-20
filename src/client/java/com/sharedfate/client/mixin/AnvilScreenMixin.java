@@ -54,7 +54,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(AnvilScreen.class)
 public abstract class AnvilScreenMixin {
 	@ModifyExpressionValue(
-			method = "extractLabels(Lnet/minecraft/client/gui/GuiGraphicsExtractor;II)V",
+			method = "extractLabels(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
 			at = @At(
 					value = "INVOKE",
 					target = "Lnet/minecraft/network/chat/Component;translatable"

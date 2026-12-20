@@ -14,7 +14,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
+import net.minecraft.commands.CommandPermissionLevels;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
@@ -55,7 +55,7 @@ public final class RunResetCommand {
 	/** {@code shareteam} 트리에 붙일 {@code reset} 가지. */
 	public static LiteralArgumentBuilder<CommandSourceStack> node() {
 		return Commands.literal(LITERAL)
-				.requires(RunResetCommand::gameMaster)
+				.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 				.executes(RunResetCommand::prompt);
 	}
 
@@ -68,7 +68,7 @@ public final class RunResetCommand {
 	 */
 	public static LiteralArgumentBuilder<CommandSourceStack> confirmNode(String word) {
 		return Commands.literal(word)
-				.requires(RunResetCommand::gameMaster)
+				.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 				.executes(RunResetCommand::confirm);
 	}
 
@@ -87,9 +87,6 @@ public final class RunResetCommand {
 		}
 	}
 
-	private static boolean gameMaster(CommandSourceStack source) {
-		return source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
-	}
 
 	/**
 	 * {@code /shareteam reset} — 무엇이 사라지는지 나열하고 기다리기만 한다.

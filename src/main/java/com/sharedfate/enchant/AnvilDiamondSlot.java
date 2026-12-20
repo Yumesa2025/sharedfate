@@ -19,7 +19,7 @@ public final class AnvilDiamondSlot extends Slot implements SelfPaintedSlot {
 			Identifier.withDefaultNamespace("container/slot/diamond");
 
 	public AnvilDiamondSlot(Container container, int slot, int x, int y) {
-		super(container, slot, x, y);
+		super(container, slot, x, y, Slot.Section.INPUT);
 	}
 
 	@Override

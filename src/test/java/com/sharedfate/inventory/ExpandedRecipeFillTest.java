@@ -216,7 +216,7 @@ class ExpandedRecipeFillTest {
 	void 추가_칸에서_재료를_꺼내_조합칸에_넣는다() {
 		activeInventory();
 		extra().setItem(3, new ItemStack(Items.DIAMOND, 5));
-		Slot grid = new Slot(new SimpleContainer(1), 0, 0, 0);
+		Slot grid = new Slot(new SimpleContainer(1), 0, 0, 0, Slot.Section.INPUT);
 
 		int remaining = ExpandedRecipeFill.moveToGrid(null, grid, diamond(), 2);
 
@@ -229,7 +229,7 @@ class ExpandedRecipeFillTest {
 	void 모자라면_있는_만큼만_꺼내고_남은_수를_알린다() {
 		activeInventory();
 		extra().setItem(0, new ItemStack(Items.DIAMOND, 2));
-		Slot grid = new Slot(new SimpleContainer(1), 0, 0, 0);
+		Slot grid = new Slot(new SimpleContainer(1), 0, 0, 0, Slot.Section.INPUT);
 
 		int remaining = ExpandedRecipeFill.moveToGrid(null, grid, diamond(), 5);
 
@@ -244,7 +244,7 @@ class ExpandedRecipeFillTest {
 		extra().setItem(0, new ItemStack(Items.DIAMOND, 4));
 		SimpleContainer gridContainer = new SimpleContainer(1);
 		gridContainer.setItem(0, new ItemStack(Items.DIAMOND, 1));
-		Slot grid = new Slot(gridContainer, 0, 0, 0);
+		Slot grid = new Slot(gridContainer, 0, 0, 0, Slot.Section.INPUT);
 
 		assertEquals(0, ExpandedRecipeFill.moveToGrid(null, grid, diamond(), 2));
 		assertEquals(3, grid.getItem().getCount());
@@ -255,7 +255,7 @@ class ExpandedRecipeFillTest {
 		ExpandedInventoryManager.setClientUnlockedSlots(ExpandedInventoryManager.BASE_EXTRA_SIZE);
 		activeInventory();
 		extra().setItem(ExpandedInventoryManager.BASE_EXTRA_SIZE, new ItemStack(Items.DIAMOND, 5));
-		Slot grid = new Slot(new SimpleContainer(1), 0, 0, 0);
+		Slot grid = new Slot(new SimpleContainer(1), 0, 0, 0, Slot.Section.INPUT);
 
 		assertEquals(ExpandedRecipeFill.NOT_FOUND,
 				ExpandedRecipeFill.moveToGrid(null, grid, diamond(), 1));
@@ -268,7 +268,7 @@ class ExpandedRecipeFillTest {
 		ItemStack named = new ItemStack(Items.DIAMOND, 4);
 		named.set(DataComponents.CUSTOM_NAME, Component.literal("아끼는 다이아"));
 		extra().setItem(0, named);
-		Slot grid = new Slot(new SimpleContainer(1), 0, 0, 0);
+		Slot grid = new Slot(new SimpleContainer(1), 0, 0, 0, Slot.Section.INPUT);
 
 		assertEquals(ExpandedRecipeFill.NOT_FOUND,
 				ExpandedRecipeFill.moveToGrid(null, grid, diamond(), 1));
@@ -277,7 +277,7 @@ class ExpandedRecipeFillTest {
 	@Test
 	void 팀이_없거나_확장이_꺼지면_꺼내지_않는다() {
 		extra().setClientActive(false);
-		Slot grid = new Slot(new SimpleContainer(1), 0, 0, 0);
+		Slot grid = new Slot(new SimpleContainer(1), 0, 0, 0, Slot.Section.INPUT);
 		extra().setItem(0, new ItemStack(Items.DIAMOND, 5));
 
 		assertEquals(ExpandedRecipeFill.NOT_FOUND,
@@ -478,7 +478,7 @@ class ExpandedRecipeFillTest {
 	void 병합된_바닐라_메서드가_추가_칸에서_재료를_꺼낸다() throws Exception {
 		Inventory inventory = activeInventory();
 		extra().setItem(0, new ItemStack(Items.DIAMOND, 4));
-		Slot grid = new Slot(new SimpleContainer(1), 0, 0, 0);
+		Slot grid = new Slot(new SimpleContainer(1), 0, 0, 0, Slot.Section.INPUT);
 		ServerPlaceRecipe<?> placer = newPlacer(inventory, List.of(grid));
 
 		Method moveItemToGrid = ServerPlaceRecipe.class.getDeclaredMethod(
@@ -497,7 +497,7 @@ class ExpandedRecipeFillTest {
 		Inventory inventory = activeInventory();
 		inventory.setItem(0, new ItemStack(Items.DIAMOND, 4));
 		extra().setItem(0, new ItemStack(Items.DIAMOND, 4));
-		Slot grid = new Slot(new SimpleContainer(1), 0, 0, 0);
+		Slot grid = new Slot(new SimpleContainer(1), 0, 0, 0, Slot.Section.INPUT);
 		ServerPlaceRecipe<?> placer = newPlacer(inventory, List.of(grid));
 
 		Method moveItemToGrid = ServerPlaceRecipe.class.getDeclaredMethod(
@@ -533,7 +533,7 @@ class ExpandedRecipeFillTest {
 		}
 		SimpleContainer gridContainer = new SimpleContainer(1);
 		gridContainer.setItem(0, new ItemStack(Items.DIAMOND, 5));
-		Slot grid = new Slot(gridContainer, 0, 0, 0);
+		Slot grid = new Slot(gridContainer, 0, 0, 0, Slot.Section.INPUT);
 		ServerPlaceRecipe<?> placer = newPlacer(inventory, List.of(grid));
 
 		Method clearGrid = ServerPlaceRecipe.class.getDeclaredMethod("clearGrid");

@@ -16,7 +16,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -275,8 +275,9 @@ public class DragonPrepVoteScreen extends Screen {
 	// ------------------------------------------------------------------ 그리기
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-			float partialTick) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
 		// 어둠. 등장 연출 첫 0.4초 동안 짙어진다.
 		float dark = stage == DragonPrepVote.Stage.REVEAL
 				? Math.clamp(stageElapsedMillis() / 400.0F, 0.0F, 1.0F) : 1.0F;
@@ -292,7 +293,7 @@ public class DragonPrepVoteScreen extends Screen {
 		for (int index = 0; index < cards.size(); index++) {
 			renderCard(graphics, index, mouseX, mouseY);
 		}
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+		super.extractRenderState(graphics);
 	}
 
 	private Component subtitle() {
@@ -450,10 +451,10 @@ public class DragonPrepVoteScreen extends Screen {
 
 	/** 뒷면. 틀 그림 한가운데에 엔더 문양 하나만 있다 — 무엇이 나올지 모르는 카드다. */
 	private void renderBack(GuiGraphicsExtractor graphics, int left, int top) {
-		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, PerkRarityStyle.CARD_BACK, left, top,
+		graphics.blitSprite(GuiPipeline.TEXTURED, PerkRarityStyle.CARD_BACK, left, top,
 				cardWidth, cardHeight);
 		int emblem = PerkRarityStyle.BACK_EMBLEM_SIZE;
-		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, PerkRarityStyle.CARD_BACK_EMBLEM,
+		graphics.blitSprite(GuiPipeline.TEXTURED, PerkRarityStyle.CARD_BACK_EMBLEM,
 				left + (cardWidth - emblem) / 2, top + (cardHeight - emblem) / 2, emblem, emblem);
 	}
 
@@ -517,7 +518,7 @@ public class DragonPrepVoteScreen extends Screen {
 					if (!id.equals(state.ownVote())
 							&& ClientPlayNetworking.canSend(PerkVoteC2SPayload.TYPE)) {
 						ClientPlayNetworking.send(new PerkVoteC2SPayload(milestone, id));
-						play(SoundEvents.UI_TOAST_IN, 1.3F, 0.6F);
+						play(SoundEvents.UI_TOAST_IN.value(), 1.3F, 0.6F);
 					}
 					return true;
 				}
@@ -546,7 +547,7 @@ public class DragonPrepVoteScreen extends Screen {
 		if (this.minecraft == null) {
 			return;
 		}
-		this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, volume));
+		this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(sound), pitch, volume));
 	}
 
 	private static int withAlpha(int color, int alpha) {

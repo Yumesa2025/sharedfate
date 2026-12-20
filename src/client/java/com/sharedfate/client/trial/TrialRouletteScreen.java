@@ -261,7 +261,7 @@ public class TrialRouletteScreen extends Screen {
 		// 뒤로 갈수록 음이 내려간다. 느려지는 것과 함께 「가라앉는」 느낌이 난다.
 		float pitch = 0.9F - 0.35F * spin.progress(elapsedTicks);
 		this.minecraft.getSoundManager().play(
-				SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS.value(), pitch, 0.6F));
+				SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS, pitch, 0.6F));
 	}
 
 	/** 멈춘 순간의 소리. 시련 생성기의 불길한 소리를 그대로 쓴다 — 이름부터 같은 것이다. */
@@ -270,12 +270,11 @@ public class TrialRouletteScreen extends Screen {
 			return;
 		}
 		this.minecraft.getSoundManager().play(
-				SimpleSoundInstance.forUI(SoundEvents.TRIAL_SPAWNER_OMINOUS_ACTIVATE, 1.0F, 0.9F));
+				SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(SoundEvents.TRIAL_SPAWNER_OMINOUS_ACTIVATE), 1.0F, 0.9F));
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-			float partialTick) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		int centerX = this.width / 2;
 		int lineHeight = this.font.lineHeight;
 		boolean revealed = spin.revealed(elapsedTicks);
@@ -302,7 +301,7 @@ public class TrialRouletteScreen extends Screen {
 
 		// 판 밖으로는 한 글자도 나가지 않는다. 자리 계산이 어긋나도 아래 문구를 덮지 않는다.
 		if (plateBottom - 1 <= plateTop + 1) {
-			super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+			super.extractRenderState(graphics);
 			return;
 		}
 		graphics.enableScissor(plateLeft + 1, plateTop + 1, plateRight - 1, plateBottom - 1);
@@ -337,7 +336,7 @@ public class TrialRouletteScreen extends Screen {
 		graphics.centeredText(this.font, footerHint(revealed), centerX,
 				this.height - SCREEN_MARGIN - lineHeight, TEXT_DIM);
 
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+		super.extractRenderState(graphics);
 	}
 
 	/**

@@ -31,7 +31,7 @@ public final class ExpandedInventorySlot extends Slot implements SelfPaintedSlot
 	private final ExpandedInventoryContainer extra;
 
 	public ExpandedInventorySlot(ExpandedInventoryContainer extra, int slot, int x, int y) {
-		super(extra, slot, x, y);
+		super(extra, slot, x, y, Slot.Section.INVENTORY);
 		this.extra = extra;
 	}
 

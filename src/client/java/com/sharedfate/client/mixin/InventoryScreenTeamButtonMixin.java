@@ -51,24 +51,13 @@ import java.util.List;
  * 재면 한 프레임도 어긋나지 않는다. 능력치 값도 같은 자리에서 다시 읽으므로, 증강을 고르거나
  * 조건부 효과가 켜지면 창을 닫지 않아도 숫자가 따라온다.
  *
- * <p>{@code TAIL} 로 넣는 이유는 {@code InventoryScreen.init} 에 <b>return 이 둘</b>이기
- * 때문이다. 앞의 것은 크리에이티브 모드라 화면을 크리에이티브 인벤토리로 갈아 끼우고 곧바로
- * 빠져나가는 길이고, 거기에 단추를 얹으면 곧 버려지는 화면에 붙는다.
+ * <p>26.4부터 초기화와 그리기는 조합법 책 화면에서 함께 처리한다. 다른 제작 화면에는 단추를 붙이지 않는다.
  */
-@Mixin(InventoryScreen.class)
+@Mixin(net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen.class)
 public abstract class InventoryScreenTeamButtonMixin {
-	/**
-	 * 파고들 메서드를 <b>서술자까지</b> 적는다.
-	 *
-	 * <p>{@code InventoryScreen} 에는 이름이 같은 메서드가 <b>둘</b> 있다 — 화면을 그리는
-	 * 이것과, 인벤토리 속 플레이어 인형을 그리려고 쓰는
-	 * {@code private static EntityRenderState extractRenderState(LivingEntity)} 다.
-	 * 이름만 적으면 믹스인이 둘 다 고르고, 서명이 맞지 않는 쪽에서 화면을 여는 순간
-	 * 터진다. {@code ScreenStatSourceTest} 가 이 둘이 그대로 있는지 붙들어 둔다.
-	 */
 	@Unique
 	private static final String EXTRACT_RENDER_STATE =
-			"extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V";
+			"extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V";
 
 	@Unique
 	private Button sharedfate$teamButton;
@@ -101,6 +90,7 @@ public abstract class InventoryScreenTeamButtonMixin {
 
 	@Inject(method = "init", at = @At("TAIL"))
 	private void sharedfate$addTeamButton(CallbackInfo ci) {
+		if (!((Object) this instanceof InventoryScreen)) return;
 		sharedfate$teamButton = Button.builder(
 						Component.literal(InventoryTeamButton.LABEL),
 						button -> sharedfate$openTeamScreen())
@@ -126,8 +116,8 @@ public abstract class InventoryScreenTeamButtonMixin {
 	}
 
 	@Inject(method = EXTRACT_RENDER_STATE, at = @At("HEAD"))
-	private void sharedfate$followWindow(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-			float partialTick, CallbackInfo ci) {
+	private void sharedfate$followWindow(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+		if (!((Object) this instanceof InventoryScreen)) return;
 		sharedfate$layOut();
 	}
 
@@ -139,8 +129,8 @@ public abstract class InventoryScreenTeamButtonMixin {
 	 * 순서 문제가 아예 없다.
 	 */
 	@Inject(method = EXTRACT_RENDER_STATE, at = @At("TAIL"))
-	private void sharedfate$drawStats(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-			float partialTick, CallbackInfo ci) {
+	private void sharedfate$drawStats(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+		if (!((Object) this instanceof InventoryScreen)) return;
 		if (sharedfate$stats == null || !sharedfate$stats.visible()) {
 			return;
 		}
@@ -197,14 +187,14 @@ public abstract class InventoryScreenTeamButtonMixin {
 		int buttonY = InventoryTeamButton.y(window.sharedfate$getTopPos());
 
 		// 감출 때 폭을 0 으로 줄이지 않는다. 0폭 단추는 안 보이지만 눌리는 자리가 남는다.
-		sharedfate$teamButton.visible = inTeam;
-		sharedfate$createButton.visible = !inTeam;
+		sharedfate$teamButton.setVisible(inTeam);
+		sharedfate$createButton.setVisible(!inTeam);
 		Button lead = inTeam ? sharedfate$teamButton : sharedfate$createButton;
 		lead.setWidth(leadWidth);
 		lead.setPosition(left, buttonY);
 
 		// 자리가 모자라면 폭이 0으로 돌아온다. 팀이 없을 때도 같은 길로 내려와 감춰진다.
-		sharedfate$perkButton.visible = perkWidth > 0;
+		sharedfate$perkButton.setVisible(perkWidth > 0);
 		if (perkWidth > 0) {
 			sharedfate$perkButton.setWidth(perkWidth);
 			sharedfate$perkButton.setPosition(

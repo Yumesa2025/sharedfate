@@ -1,8 +1,8 @@
 package com.sharedfate.command;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
@@ -37,7 +37,7 @@ import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
+import net.minecraft.commands.CommandPermissionLevels;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -93,7 +93,7 @@ public final class ShareTeamCommand {
 				.then(Commands.literal("health")
 						.executes(context -> lockedSetting(context,
 								TeamCreationSettings.Locked.MAX_HEALTH))
-						.then(Commands.argument("value", IntegerArgumentType.integer(
+						.then(Commands.argument("value", IntegerArgument.integer(
 										TeamCreationSettings.MIN_MAX_HEALTH,
 										TeamCreationSettings.MAX_MAX_HEALTH))
 								.executes(context -> lockedSetting(context,
@@ -117,8 +117,7 @@ public final class ShareTeamCommand {
 				.then(Commands.literal("version")
 						.executes(ShareTeamCommand::version)
 						.then(Commands.literal("all")
-								.requires(source -> source.permissions()
-										.hasPermission(Permissions.COMMANDS_GAMEMASTER))
+								.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 								.executes(ShareTeamCommand::versionAll)))
 				.then(Commands.literal("status").executes(context -> status(context, config)))
 				// 서버를 처음 상태로 되돌린다. 되묻기와 수락은 RunResetCommand 가 맡는다.
@@ -274,7 +273,7 @@ public final class ShareTeamCommand {
 	private static LiteralArgumentBuilder<CommandSourceStack> createHealthNode(
 			SharedFateConfig config, TeamCreationSettings settings) {
 		return Commands.literal("health").then(
-				Commands.argument("health", IntegerArgumentType.integer(
+				Commands.argument("health", IntegerArgument.integer(
 								TeamCreationSettings.MIN_MAX_HEALTH,
 								TeamCreationSettings.MAX_MAX_HEALTH))
 						.then(createName(config, settings))
@@ -294,7 +293,7 @@ public final class ShareTeamCommand {
 				.then(Commands.literal("off")
 						.then(createName(config, settings))
 						.then(createRerollNode(config, settings)))
-				.then(Commands.argument("swapMinutes", IntegerArgumentType.integer(
+				.then(Commands.argument("swapMinutes", IntegerArgument.integer(
 								TeamState.PositionSwapLimits.MIN_MINUTES,
 								TeamState.PositionSwapLimits.MAX_MINUTES))
 						.then(createName(config, settings))
@@ -311,7 +310,7 @@ public final class ShareTeamCommand {
 	private static LiteralArgumentBuilder<CommandSourceStack> createRerollNode(
 			SharedFateConfig config, TeamCreationSettings settings) {
 		return Commands.literal("reroll").then(
-				Commands.argument("rerollCount", IntegerArgumentType.integer(
+				Commands.argument("rerollCount", IntegerArgument.integer(
 								TeamCreationSettings.MIN_REROLL_COUNT,
 								TeamCreationSettings.MAX_REROLL_COUNT))
 						.then(createName(config, settings)));
@@ -322,7 +321,7 @@ public final class ShareTeamCommand {
 		return Commands.literal(literal)
 				.executes(context -> lockedSetting(context,
 						TeamCreationSettings.Locked.POSITION_SWAP))
-				.then(Commands.argument("minutes", IntegerArgumentType.integer(
+				.then(Commands.argument("minutes", IntegerArgument.integer(
 								TeamState.PositionSwapLimits.MIN_MINUTES,
 								TeamState.PositionSwapLimits.MAX_MINUTES))
 						.executes(context -> lockedSetting(context,
@@ -341,7 +340,7 @@ public final class ShareTeamCommand {
 
 	private static RequiredArgumentBuilder<CommandSourceStack, String> createName(
 			SharedFateConfig config, TeamCreationSettings settings) {
-		return Commands.argument("name", StringArgumentType.greedyString())
+		return Commands.argument("name", StringArgument.greedyString())
 				.executes(context -> create(context, config, settings));
 	}
 
@@ -366,7 +365,7 @@ public final class ShareTeamCommand {
 	private static @Nullable Integer optionalInteger(
 			CommandContext<CommandSourceStack> context, String name) {
 		try {
-			return IntegerArgumentType.getInteger(context, name);
+			return IntegerArgument.getInteger(context, name);
 		} catch (IllegalArgumentException notGiven) {
 			return null;
 		}
@@ -394,7 +393,7 @@ public final class ShareTeamCommand {
 			return 0;
 		}
 
-		String name = StringArgumentType.getString(context, "name").trim();
+		String name = StringArgument.getString(context, "name").trim();
 		if (name.isEmpty()) {
 			context.getSource().sendFailure(Component.literal("팀 이름은 비어 있을 수 없습니다."));
 			return 0;

@@ -120,7 +120,7 @@ class AnvilMenuTargetTest {
 	@Test
 	void extractLabels_가_AnvilScreen_자신의_메서드다() throws Exception {
 		Method extractLabels = AnvilScreen.class.getDeclaredMethod(
-				"extractLabels", GuiGraphicsExtractor.class, int.class, int.class);
+				"extractLabels", GuiGraphicsExtractor.class);
 		assertEquals(void.class, extractLabels.getReturnType());
 		assertFalse(Modifier.isStatic(extractLabels.getModifiers()));
 	}

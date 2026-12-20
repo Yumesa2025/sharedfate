@@ -385,8 +385,7 @@ public class TrialEntranceScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-			float partialTick) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		int centerX = this.width / 2;
 		int lineHeight = this.font.lineHeight;
 
@@ -435,7 +434,7 @@ public class TrialEntranceScreen extends Screen {
 
 		renderCountdownBar(graphics, plate.barTop());
 
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+		super.extractRenderState(graphics);
 	}
 
 	/**

@@ -416,7 +416,7 @@ class FertileGroundDropReplaceTest {
 
 		Method spawnAfterBreak = declared(
 				net.minecraft.world.level.block.state.BlockBehaviour.BlockStateBase.class,
-				"spawnAfterBreak", ServerLevel.class, BlockPos.class, ItemStack.class, boolean.class);
+				"spawnAfterBreak", ServerLevel.class, BlockPos.class, ItemStack.class, boolean.class, net.minecraft.world.entity.Entity.class);
 		assertEquals(void.class, spawnAfterBreak.getReturnType());
 		assertTrue(Modifier.isPublic(spawnAfterBreak.getModifiers()),
 				"공개가 아니게 되면 모드가 직접 부를 수 없다");

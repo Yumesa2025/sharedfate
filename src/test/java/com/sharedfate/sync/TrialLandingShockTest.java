@@ -1,6 +1,7 @@
 package com.sharedfate.sync;
 
 import com.sharedfate.perk.PerkHealthRules;
+import net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
@@ -15,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -30,8 +32,7 @@ import static org.junit.jupiter.api.Assertions.fail;
  * <p>여기서 지키는 것이 하나 더 있다 — <b>「엔더 파동」과 같은 고리여야 한다.</b> 두 카드가 같은
  * 동작을 다른 타이밍으로 가르치면 사람이 배운 것이 운이 된다.
  *
- * <p>그리고 <b>드래곤의 페이즈를 건드리지도 읽지도 않는다.</b> 하필 이 카드의 발동 조건이
- * 착지라, 그 사고를 다시 내면 카드가 스스로를 끈다.
+ * <p>드래곤의 페이즈에는 직접 접근하지 않는다. 착석 여부만 DragonPerch 에 묻는다.
  */
 class TrialLandingShockTest {
 
@@ -309,7 +310,7 @@ class TrialLandingShockTest {
 	 * 바꾸지 않는다」</b>뿐이다 — 셈이 어디 있든 이 카드가 지켜야 하는 성질은 그것이다.
 	 */
 	@Test
-	void 드래곤에게서는_좌표만_읽는다() {
+	void 드래곤을_옮기거나_바꾸지_않는다() {
 		String bytes = classBytes();
 		// 이름만 본다. 상수 풀은 이름과 서술자를 따로 담으므로 「이름(서술자)」을 이어 붙여
 		// 찾으면 언제나 통과한다 — 그러면 시험이 아무것도 안 지킨다.
@@ -350,10 +351,12 @@ class TrialLandingShockTest {
 					"TrialPodium 이 " + name + " 을 안 쓴다 — 단상 자리를 숫자로 지어내는 것이다");
 		}
 
+		assertTrue(read("/com/sharedfate/sync/DragonLastStand.class").contains("com/sharedfate/sync/TrialPodium"));
+		assertFalse(classBytes().contains("com/sharedfate/sync/TrialPodium"),
+				"착지 도중 기둥이 바뀌어도 지금 높이로 착석을 다시 판정하면 안 된다");
+		assertTrue(classBytes().contains("isPerched"), "착지 고정과 같은 기준으로 착석을 읽어야 한다");
 		for (String user : new String[] {"TrialLandingShock", "DragonLastStand"}) {
 			String bytes = read("/com/sharedfate/sync/" + user + ".class");
-			assertTrue(bytes.contains("com/sharedfate/sync/TrialPodium"),
-					user + " 가 TrialPodium 을 안 지난다 — 셈이 두 벌로 갈라졌다");
 			for (String name : vanilla) {
 				assertFalse(bytes.contains(name),
 						user + " 가 " + name + " 을 제 손으로 부른다 — 같은 셈이 두 벌이 됐고,"
@@ -362,18 +365,7 @@ class TrialLandingShockTest {
 		}
 	}
 
-	/**
-	 * ⚠⚠ <b>합치면서 옮기지 <u>않은</u> 문이 하나 있다 — 「드래곤이 죽어 가는 중」.</b>
-	 *
-	 * <p>{@code TrialPodium.locate} 는 드래곤이 없으면 {@code BlockPos.ZERO} 를 원점으로 써
-	 * <b>언제나 좌표를 돌려준다</b>(수락창은 「어디로 모을까」를 묻는 자리라 기본값이 맞다).
-	 * 여기는 반대로 <b>「방금 앉았는가」를 묻는 자리</b>라 <b>{@code null} 을 돌려야</b> 한다 —
-	 * 그러지 않으면 <b>죽는 연출 중에 좌표가 멈춘 것이 착지로 읽혀</b> 고리가 한 벌 더 터진다.
-	 *
-	 * <p>{@code dragon == null} 은 부르는 쪽이 한 번 더 보지만 {@code isDeadOrDying()} 은
-	 * <b>이 파일밖에 없다.</b> 그 한 줄이 「같은 것으로 보이는데 다른 것」이었고, 그것을 합치는
-	 * 것이 이 저장소에서 가장 비싼 사고다.
-	 */
+	/** 죽어 가거나 사라진 드래곤은 착석 기록을 끊어야 한다. */
 	@Test
 	void 죽어_가는_드래곤을_가르는_문은_여기_남았다() {
 		String bytes = classBytes();
@@ -405,22 +397,43 @@ class TrialLandingShockTest {
 	// ------------------------------------------------------------------ 착지를 한 번만 잡는다
 
 	@Test
-	void 포탈_위에_멈춰_있어야_착지다() {
-		Vec3 podium = new Vec3(0.5, 64.0, 0.5);
-		Vec3 seat = new Vec3(0.5, 64.3, 0.5);
-		assertTrue(TrialLandingShock.landed(seat, seat, podium),
-				"포탈 꼭대기 1칸 안에서 한 틱도 안 움직였다 — 바닐라가 앉기로 넘어간 그 상태다");
+	void 정상_지형에서는_기존_정지_판정과_같은_틱에_터진다() {
+		Vec3 podium = new Vec3(0.5, 64, 0.5);
+		Vec3 seat = podium.add(0.2, 0.3, 0);
+		// 목표 1칸 안에 들어온 다음 틱에 앉기로 전환하며 그 틱부터 좌표가 멈춘다.
+		Vec3[] path = {podium.add(0, 2, 0), podium.add(0, 1.2, 0), seat, seat, seat};
+		TrialLandingShock.clearState();
+		try {
+			Boolean previous = null;
+			for (int i = 0; i < path.length; i++) {
+				boolean still = i > 0 && path[i].distanceToSqr(podium) < 1.0
+						&& path[i].distanceToSqr(path[i - 1]) <= 0.01 * 0.01;
+				boolean oldTrigger = TrialLandingShock.touchdown(previous, still);
+				previous = still;
+				boolean down = DragonPerch.perched(i < 3 ? EnderDragonPhase.LANDING : EnderDragonPhase.SITTING_SCANNING);
+				Vec3 center = TrialLandingShock.observeLanding(down, path[i]);
+				assertEquals(i == 3, oldTrigger);
+				assertEquals(oldTrigger, center != null, "접근 시작 후 " + i + "틱");
+			}
+		} finally {
+			TrialLandingShock.clearState();
+		}
+	}
 
-		// 돌진. 포탈 위를 스쳐 지나가는 중이라 좌표가 매 틱 바뀐다.
-		Vec3 diving = new Vec3(0.5, 64.3, 0.5);
-		Vec3 before = new Vec3(0.5, 66.0, 0.5);
-		assertFalse(TrialLandingShock.landed(diving, before, podium),
-				"움직이고 있는데 착지로 읽으면 포탈에 선 사람에게 달려들 때마다 터진다");
-
-		// 「부활」이 중앙 상공에 붙들어 둔 경우. 멈춰 있지만 포탈 위가 아니다.
-		Vec3 hovering = new Vec3(0.5, 100.0, 0.5);
-		assertFalse(TrialLandingShock.landed(hovering, hovering, podium),
-				"중앙 상공에 멈춰 있는 것은 착지가 아니다");
+	@Test
+	void 기둥이_높아졌다_돌아와도_착석한_자리에서_한번만_터진다() {
+		Vec3 seat = new Vec3(2.6, 64.3, -3.5);
+		Vec3 raised = new Vec3(2.5, 68, -3.5);
+		TrialLandingShock.clearState();
+		try {
+			assertTrue(seat.distanceToSqr(raised) > 1.0);
+			assertNull(TrialLandingShock.observeLanding(DragonPerch.perched(EnderDragonPhase.LANDING), seat));
+			assertEquals(seat, TrialLandingShock.observeLanding(DragonPerch.perched(EnderDragonPhase.SITTING_SCANNING), seat));
+			// 기둥을 다시 낮춰도 착석이 이어지므로 두 번째 고리가 나가지 않는다.
+			assertNull(TrialLandingShock.observeLanding(DragonPerch.perched(EnderDragonPhase.SITTING_ATTACKING), seat));
+		} finally {
+			TrialLandingShock.clearState();
+		}
 	}
 
 	/**

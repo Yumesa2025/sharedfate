@@ -902,19 +902,9 @@ public final class DragonLastStandDome {
 	 * {@code DragonLastStandDomeTest} 의 태그 시험에 이미 적혀 있다. 그래서 유체 종류를
 	 * <b>객체로</b> 비교한다.
 	 *
-	 * <p>⚠ <b>네 줄인 것이 맞다 — 유체마다 수원과 흐르는 것이 <u>다른 객체</u>다.</b>
-	 * {@code Fluids.WATER}·{@code Fluids.LAVA} 는 <b>수원뿐</b>이고 퍼진 쪽은
-	 * {@code Fluids.FLOWING_WATER}·{@code Fluids.FLOWING_LAVA} 라는 다른 객체다.
-	 * {@code Fluids} 의 {@code <clinit>} 에서 넷이 각각 {@code new} 로 만들어지는 것을 26.3
-	 * 바이트코드에서 확인했고({@code LavaFluid$Source} 와 {@code LavaFluid$Flowing} 이 서로 다른
-	 * 클래스다), {@code LiquidBlock} 의 {@code stateCache} 가 {@code LEVEL} 0 에
-	 * {@code getSource()}, 1~8 에 {@code getFlowing()} 을 담는 것도 함께 확인했다.
-	 * <b>유체마다 한 줄만 적으면 수원만 지우고 퍼진 것은 그대로 남는다.</b>
-	 *
-	 * <p>26.3 의 {@code data/minecraft/tags/fluid/water.json} 과
-	 * {@code tags/fluid/lava.json} 이 <b>각각 그 둘뿐</b>임을 파일에서 확인했고(용암 쪽이
-	 * {@code minecraft:lava}·{@code minecraft:flowing_lava} 두 줄이다), 시험이 <b>두 파일을 함께
-	 * 읽어</b> 어느 쪽에든 셋째 줄이 생기는 날 먼저 깨진다.
+	 * <p>26.4부터 흐르는 물과 용암은 같은 유체의 상태다. {@code FlowingFluid.getFlowing} 은
+	 * 기본 상태의 수위와 수원 여부만 바꾸므로 종류를 비교하면 수원과 흐르는 쪽이 모두 잡힌다.
+	 * 시험에서 물과 용암 태그를 각각 읽어 다른 종류가 추가되면 알려 준다.
 	 *
 	 * <p>{@code waterlogged} 가 함께 걸리는 것은 그 블록의 {@code getFluidState} 가
 	 * {@code Fluids.WATER} 를 돌려주기 때문이다 — <b>우리가 {@code waterlogged} 성질을 따로 묻지
@@ -930,8 +920,7 @@ public final class DragonLastStandDome {
 	 */
 	static boolean holdsFluid(BlockState state) {
 		Fluid fluid = state.getFluidState().getType();
-		return fluid == Fluids.WATER || fluid == Fluids.FLOWING_WATER
-				|| fluid == Fluids.LAVA || fluid == Fluids.FLOWING_LAVA;
+		return fluid == Fluids.WATER || fluid == Fluids.LAVA;
 	}
 
 	/**

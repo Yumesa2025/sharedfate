@@ -3,7 +3,6 @@ package com.sharedfate.client.hud;
 import com.sharedfate.client.ClientHotbarLock;
 import com.sharedfate.client.ClientTeamState;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -42,7 +41,7 @@ public class HotbarHighlight implements HudElement {
 	private static final int HOTBAR_HALF_WIDTH = 91;
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		int center = graphics.guiWidth() / 2;
 		int y = graphics.guiHeight() - SLOT_HEIGHT;
 

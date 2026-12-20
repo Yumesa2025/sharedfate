@@ -8,7 +8,7 @@ import com.sharedfate.inventory.ExpandedInventoryManager;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.CreativeModeTab;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class CreativeModeInventoryScreenMixin {
 	@Inject(method = "hasClickedOutside", at = @At("HEAD"), cancellable = true)
 	private void sharedfate$includeExpandedInventoryInClickBounds(
-			double mouseX, double mouseY, int left, int top,
+			double mouseX, double mouseY,
 			CallbackInfoReturnable<Boolean> cir) {
 		CreativeModeInventoryScreen screen = (CreativeModeInventoryScreen) (Object) this;
 		if (!ExpandedInventoryManager.enabled()
@@ -31,25 +31,33 @@ public abstract class CreativeModeInventoryScreenMixin {
 			if (!(slot.container instanceof ExpandedInventoryContainer) || !slot.isActive()) {
 				continue;
 			}
-			double relativeX = mouseX - left;
-			double relativeY = mouseY - top;
+			AbstractContainerScreenAccessor accessor = (AbstractContainerScreenAccessor) this;
+			double relativeX = mouseX - accessor.sharedfate$getLeftPos();
+			double relativeY = mouseY - accessor.sharedfate$getTopPos();
 			if (relativeX >= slot.x - 1 && relativeX < slot.x + 17
 					&& relativeY >= slot.y - 1 && relativeY < slot.y + 17) {
+				hasClickedOutside = false;
 				cir.setReturnValue(false);
 				return;
 			}
 		}
 	}
 
-	@Inject(method = "selectTab", at = @At("RETURN"))
-	private void sharedfate$layoutExpandedInventoryTab(
-			CreativeModeTab tab, CallbackInfo ci) {
+	@Shadow private boolean hasClickedOutside;
+	@Shadow protected abstract void updateSlotWidgets();
+
+	// 위젯이 절대 좌표를 저장하기 전에 먼저 슬롯 위치를 맞춘다.
+	@Inject(method = "updateSlotWidgets", at = @At("HEAD"))
+	private void sharedfate$layoutExpandedInventoryTab(CallbackInfo ci) {
 		sharedfate$refreshExpandedInventoryTab();
 	}
 
 	@Inject(method = "containerTick", at = @At("HEAD"))
 	private void sharedfate$refreshExpandedInventoryTab(CallbackInfo ci) {
+		AbstractContainerScreenAccessor accessor = (AbstractContainerScreenAccessor) this;
+		int oldLeft = accessor.sharedfate$getLeftPos();
 		sharedfate$refreshExpandedInventoryTab();
+		if (oldLeft != accessor.sharedfate$getLeftPos()) updateSlotWidgets();
 	}
 
 	@Unique

@@ -1,10 +1,12 @@
 package com.sharedfate.sync;
 
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -28,6 +30,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * </ol>
  */
 class TrialEntranceTest {
+
+	@Test
+	void 기둥_좌석만_거두고_옆과_아래의_수정은_남긴다() {
+		Vec3 seat = new Vec3(42.5, 91.0, 0.5);
+		List<Vec3> seats = List.of(seat);
+		assertTrue(TrialEntrance.onPillar(new Vec3(42.5, 91.0, 0.5), seats));
+		assertFalse(TrialEntrance.onPillar(seat.add(1, 0, 0), seats));
+		assertFalse(TrialEntrance.onPillar(seat.add(0, -1, 0), seats));
+		assertFalse(TrialEntrance.onPillar(Vec3.ZERO, seats));
+	}
 
 	/** 전투가 열린 시각. 0 을 쓰면 「안 더한 것」과 구별되지 않는다. */
 	private static final long STARTED = 1_000L;

@@ -20,7 +20,7 @@ public final class EnchantmentDiamondSlot extends Slot implements SelfPaintedSlo
 			Identifier.withDefaultNamespace("container/slot/diamond");
 
 	public EnchantmentDiamondSlot(Container container, int slot, int x, int y) {
-		super(container, slot, x, y);
+		super(container, slot, x, y, Slot.Section.INPUT);
 	}
 
 	@Override

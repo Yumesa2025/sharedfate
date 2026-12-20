@@ -344,7 +344,7 @@ class DragonLastStandShieldTest {
 		String bytes = classBytes();
 		assertTrue(bytes.contains("SHIELD_BLOCK"), "막힘 소리가 저장소의 한 벌과 다르다");
 		assertTrue(bytes.contains("ELECTRIC_SPARK"), "막힘 불꽃이 저장소의 한 벌과 다르다");
-		assertTrue(bytes.contains("GLASS_BREAK"), "걷히는 소리가 바뀌었다 — sounds.json 을 다시 볼 것");
+		assertTrue(bytes.contains("GLASS") && bytes.contains("breakSound"), "걷히는 소리가 바뀌었다 — sounds.json 을 다시 볼 것");
 		assertFalse(bytes.contains("SHIELD_BREAK"),
 				"SHIELD_BREAK 는 random/break(도구 부서지는 소리)다 — 막이 깨지는 소리가 아니다");
 		assertTrue(bytes.contains("playEach"), "소리가 playEach 를 안 쓰면 사람 수만큼 겹친다");

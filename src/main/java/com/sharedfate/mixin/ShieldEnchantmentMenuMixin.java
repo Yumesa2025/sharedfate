@@ -7,7 +7,7 @@ import com.sharedfate.enchant.ShieldEnchantments;
 import com.sharedfate.perk.effect.ShieldCraftEffect;
 import com.sharedfate.recipe.ShieldRecipes;
 import com.sharedfate.team.TeamLookup;
-import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -71,7 +71,7 @@ public abstract class ShieldEnchantmentMenuMixin implements EnchantmentTableAcce
 	}
 
 	@Inject(method = "getEnchantmentList", at = @At("HEAD"), cancellable = true)
-	private void sharedfate$shieldCandidates(RegistryAccess registries, ItemStack stack, int slot, int grade,
+	private void sharedfate$shieldCandidates(HolderGetter.Provider registries, ItemStack stack, int slot, int grade,
 			CallbackInfoReturnable<List<EnchantmentInstance>> cir) {
 		if (stack.is(Items.SHIELD)) cir.setReturnValue(sharedfate$unlocked()
 				? ShieldEnchantments.select(registries, (long) enchantmentSeed.get() + slot) : List.of());

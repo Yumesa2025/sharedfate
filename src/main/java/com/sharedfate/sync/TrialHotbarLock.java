@@ -421,13 +421,13 @@ public final class TrialHotbarLock {
 	 * <p>지금은 옮겨진 사람을 모아 {@link TrialWarning#playEach} 를 <b>한 번</b> 부른다. 목록으로
 	 * 받는 모양 자체가 「루프 안에서 부르면 안 된다」를 말한다.
 	 *
-	 * <p>{@code CHAIN_PLACE} 를 낮게 튼 것은 「묶인다」에 가장 가까운 바닐라 소리라서다. 시련의
+	 * <p>{@code CHAIN.placeSound().orElse(null)} 를 낮게 튼 것은 「묶인다」에 가장 가까운 바닐라 소리라서다. 시련의
 	 * 소리는 {@code SoundSource.HOSTILE} 로 통일돼 있고, 그 규약은 이제 {@code playEach} 가
 	 * 인자로 열어 두지 않는 것으로 지킨다 — 사람이 소리 설정에서 시련만 따로 줄이거나 키울 수
 	 * 있어야 한다.
 	 */
 	private static void announce(ServerLevel end, List<ServerPlayer> moved) {
-		TrialWarning.playEach(end, moved, SoundEvents.CHAIN_PLACE, 0.8F, 0.6F);
+		TrialWarning.playEach(end, moved, SoundEvents.CHAIN.placeSound().orElse(null), 0.8F, 0.6F);
 	}
 
 	/**

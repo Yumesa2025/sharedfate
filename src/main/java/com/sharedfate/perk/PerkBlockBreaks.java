@@ -744,7 +744,7 @@ public final class PerkBlockBreaks {
 			if (outcome.removed() > 0) {
 				grantReplacement(serverLevel, breaker, teamState, match);
 			}
-			state.spawnAfterBreak(serverLevel, pos, usedTool, true);
+			state.spawnAfterBreak(serverLevel, pos, usedTool, true, breaker);
 		} catch (RuntimeException error) {
 			warnOnce(error);
 		}

@@ -15,20 +15,20 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * <p>26.2 의 자연 회복은 {@code FoodData.tick(ServerPlayer)} 안에 두 갈래로 들어 있다.
  *
  * <ul>
- *   <li>포만감이 남아 있고 허기가 20 이면 10틱마다 {@code player.heal(saturation/6)}</li>
- *   <li>그렇지 않고 허기가 18 이상이면 80틱마다 {@code player.heal(1)}</li>
+ *   <li>포만감이 남아 있고 허기가 20 이면 10틱마다 {@code player.healNaturally(saturation/6)}</li>
+ *   <li>그렇지 않고 허기가 18 이상이면 80틱마다 {@code player.healNaturally(1)}</li>
  * </ul>
  *
- * <p>두 갈래 모두 조건에 {@code player.isHurt()} 가 들어 있다. 그래서 이 메서드 안에서만
- * {@code isHurt} 가 거짓을 돌려주게 하면 두 갈래가 통째로 건너뛰어진다.
+ * <p>두 갈래 모두 조건에 {@code player.canHealNaturally()} 가 들어 있다. 그래서 이 메서드 안에서만
+ * {@code canHealNaturally} 가 거짓을 돌려주게 하면 두 갈래가 통째로 건너뛰어진다.
  *
- * <h2>왜 {@code heal} 이 아니라 {@code isHurt} 를 가로채는가</h2>
- * <p>{@code heal} 만 막으면 바로 뒤의 {@code addExhaustion(...)} 은 그대로 돌아 회복은 없는데
- * 배만 고파진다. {@code tickTimer} 도 계속 오른다. {@code isHurt} 를 거짓으로 만들면 회복
+ * <h2>왜 {@code healNaturally} 이 아니라 {@code canHealNaturally} 를 가로채는가</h2>
+ * <p>{@code healNaturally} 만 막으면 바로 뒤의 {@code addExhaustion(...)} 은 그대로 돌아 회복은 없는데
+ * 배만 고파진다. {@code tickTimer} 도 계속 오른다. {@code canHealNaturally} 를 거짓으로 만들면 회복
  * 갈래에 아예 들어가지 않으므로 소모도도 타이머도 움직이지 않는다.
  *
  * <h2>굶주림은 그대로다</h2>
- * <p>세 번째 갈래인 굶어 죽기는 {@code foodLevel <= 0} 만 보고 {@code isHurt} 를 보지 않는다.
+ * <p>세 번째 갈래인 굶어 죽기는 {@code foodLevel <= 0} 만 보고 {@code canHealNaturally} 를 보지 않는다.
  * 허기가 0 이 되면 여전히 굶어 죽고, 난이도별 최소 체력 규칙도 그대로다.
  *
  * <p>{@code LivingEntity.heal} 쪽에 걸지 않은 이유도 있다. 그쪽을 막으면 재생 상태이상·금사과·
@@ -36,7 +36,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * 들고 다녀야 한다. 여기서 막으면 그런 표시가 필요 없다.
  *
  * <p>{@link PerkRegenRules} 는 팀 미소속·증강 미사용을 먼저 걸러 내므로, 증강을 쓰지 않는
- * 서버에서는 이 우회가 원래 {@code isHurt} 를 그대로 돌려준다. 즉 바닐라와 완전히 같다.
+ * 서버에서는 이 우회가 원래 {@code canHealNaturally} 를 그대로 돌려준다. 즉 바닐라와 완전히 같다.
  *
  * <h2>「완충」의 대가도 같은 자리다</h2>
  * <p>피해를 나누어 받는 동안 자연 회복이 막히는 것이 「완충」의 대가다
@@ -53,9 +53,9 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin(FoodData.class)
 public abstract class FoodDataNaturalRegenMixin {
 	@Redirect(method = "tick", at = @At(value = "INVOKE",
-			target = "Lnet/minecraft/server/level/ServerPlayer;isHurt()Z"))
+			target = "Lnet/minecraft/server/level/ServerPlayer;canHealNaturally()Z"))
 	private boolean sharedfate$blockNaturalRegen(ServerPlayer player) {
-		return player.isHurt()
+		return player.canHealNaturally()
 				&& !PerkRegenRules.blocksNaturalRegen(player)
 				&& !SpreadDamageManager.blocksNaturalRegen(player)
 				&& !SharedNaturalRegen.isDuplicate(player);

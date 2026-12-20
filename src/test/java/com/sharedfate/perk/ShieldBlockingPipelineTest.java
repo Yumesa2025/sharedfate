@@ -103,7 +103,7 @@ class ShieldBlockingPipelineTest {
 		팀(막는사람);
 		막는다(막는사람, new ItemStack(Items.SHIELD));
 
-		assertEquals(6.0F, 막는사람.applyItemBlocking(level, 정면에서(막는사람), 6.0F), EPSILON);
+		assertEquals(6.0F, 막는사람.applyItemBlocking(level, 정면에서(막는사람), 6.0F).orElseThrow(), EPSILON);
 	}
 
 	@Test
@@ -112,11 +112,11 @@ class ShieldBlockingPipelineTest {
 		팀(막는사람);
 
 		막는다(막는사람, ShieldRecipes.steel(new ItemStack(Items.SHIELD)));
-		assertEquals(6.0F, 막는사람.applyItemBlocking(level, 정면에서(막는사람), 6.0F), EPSILON,
+		assertEquals(6.0F, 막는사람.applyItemBlocking(level, 정면에서(막는사람), 6.0F).orElseThrow(), EPSILON,
 				"강철 방패가 막지 못한다");
 
 		막는다(막는사람, ShieldRecipes.diamond());
-		assertEquals(6.0F, 막는사람.applyItemBlocking(level, 정면에서(막는사람), 6.0F), EPSILON,
+		assertEquals(6.0F, 막는사람.applyItemBlocking(level, 정면에서(막는사람), 6.0F).orElseThrow(), EPSILON,
 				"다이아몬드 방패가 막지 못한다");
 	}
 
@@ -137,7 +137,7 @@ class ShieldBlockingPipelineTest {
 		막는사람.getEntityData().set(sharedFlags, (byte) (막는사람.getEntityData().get(sharedFlags) | 1 << 3));
 
 		assertEquals(true, 막는사람.isSprinting(), "달리는 중이어야 한다");
-		assertEquals(6.0F, 막는사람.applyItemBlocking(level, 정면에서(막는사람), 6.0F), EPSILON);
+		assertEquals(6.0F, 막는사람.applyItemBlocking(level, 정면에서(막는사람), 6.0F).orElseThrow(), EPSILON);
 	}
 
 	@Test
@@ -148,7 +148,7 @@ class ShieldBlockingPipelineTest {
 
 		DamageSource 뒤 = new DamageSource(피해종류(DamageTypes.MOB_ATTACK),
 				막는사람.position().add(0.0D, 0.0D, -3.0D));
-		assertEquals(0.0F, 막는사람.applyItemBlocking(level, 뒤, 6.0F), EPSILON);
+		assertEquals(java.util.Optional.empty(), 막는사람.applyItemBlocking(level, 뒤, 6.0F));
 	}
 
 	// ------------------------------------------------------------------ 도우미

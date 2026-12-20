@@ -496,7 +496,7 @@ public final class PerkDamage {
 		}
 		double angle = turtleAngle(victim, source,
 				blockAngle(source.getSourcePosition(), victim.position(), victim.getYHeadRot()));
-		return blocks.resolveBlockedDamage(source, amount, angle) > 0.0F;
+		return blocks.resolveBlockedDamage(source, amount, angle).isPresent();
 	}
 
 	/**

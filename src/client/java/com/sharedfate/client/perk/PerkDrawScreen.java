@@ -89,7 +89,7 @@ public class PerkDrawScreen extends Screen {
 			return;
 		}
 		this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(
-				SoundEvents.NOTE_BLOCK_HAT.value(), 1.0F + roll.progress() * 0.6F, 0.5F));
+				SoundEvents.NOTE_BLOCK_HAT, 1.0F + roll.progress() * 0.6F, 0.5F));
 	}
 
 	/**
@@ -103,12 +103,11 @@ public class PerkDrawScreen extends Screen {
 			return;
 		}
 		this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(
-				SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F, 0.9F));
+				net.minecraft.core.Holder.direct(SoundEvents.EXPERIENCE_ORB_PICKUP), 1.2F, 0.9F));
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-			float partialTick) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		int centerX = this.width / 2;
 		int centerY = this.height / 2;
 
@@ -133,7 +132,7 @@ public class PerkDrawScreen extends Screen {
 						: Component.literal("누가 고를지 정하는 중..."),
 				centerX, centerY + 18, done ? TEXT_MAIN : TEXT_DIM);
 
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+		super.extractRenderState(graphics);
 	}
 
 	/** 서버가 선택창으로 바꿔 줄 때까지 닫을 수 없다. */

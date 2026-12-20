@@ -1,12 +1,17 @@
 package com.sharedfate.sync;
 
+import com.mojang.serialization.Codec;
 import com.sharedfate.SharedFateMod;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Optional;
 
 /**
  * 드래곤 시련 전투의 <b>엔드 월드 보더</b>. 시련을 켠 팀의 전투가 열리면 섬 가장자리에 서고,
@@ -71,14 +76,38 @@ public final class DragonTrialBorder {
 	/** 크기·중심이 같은지 견줄 때의 여유. 보더 값은 double 이라 그대로 견주면 매 틱 다시 보낸다. */
 	private static final double EPSILON = 1.0E-6;
 
-	/**
-	 * ⚠ <b>우리가 만지기 전의 보더.</b> 되돌릴 때 쓰는 유일한 근거다. {@code null} 이면 「들고 있지 않다」.
-	 *
-	 * <p>만지기 전에 반드시 채우고 되돌린 뒤에 반드시 비운다. 다만 그 「전」이 <b>우리가 남긴 보더</b>
-	 * ({@link #looksOurs})면 바닐라 기본값을 기억한다 — 서버가 죽어 남은 보더를 원래 값으로 삼으면 영영
-	 * 안 돌아간다(2026-10-04 이전 코드의 구멍).
-	 */
-	private static @Nullable WorldBorder.Settings remembered;
+	// 엔드 보더와 같은 차원에 저장한다. 원본이 있다는 것 자체가 소유 표시다.
+	// 운영자도 제단 중심에 피해 0인 보더를 세울 수 있어 모양으로는 구별할 수 없다.
+	static final class Backup extends SavedData {
+		static final Codec<Backup> CODEC = WorldBorder.Settings.CODEC.optionalFieldOf("original")
+				.codec().xmap(Backup::new, backup -> backup.original);
+		static final SavedDataType<Backup> TYPE = new SavedDataType<>(
+				SharedFateMod.id("dragon_trial_border"), () -> new Backup(Optional.empty()), CODEC, null);
+
+		private Optional<WorldBorder.Settings> original;
+
+		Backup(Optional<WorldBorder.Settings> original) {
+			this.original = original;
+		}
+
+		void capture(WorldBorder border) {
+			if (original.isEmpty()) {
+				original = Optional.of(new WorldBorder.Settings(border));
+				setDirty();
+			}
+		}
+
+		void restore(WorldBorder border) {
+			if (original.isPresent()) {
+				// 되돌리기가 실패하면 다음 틱에 다시 시도할 수 있도록 원본을 남긴다.
+				apply(border, original.get());
+				original = Optional.empty();
+				setDirty();
+			}
+		}
+	}
+
+	private static @Nullable Backup remembered;
 
 	private DragonTrialBorder() {
 	}
@@ -93,18 +122,6 @@ public final class DragonTrialBorder {
 	 */
 	static double sizeOf(double halfSide) {
 		return Math.max(0.0, halfSide) * 2.0;
-	}
-
-	/**
-	 * 이 보더가 <b>우리가 남긴 것</b>으로 보이는가 — 칸당 피해가 0 이고 중심이 포디움이다.
-	 *
-	 * <p>바닐라 기본은 칸당 피해 0.2 · 중심 (0, 0) 이고 포디움은 (0.5, 0.5) 라, 손대지 않은 보더도
-	 * 운영자가 손으로 정한 보더도 이 둘을 함께 맞추는 일이 사실상 없다.
-	 */
-	static boolean looksOurs(double damagePerBlock, double centerX, double centerZ, Vec3 podium) {
-		return damagePerBlock == 0.0
-				&& Math.abs(centerX - podium.x) < EPSILON
-				&& Math.abs(centerZ - podium.z) < EPSILON;
 	}
 
 	/** 기억해 둔 보더를 되돌릴 때 얹을 한 변. 움직이던 중이었으면 목표값에 세운다. */
@@ -186,16 +203,9 @@ public final class DragonTrialBorder {
 	private static WorldBorder take(ServerLevel end, Vec3 center) {
 		WorldBorder border = end.getWorldBorder();
 		if (remembered == null) {
-			WorldBorder.Settings now = new WorldBorder.Settings(border);
-			// 서버가 죽어 우리 보더가 남은 채로 떠서 곧바로 전투가 이어지는 판이다. 그 보더를 「원래 값」
-			// 으로 삼으면 전투가 끝나도 섬 크기 보더가 남는다.
-			remembered = looksOurs(now.damagePerBlock(), now.centerX(), now.centerZ(), center)
-					? WorldBorder.Settings.DEFAULT : now;
-			SharedFateMod.LOGGER.info(
-					"[END] 엔드 월드 보더를 기억했습니다 — 한 변 {} · 중심 ({}, {}) · 칸당 피해 {}{}",
-					remembered.size(), remembered.centerX(), remembered.centerZ(),
-					remembered.damagePerBlock(),
-					remembered == WorldBorder.Settings.DEFAULT ? " (남아 있던 우리 보더라 기본값으로)" : "");
+			Backup backup = end.getDataStorage().computeIfAbsent(Backup.TYPE);
+			backup.capture(border);
+			remembered = backup;
 		}
 		if (Math.abs(border.getCenterX() - center.x) > EPSILON
 				|| Math.abs(border.getCenterZ() - center.z) > EPSILON) {
@@ -218,18 +228,15 @@ public final class DragonTrialBorder {
 	 * {@code SERVER_STOPPED} 에서도 불려 레벨이 이미 닫혀 있다.
 	 */
 	static void restore(@Nullable ServerLevel end) {
-		WorldBorder.Settings original = remembered;
-		if (original == null || end == null) {
+		if (remembered == null || end == null) {
 			return;
 		}
 		try {
-			apply(end.getWorldBorder(), original);
-			SharedFateMod.LOGGER.info("[END] 엔드 월드 보더를 원래대로 되돌렸습니다 — 한 변 {} · 중심 ({}, {})",
-					restoredSize(original), original.centerX(), original.centerZ());
+			remembered.restore(end.getWorldBorder());
+			remembered = null;
 		} catch (RuntimeException error) {
 			SharedFateMod.LOGGER.warn("엔드 월드 보더를 되돌리지 못했습니다.", error);
 		}
-		remembered = null;
 	}
 
 	private static void apply(WorldBorder border, WorldBorder.Settings settings) {
@@ -253,23 +260,16 @@ public final class DragonTrialBorder {
 	 * 서버가 떴다 — <b>강제 종료로 남은 보더</b>를 치운다. {@code DragonTrialManager.onServerStarted} 가
 	 * 세션을 되살린 뒤에 부른다.
 	 *
-	 * <p>진행 중인 시련 전투가 있으면 손대지 않는다 — 다음 틱부터 그 전투가 다시 붙든다. 없으면 엔드 보더가
-	 * {@link #looksOurs} 일 때만 바닐라 기본값으로 되돌린다. 운영자가 손으로 정한 엔드 보더는 건드리지 않는다.
-	 *
-	 * @param fightHeld 되살린 세션 가운데 시련을 켠 것이 있는가
+	 * <p>소유 기록이 없는 옛 월드에서는 어떤 모양의 보더도 건드리지 않는다.
+	 * 이어 가는 전투라면 원본을 그대로 들고 있다가 전투가 끝날 때 되돌린다.
 	 */
 	public static void onServerStarted(@Nullable MinecraftServer server, boolean fightHeld) {
 		ServerLevel end = server == null ? null : server.getLevel(Level.END);
-		if (end == null || fightHeld) {
-			return;
+		Backup backup = end == null ? null : end.getDataStorage().get(Backup.TYPE);
+		remembered = backup != null && backup.original.isPresent() ? backup : null;
+		if (!fightHeld) {
+			restore(end);
 		}
-		WorldBorder border = end.getWorldBorder();
-		Vec3 podium = TrialPodium.locate(end, null);
-		if (!looksOurs(border.getDamagePerBlock(), border.getCenterX(), border.getCenterZ(), podium)) {
-			return;
-		}
-		apply(border, WorldBorder.Settings.DEFAULT);
-		SharedFateMod.LOGGER.info("[END] 지난 전투가 남긴 엔드 월드 보더를 바닐라 기본값으로 되돌렸습니다");
 	}
 
 	/** 월드가 바뀌거나 서버가 내려갈 때. <b>기억만 버린다</b> — 월드를 만지지 않는다. */

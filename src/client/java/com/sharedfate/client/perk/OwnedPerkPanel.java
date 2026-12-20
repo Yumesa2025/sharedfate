@@ -6,7 +6,7 @@ import com.sharedfate.ui.PanelScroll;
 import com.sharedfate.ui.PerkRarityStyle;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
@@ -229,7 +229,7 @@ public final class OwnedPerkPanel {
 		if (!layout.visible()) {
 			return;
 		}
-		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, PerkRarityStyle.PANEL,
+		graphics.blitSprite(GuiPipeline.TEXTURED, PerkRarityStyle.PANEL,
 				layout.left() - FRAME_OUTSET, layout.top() - FRAME_OUTSET,
 				layout.width() + FRAME_OUTSET * 2, layout.height() + FRAME_OUTSET * 2);
 

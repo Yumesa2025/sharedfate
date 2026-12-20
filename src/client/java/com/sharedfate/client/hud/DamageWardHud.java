@@ -4,7 +4,6 @@ import com.sharedfate.net.DamageWardPayload;
 import com.sharedfate.ui.DamageWardBadge;
 import com.sharedfate.ui.PerkProcFeed;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -54,7 +53,7 @@ public class DamageWardHud implements HudElement {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		DamageWardPayload now = state;
 		if (!now.ready() || now.name().isEmpty()) {
 			return;

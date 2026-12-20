@@ -3,7 +3,7 @@ package com.sharedfate.client.hud;
 import com.sharedfate.client.ClientStatSnapshot;
 import com.sharedfate.ui.PendingHeartSpan;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
@@ -95,13 +95,13 @@ public final class PendingDamageHearts {
 			int x = heartX[heart];
 			int y = heartY[heart];
 			switch (span.partOf(heart)) {
-				case FULL -> graphics.blitSprite(RenderPipelines.GUI_TEXTURED, FULL, x, y,
+				case FULL -> graphics.blitSprite(GuiPipeline.TEXTURED, FULL, x, y,
 						HEART_SIZE, HEART_SIZE, color);
-				case LEFT -> graphics.blitSprite(RenderPipelines.GUI_TEXTURED, HALF, x, y,
+				case LEFT -> graphics.blitSprite(GuiPipeline.TEXTURED, HALF, x, y,
 						HEART_SIZE, HEART_SIZE, color);
 				case RIGHT -> {
 					graphics.enableScissor(x + RIGHT_HALF_START, y, x + HEART_SIZE, y + HEART_SIZE);
-					graphics.blitSprite(RenderPipelines.GUI_TEXTURED, FULL, x, y,
+					graphics.blitSprite(GuiPipeline.TEXTURED, FULL, x, y,
 							HEART_SIZE, HEART_SIZE, color);
 					graphics.disableScissor();
 				}

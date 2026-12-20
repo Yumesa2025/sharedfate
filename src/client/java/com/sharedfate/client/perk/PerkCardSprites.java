@@ -2,7 +2,7 @@ package com.sharedfate.client.perk;
 
 import com.sharedfate.ui.PerkRarityStyle;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 
 /**
  * 증강 카드 그림을 그리는 손 — 선택창({@link PerkOfferScreen})과 「드래곤전 대비」 투표창
@@ -43,7 +43,7 @@ final class PerkCardSprites {
 			return;
 		}
 		int spread = PerkRarityStyle.GLOW_SPREAD;
-		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, PerkRarityStyle.CARD_GLOW,
+		graphics.blitSprite(GuiPipeline.TEXTURED, PerkRarityStyle.CARD_GLOW,
 				left - spread, top - spread, width + spread * 2, height + spread * 2,
 				alpha << 24 | rgb & 0x00FFFFFF);
 	}
@@ -52,11 +52,11 @@ final class PerkCardSprites {
 	static void frame(GuiGraphicsExtractor graphics, PerkRarityStyle style, int left, int top,
 			int width, int height, boolean bright) {
 		int tint = bright ? TINT_BRIGHT : TINT_IDLE;
-		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, style.card(), left, top, width, height,
+		graphics.blitSprite(GuiPipeline.TEXTURED, style.card(), left, top, width, height,
 				tint);
-		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, style.band(), left, top, width,
+		graphics.blitSprite(GuiPipeline.TEXTURED, style.band(), left, top, width,
 				PerkRarityStyle.BAND_HEIGHT, tint);
-		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, style.emblem(), left + EMBLEM_INSET, top,
+		graphics.blitSprite(GuiPipeline.TEXTURED, style.emblem(), left + EMBLEM_INSET, top,
 				PerkRarityStyle.EMBLEM_SIZE, PerkRarityStyle.EMBLEM_SIZE);
 	}
 

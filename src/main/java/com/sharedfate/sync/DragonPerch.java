@@ -52,10 +52,10 @@ import java.util.List;
  *       그 줄이 깃발을 내린다</li>
  * </ol>
  *
- * <h2>왜 이 파일은 페이즈를 <b>읽는가</b> — {@link TrialLandingShock} 은 안 읽는데</h2>
+ * <h2>왜 이 파일은 페이즈를 <b>읽는가</b></h2>
  *
- * <p>그쪽은 좌표 둘로 착지를 알아낸다. 페이즈를 읽지도 않는 것이 「나중에 이 규칙을 어길 실마리
- * 자체를 남기지 않는다」는 선택이었다(그쪽 클래스 설명).
+ * <p>{@link TrialLandingShock} 도 이 파일에서 착석 여부만 받는다. 바닐라가 정한 착지 목표와
+ * 현재 단상 높이가 달라져도 고정과 충격이 같은 틱에 시작되어야 하기 때문이다.
  *
  * <p>여기서는 <b>좌표로는 풀 수 없다.</b> 최후의 저항의 {@code HOVERING} 앵커도 포디움 바로
  * 위이고 매 틱 {@code setDeltaMovement(ZERO)} 로 멈춰 있어서, 「포탈 꼭대기에서 1칸 안 +
@@ -268,7 +268,7 @@ public final class DragonPerch {
 			standDown();
 			return;
 		}
-		boolean down = perched(phaseOf(dragon));
+		boolean down = isPerched(dragon);
 		Boolean was = seated;
 		seated = down;
 		if (!down) {
@@ -510,12 +510,12 @@ public final class DragonPerch {
 	// ------------------------------------------------------------------ 드래곤에게서 읽는 것
 
 	/**
-	 * 지금 페이즈. <b>이 파일이 드래곤에게 묻는 전부</b>다.
+	 * 지금 앉아 있는가. <b>이 파일이 드래곤에게 묻는 전부</b>다.
 	 *
 	 * <p>{@code setPhase}·{@code setTarget} 을 부르지 않는다 — 까닭은 클래스 설명의 「왜 이
 	 * 파일은 페이즈를 읽는가」에 있다.
 	 */
-	private static @Nullable EnderDragonPhase<?> phaseOf(EnderDragon dragon) {
-		return dragon.getPhaseManager().getCurrentPhase().getPhase();
+	static boolean isPerched(EnderDragon dragon) {
+		return perched(dragon.getPhaseManager().getCurrentPhase().getPhase());
 	}
 }

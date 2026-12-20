@@ -1,16 +1,14 @@
 package com.sharedfate.client.mixin;
 
 import com.sharedfate.client.ClientTeamState;
-import com.sharedfate.inventory.ExpandedInventoryContainer;
 import com.sharedfate.inventory.ExpandedInventoryManager;
 import com.sharedfate.inventory.ExpandedMenuLayout;
-import com.sharedfate.inventory.SelfPaintedSlot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import org.spongepowered.asm.mixin.Mixin;
@@ -37,15 +35,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(AbstractContainerScreen.class)
 public abstract class ContainerScreenMixin {
-	private static final int RED = 0xFFFF3030;
-	/**
-	 * 추가 슬롯 칸 색. 바닐라 인벤토리 칸과 같아야 한다.
-	 *
-	 * <p>바닐라 텍스처의 슬롯은 <b>테두리가 어둡고 안쪽이 밝은 회색</b>이다.
-	 */
-	private static final int EXTRA_SLOT_BORDER = 0xFF373737;
-	private static final int EXTRA_SLOT_INNER = 0xFF8B8B8B;
-
 	/**
 	 * 인벤토리 첫 줄 y 에서 그림 띠의 위쪽까지. 칸은 띠보다 1px 아래에서 시작한다.
 	 *
@@ -104,28 +93,29 @@ public abstract class ContainerScreenMixin {
 
 	@Inject(method = "extractSlots", at = @At("HEAD"))
 	private void sharedfate$drawExtraPanel(
-			GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
+			GuiGraphicsExtractor graphics, CallbackInfo ci) {
 		int inventoryTop = sharedfate$expandedInventoryTop();
 		if (inventoryTop < 0) {
 			return;
 		}
 		// 인벤토리가 창 왼쪽에 붙어 있지 않은 창도 있다(주민 거래 등). 추가 첫 칸의
 		// x 에서 되짚어 인벤토리 그림의 왼쪽 끝을 구한다.
-		int panelLeft = sharedfate$extraSlot().x - 8;
-		int bandTop = inventoryTop + BAND_OFFSET;
+		AbstractContainerScreenAccessor accessor = (AbstractContainerScreenAccessor) this;
+		int panelLeft = accessor.sharedfate$getLeftPos() + sharedfate$extraSlot().x - 8;
+		int bandTop = accessor.sharedfate$getTopPos() + inventoryTop + BAND_OFFSET;
 		int rows = ExpandedInventoryManager.rowsFor(sharedfate$unlocked());
 		for (int row = 0; row < rows; row++) {
-			graphics.blit(RenderPipelines.GUI_TEXTURED, AbstractContainerScreen.INVENTORY_LOCATION,
+			graphics.blit(GuiPipeline.TEXTURED, AbstractContainerScreen.INVENTORY_LOCATION,
 					panelLeft, bandTop + row * ExpandedInventoryManager.SLOT_PITCH,
 					0.0F, (float) ROW_SOURCE_Y,
 					PANEL_WIDTH, ExpandedInventoryManager.SLOT_PITCH,
 					TEXTURE_SIZE, TEXTURE_SIZE);
 		}
 		int separatorTop = bandTop + rows * ExpandedInventoryManager.SLOT_PITCH;
-		graphics.blit(RenderPipelines.GUI_TEXTURED, AbstractContainerScreen.INVENTORY_LOCATION,
+		graphics.blit(GuiPipeline.TEXTURED, AbstractContainerScreen.INVENTORY_LOCATION,
 				panelLeft, separatorTop, 0.0F, (float) SEPARATOR_SOURCE_Y,
 				PANEL_WIDTH, SEPARATOR_HEIGHT, TEXTURE_SIZE, TEXTURE_SIZE);
-		graphics.blit(RenderPipelines.GUI_TEXTURED, AbstractContainerScreen.INVENTORY_LOCATION,
+		graphics.blit(GuiPipeline.TEXTURED, AbstractContainerScreen.INVENTORY_LOCATION,
 				panelLeft, separatorTop + SEPARATOR_HEIGHT, 0.0F, (float) HOTBAR_SOURCE_Y,
 				PANEL_WIDTH, HOTBAR_HEIGHT, TEXTURE_SIZE, TEXTURE_SIZE);
 	}
@@ -137,36 +127,6 @@ public abstract class ContainerScreenMixin {
 		return menu.getSlot(((ExpandedMenuLayout) menu).sharedfate$extraSlotStart());
 	}
 
-	@Inject(method = "extractSlot", at = @At("HEAD"))
-	private void sharedfate$drawExtraSlotBackground(GuiGraphicsExtractor graphics, Slot slot,
-			int mouseX, int mouseY, CallbackInfo ci) {
-		// 크리에이티브 화면은 슬롯을 SlotWrapper 로 한 겹 감싸므로 그릇으로도 알아본다.
-		boolean painted = slot instanceof SelfPaintedSlot
-				|| slot.container instanceof ExpandedInventoryContainer;
-		if (painted && slot.isActive()) {
-			graphics.fill(slot.x - 1, slot.y - 1, slot.x + 17, slot.y + 17, EXTRA_SLOT_BORDER);
-			graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, EXTRA_SLOT_INNER);
-		}
-	}
-
-	@Inject(method = "extractSlot", at = @At("RETURN"))
-	private void sharedfate$markAllySlot(GuiGraphicsExtractor graphics, Slot slot,
-			int mouseX, int mouseY, CallbackInfo ci) {
-		Minecraft client = Minecraft.getInstance();
-		if (!ClientTeamState.inTeam() || client.player == null
-				|| slot.container != client.player.getInventory()) {
-			return;
-		}
-		int hotbarSlot = slot.index;
-		if ((Object) this instanceof CreativeModeInventoryScreen
-				&& hotbarSlot >= 36 && hotbarSlot < 45) {
-			hotbarSlot -= 36;
-		}
-		if (hotbarSlot >= 0 && hotbarSlot < 9
-				&& ClientTeamState.isAllyUsingHotbarSlot(hotbarSlot)) {
-			graphics.outline(slot.x - 1, slot.y - 1, 18, 18, RED);
-		}
-	}
 
 	/**
 	 * 창 높이를 지금 상태에 맞춘다.

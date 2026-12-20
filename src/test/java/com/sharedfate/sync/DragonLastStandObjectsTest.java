@@ -3,6 +3,7 @@ package com.sharedfate.sync;
 import com.sharedfate.TestBootstrap;
 import com.sharedfate.config.SharedFateConfig;
 import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -362,13 +363,26 @@ class DragonLastStandObjectsTest {
 	 */
 	@Test
 	void 상자가_scale_속성에_흔들리지_않는다() {
-		EntityDimensions box = EntityDimensions.fixed(DragonLastStandObjects.HIT_WIDTH,
-				DragonLastStandObjects.HIT_HEIGHT);
+		EntityDimensions box = DragonLastStandObjects.shardDimensions();
+		assertEquals(13.0F / 14.0F, box.width(), 1.0E-6F);
+		assertEquals(1.0F, box.height());
 		assertTrue(box.fixed(), "fixed 가 아니면 scale 속성이 상자만 키운다");
 		assertSame(box, box.scale(4.0F), "26.3 EntityDimensions.scale 의 약속이 깨졌다");
 		String shard = read("/com/sharedfate/sync/DragonLastStandObjects$Shard.class");
-		assertTrue(shard.contains("fixed"), "상자를 fixed 로 만들지 않았다");
+		assertTrue(shard.contains("shardDimensions"), "서버가 공통 상자를 쓰지 않는다");
 		assertFalse(shard.contains("scalable"), "scalable 은 scale 속성에 따라 커진다");
+	}
+
+	@Test
+	void 수정_소환과_상자_믹스인이_모두_적용된다() {
+		assertTrue(DragonLastStandObjects.SHARD_SPAWN_DATA != 0, "일반 거치대와 구별해야 한다");
+		String shard = read("/com/sharedfate/sync/DragonLastStandObjects$Shard.class");
+		assertTrue(shard.contains("getAddEntityPacket"));
+		assertTrue(shard.contains("ClientboundAddEntityPacket"));
+		for (String handler : new String[]{"sharedfate$readShard", "sharedfate$shardDimensions"}) {
+			assertTrue(java.util.Arrays.stream(ArmorStand.class.getDeclaredMethods())
+					.anyMatch(method -> method.getName().endsWith(handler)), handler);
+		}
 	}
 
 	/** 모습은 <b>디스플레이 개체</b>가 든다. 머리 장비로 돌아가면 다시 작아진다. */

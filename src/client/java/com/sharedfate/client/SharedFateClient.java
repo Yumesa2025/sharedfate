@@ -327,11 +327,11 @@ public class SharedFateClient implements ClientModInitializer {
 
 	private static void hideWhenPerkSays(Identifier vanillaElement, HideHudEffect.Element element) {
 		HudElementRegistry.replaceElement(vanillaElement, original -> {
-			HudElement wrapped = (graphics, deltaTracker) -> {
+			HudElement wrapped = graphics -> {
 				if (ClientPerkFeatures.isHidden(element)) {
 					return;
 				}
-				original.extractRenderState(graphics, deltaTracker);
+				original.extractRenderState(graphics);
 			};
 			return wrapped;
 		});

@@ -121,8 +121,6 @@ public abstract class AbstractRecipeBookScreenMixin {
 	 * 된다. 379 를 여기에 베껴 적지 않고 바닐라가 잰 것을 같이 보는 이유는
 	 * {@link RecipeBookGate#MIN_SCREEN_WIDTH} 에 있다.
 	 */
-	@Shadow
-	private boolean widthTooNarrow;
 
 	@Shadow
 	protected abstract ScreenPosition getRecipeBookButtonPosition();
@@ -144,7 +142,7 @@ public abstract class AbstractRecipeBookScreenMixin {
 	@Inject(method = "initButton", at = @At("HEAD"), cancellable = true)
 	private void sharedfate$noButtonWhenTooNarrow(CallbackInfo ci) {
 		Screen self = (Screen) (Object) this;
-		if (!RecipeBookGate.tooNarrow(self.width, widthTooNarrow)) {
+		if (!RecipeBookGate.tooNarrow(self.width, recipeBookComponent.isWidthTooNarrow())) {
 			return;
 		}
 		ci.cancel();
@@ -183,7 +181,7 @@ public abstract class AbstractRecipeBookScreenMixin {
 	@Inject(method = "init", at = @At("TAIL"))
 	private void sharedfate$closeWhenTooNarrow(CallbackInfo ci) {
 		Screen self = (Screen) (Object) this;
-		if (RecipeBookGate.tooNarrow(self.width, widthTooNarrow)
+		if (RecipeBookGate.tooNarrow(self.width, recipeBookComponent.isWidthTooNarrow())
 				&& recipeBookComponent.isVisible()) {
 			recipeBookComponent.toggleVisibility();
 		}

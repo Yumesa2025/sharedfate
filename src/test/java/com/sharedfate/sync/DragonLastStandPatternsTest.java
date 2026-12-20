@@ -31,6 +31,20 @@ import static org.junit.jupiter.api.Assertions.fail;
  * 예산(한 틱에 몇 점인가)을 전부 순수 함수로 빼내 여기서 붙든다.
  */
 class DragonLastStandPatternsTest {
+	@Test
+	void 흡입_중_피격만으로_생긴_동기화만_거른다() {
+		Vec3 before = new Vec3(0.2, 0.0, -0.3);
+		assertTrue(DragonLastStandPatterns.discardDamageSync(false, before, before));
+		assertFalse(DragonLastStandPatterns.discardDamageSync(true, before, before));
+		assertFalse(DragonLastStandPatterns.discardDamageSync(false, before,
+				DragonLastStandPatterns.liftMotion(before)));
+		assertFalse(DragonLastStandPatterns.pullingAt(Long.MIN_VALUE, 0));
+		assertFalse(DragonLastStandPatterns.pullingAt(100, 139));
+		assertTrue(DragonLastStandPatterns.pullingAt(100, 140));
+		assertTrue(DragonLastStandPatterns.pullingAt(100, 239));
+		assertFalse(DragonLastStandPatterns.pullingAt(100, 240));
+	}
+
 
 	@BeforeAll
 	static void setUp() {
@@ -234,7 +248,7 @@ class DragonLastStandPatternsTest {
 	 * <p>원인이 <b>이 파일의 세기에 없었다.</b> 26.3 {@code EnderDragon.knockBack} 이 날개 상자
 	 * ({@code wing1}·{@code wing2} 의 {@code inflate(4,2,4).move(0,-2,0)}) 안의 사람에게 매 틱
 	 * {@code push(…, 0.2, …)} 를 <b>더하고</b>, {@code isSitting()} 조건은 <b>피해에만</b> 붙어
-	 * 있어 최후의 저항에서도 미는 것은 그대로 돈다. {@code Entity.push} 가 켜는
+	 * 있어 최후의 저항에서도 미는 것은 그대로 돈다. {@code ClientPacketListener.handleAddEntityMotion} 가 켜는
 	 * {@code needsSync} 는 <b>본인에게 안 가므로</b> 바닐라에서는 서버 혼자 쌓는 숫자인데,
 	 * {@code shove} 가 켜는 {@code syncVelocity} 는 <b>본인에게 가고 보내는 것이 그 순간의
 	 * {@code getDeltaMovement()} 통째로</b>다.
@@ -1346,8 +1360,8 @@ class DragonLastStandPatternsTest {
 	 * ⚠⚠ <b>달리면 벗어나고, 걸으면 천천히 끌려들며, 가만있으면 끌려든다.</b> 실제로 배달되는 모델로
 	 * 굴린다.
 	 *
-	 * <p>모델: 받는 쪽이 당김을 <b>지금 속도에 더하고</b>({@code ClientboundExplodePacket} →
-	 * {@code Entity.push}) 그 틱의 입력을 더한 뒤 움직이고 감쇠를 곱한다. 서버는 사람이 지난 틱에
+	 * <p>모델: 받는 쪽이 당김을 <b>지금 속도에 더하고</b>({@code ClientboundAddEntityMotionPacket} →
+	 * {@code ClientPacketListener.handleAddEntityMotion}) 그 틱의 입력을 더한 뒤 움직이고 감쇠를 곱한다. 서버는 사람이 지난 틱에
 	 * 실제로 간 거리({@code getKnownMovement()})로 천장을 잰다 — 그 수는 <b>늦게</b> 오므로 늦음을
 	 * 0 · 1 · 3 · 6틱으로 바꿔 가며 같은 답이 나오는지 본다.
 	 *
@@ -1408,11 +1422,11 @@ class DragonLastStandPatternsTest {
 	@Test
 	void 흡입은_속도를_덮어쓰지_않고_더하게_보낸다() {
 		String bytes = classBytes();
-		assertTrue(bytes.contains("net/minecraft/network/protocol/game/ClientboundExplodePacket"),
-				"당김이 더하는 길(폭발의 playerKnockback)로 안 나간다 — syncVelocity 로 돌아갔다면"
+		assertTrue(bytes.contains("net/minecraft/network/protocol/game/ClientboundAddEntityMotionPacket"),
+				"당김이 더하는 길(별도 밀침 패킷)로 안 나간다 — syncVelocity 로 돌아갔다면"
 						+ " 사람이 달려서 쌓은 속도가 매 틱 다시 지워진다");
-		assertTrue(DragonLastStandPatterns.SUCK_PACKET_HIDE_LIFT > 32.0,
-				"패킷이 찍는 입자 하나가 32칸 안이면 사람 눈앞에 매 틱 보인다");
+		assertFalse(bytes.contains("net/minecraft/network/protocol/game/ClientboundExplodePacket"),
+				"밀침에 불필요한 폭발 연출이 붙었다");
 	}
 
 	/** 바닥 달리기 입력 가속(칸/틱). {@code 0.1 × 1.3 × 0.98}. */
@@ -2210,7 +2224,7 @@ class DragonLastStandPatternsTest {
 				"바닥 면을 세우지 않는다 — 사람이 「브레스처럼 투명땅으로」라고 했다");
 		// 터질 때 솟는 기둥과 균열음은 남겼다 — 「어디」가 아니라 「언제」·「터졌다」를 말하는 갈래다.
 		assertTrue(bytes.contains("flashCross"), "터질 때 솟는 기둥이 사라졌다");
-		assertTrue(bytes.contains("DEEPSLATE_BREAK"), "균열음이 사라졌다");
+		assertTrue(bytes.contains("DEEPSLATE") && bytes.contains("breakSound"), "균열음이 사라졌다");
 	}
 
 	/**
@@ -2275,7 +2289,7 @@ class DragonLastStandPatternsTest {
 			{"ENDER_DRAGON_SHOOT", "mob/ghast/fireball4", "부채꼴 브레스 · 발동"},
 			{"BREEZE_INHALE", "mob/breeze/inhale1~2", "공허 흡입 · 예고와 흡입"},
 			{"WARDEN_SONIC_BOOM", "mob/warden/sonic_boom1~4", "공허 흡입 · 발동"},
-			{"DEEPSLATE_BREAK", "block/deepslate/break1~4", "십자 균열 · 예고"},
+			{"DEEPSLATE", "block/deepslate/break1~4", "십자 균열 · 예고"},
 			{"WARDEN_DIG", "mob/warden/dig", "십자 균열 · 발동"},
 			// 2026-10-04 — 공허 흡입의 불 결계. block.fire.ambient 가 fire/fire 하나를 가리키고 이
 			// 저장소의 어느 카드도 그 파일을 안 쓴다. ⚠ BLAZE_BURN 도 같은 fire/fire 다.
@@ -2320,7 +2334,7 @@ class DragonLastStandPatternsTest {
 		// 부채꼴 · 흡입 · 십자는 예고와 발동이 다른 상수다.
 		assertTrue(bytes.contains("GHAST_WARN") && bytes.contains("ENDER_DRAGON_SHOOT"));
 		assertTrue(bytes.contains("BREEZE_INHALE") && bytes.contains("WARDEN_SONIC_BOOM"));
-		assertTrue(bytes.contains("DEEPSLATE_BREAK") && bytes.contains("WARDEN_DIG"));
+		assertTrue(bytes.contains("DEEPSLATE") && bytes.contains("breakSound") && bytes.contains("WARDEN_DIG"));
 		// 되풀이되는 예고 셋. 한 번 울리는 소리로는 「차오르고 있다」를 말할 수 없다.
 		assertEquals(20, DragonLastStandPatterns.CONE_CHARGE_TICKS, "부채꼴은 1초마다다");
 		assertEquals(10, DragonLastStandPatterns.SUCK_BREATH_TICKS, "흡입은 0.5초마다다");

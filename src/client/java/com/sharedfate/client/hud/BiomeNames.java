@@ -63,6 +63,7 @@ public final class BiomeNames {
 		put(names, "plains", "평원");
 		put(names, "sunflower_plains", "해바라기 평원");
 		put(names, "snowy_plains", "눈 덮인 평원");
+		put(names, "ice_caves", "얼음 동굴");
 		put(names, "ice_spikes", "역고드름");
 		put(names, "desert", "사막");
 		put(names, "swamp", "늪");

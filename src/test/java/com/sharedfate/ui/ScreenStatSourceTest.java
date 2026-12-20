@@ -7,7 +7,6 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 import net.minecraft.core.Holder;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -44,31 +43,21 @@ class ScreenStatSourceTest {
 	/** {@code InventoryScreenTeamButtonMixin} 이 파고드는 두 메서드. */
 	@Test
 	void 인벤토리_화면에_믹스인_대상_메서드가_그대로_있다() {
-		assertDoesNotThrow(() -> InventoryScreen.class.getDeclaredMethod("init"),
+		assertDoesNotThrow(() -> net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen.class.getDeclaredMethod("init"),
 				"init 이 사라지면 SharedFate 단추가 아예 붙지 않는다");
-		assertDoesNotThrow(() -> InventoryScreen.class.getDeclaredMethod("extractRenderState",
-						GuiGraphicsExtractor.class, int.class, int.class, float.class),
+		assertDoesNotThrow(() -> net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen.class.getDeclaredMethod("extractRenderState",
+						GuiGraphicsExtractor.class),
 				"이 서술자가 바뀌면 단추가 조합법 책을 따라 옮겨 가지 못하고 능력치도 안 그려진다");
 	}
 
-	/**
-	 * {@code extractRenderState} 는 <b>이름이 겹친다.</b>
-	 *
-	 * <p>화면을 그리는 것과, 인벤토리 속 플레이어 인형을 만드는 {@code private static} 짜리
-	 * 둘이다. 그래서 믹스인이 이름만으로 고르면 서명이 맞지 않는 쪽에서 화면을 여는 순간
-	 * 터진다. 서술자까지 적어 두었고, 겹침이 사라지거나 서술자가 바뀌면 여기서 먼저 터진다.
-	 */
+	/** 바닐라가 슬롯과 마법 부여 단추를 별도 위젯으로 옮겼다. 실제 믹스인 결합까지 확인한다. */
 	@Test
-	void 이름이_겹치는_extractRenderState_가_둘_다_있다() {
-		long sameName = java.util.Arrays.stream(InventoryScreen.class.getDeclaredMethods())
-				.filter(method -> method.getName().equals("extractRenderState"))
-				.count();
-
-		assertEquals(2, sameName,
-				"겹침이 사라졌으면 믹스인의 서술자를 다시 확인해야 한다");
-		assertDoesNotThrow(() -> InventoryScreen.class.getDeclaredMethod("extractRenderState",
-						net.minecraft.world.entity.LivingEntity.class),
-				"이쪽에 잘못 붙으면 인벤토리를 여는 순간 게임이 터진다");
+	void 슬롯과_마법부여_단추에_믹스인이_붙는다() {
+		for (Class<?> widget : java.util.List.of(net.minecraft.client.gui.components.inventory.SlotWidget.class,
+				net.minecraft.client.gui.components.inventory.EnchantmentOptionButton.class)) {
+			assertTrue(java.util.Arrays.stream(widget.getDeclaredMethods())
+					.anyMatch(method -> method.getName().contains("sharedfate$")), widget.getName());
+		}
 	}
 
 	/** 단추 글자를 재고 능력치를 그리는 데 쓰는 자리. */

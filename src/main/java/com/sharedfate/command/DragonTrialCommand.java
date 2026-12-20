@@ -1,9 +1,10 @@
 package com.sharedfate.command;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import com.sharedfate.SharedFateMod;
 import com.sharedfate.sync.DragonTrialManager;
 import com.sharedfate.sync.DragonTrialSession;
@@ -18,7 +19,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
+import net.minecraft.commands.CommandPermissionLevels;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -52,7 +53,7 @@ import java.util.Set;
  * <h2>실제로 노는 서버에서는 켜지 마십시오</h2>
  *
  * <p>{@code perkTestCommands} 와 같은 잠금을 쓴다. 설정이 꺼져 있으면 카드를 주무르는 세 가지는
- * <b>트리에 아예 붙지 않는다</b>. 권한({@link Permissions#COMMANDS_OWNER})은 그 위에 따로 걸려
+ * <b>트리에 아예 붙지 않는다</b>. 권한({@link CommandPermissionLevels#LEVEL_OWNERS})은 그 위에 따로 걸려
  * 있어 둘을 모두 넘어야 닿는다.
  */
 public final class DragonTrialCommand {
@@ -71,7 +72,7 @@ public final class DragonTrialCommand {
 	/** {@code shareteam} 트리에 붙일 {@code trialtest} 가지. */
 	public static LiteralArgumentBuilder<CommandSourceStack> node() {
 		LiteralArgumentBuilder<CommandSourceStack> node = Commands.literal("trialtest")
-				.requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_OWNER))
+				.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_OWNERS))
 				.executes(DragonTrialCommand::status)
 				.then(Commands.literal("status").executes(DragonTrialCommand::status))
 				.then(Commands.literal("start").executes(DragonTrialCommand::start))
@@ -87,7 +88,7 @@ public final class DragonTrialCommand {
 								.suggests(TRIAL_IDS)
 								.executes(DragonTrialCommand::give)))
 				.then(Commands.literal("fire")
-						.then(Commands.argument(ARG_TRIGGER, StringArgumentType.word())
+						.then(Commands.argument(ARG_TRIGGER, StringArgument.word())
 								.suggests(TRIGGER_NAMES)
 								.executes(DragonTrialCommand::fire)))
 				.then(Commands.literal("clear").executes(DragonTrialCommand::clear));
@@ -98,13 +99,13 @@ public final class DragonTrialCommand {
 	/**
 	 * 만들어 둔 카드 id 전부.
 	 *
-	 * <p>{@code SharedSuggestionProvider.suggest} 를 쓰지 않는다. 그쪽은 풍선을 달 수 없어
+	 * <p>{@code SuggestionContext.suggest} 를 쓰지 않는다. 그쪽은 풍선을 달 수 없어
 	 * {@code sharedfate:ground_strike} 만 늘어놓게 되는데, 그러면 어느 것이 「자리 폭격」인지
 	 * 목록을 따로 띄워 대조해야 한다. 여기서는 브리가디어의 풍선에 카드 이름을 넣는다.
 	 *
 	 * <p>이름공간을 생략하고 {@code ground} 만 쳐도 걸리게 경로 쪽도 함께 본다.
 	 */
-	private static final SuggestionProvider<CommandSourceStack> TRIAL_IDS = (context, builder) -> {
+	private static final SuggestionProvider<CommandSourceStack> TRIAL_IDS = SuggestionProviders.serverOnly((server, context, builder) -> {
 		String typed = builder.getRemaining().toLowerCase(Locale.ROOT);
 		for (TrialCatalog.Trial trial : TrialCatalog.all()) {
 			String id = trial.id().toLowerCase(Locale.ROOT);
@@ -116,7 +117,7 @@ public final class DragonTrialCommand {
 			}
 		}
 		return builder.buildFuture();
-	};
+	});
 
 	/**
 	 * 자리 여섯.
@@ -125,7 +126,7 @@ public final class DragonTrialCommand {
 	 * 을 띄운다. 사람이 읽는 이름을 <b>인자 값으로</b> 받는 길도 있었지만, 「첫 크리스탈」처럼
 	 * 빈칸이 들어간 낱말은 따옴표로 감싸야 해서 치기가 더 나쁘다.
 	 */
-	private static final SuggestionProvider<CommandSourceStack> TRIGGER_NAMES = (context, builder) -> {
+	private static final SuggestionProvider<CommandSourceStack> TRIGGER_NAMES = SuggestionProviders.serverOnly((server, context, builder) -> {
 		String typed = builder.getRemaining().toLowerCase(Locale.ROOT);
 		for (TrialCatalog.Trigger trigger : TrialCatalog.Trigger.values()) {
 			String name = trigger.name().toLowerCase(Locale.ROOT);
@@ -134,7 +135,7 @@ public final class DragonTrialCommand {
 			}
 		}
 		return builder.buildFuture();
-	};
+	});
 
 	// ------------------------------------------------------------------ 들여다보기
 
@@ -456,7 +457,7 @@ public final class DragonTrialCommand {
 			source.sendFailure(Component.literal("팀에 속해 있지 않습니다."));
 			return 0;
 		}
-		String requested = StringArgumentType.getString(context, ARG_TRIGGER);
+		String requested = StringArgument.getString(context, ARG_TRIGGER);
 		TrialCatalog.Trigger trigger = parseTrigger(requested);
 		if (trigger == null) {
 			source.sendFailure(Component.literal(

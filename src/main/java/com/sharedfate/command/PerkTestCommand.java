@@ -4,6 +4,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import com.sharedfate.SharedFateMod;
 import com.sharedfate.perk.MobPerkModifiers;
 import com.sharedfate.perk.Perk;
@@ -16,13 +17,13 @@ import com.sharedfate.team.TeamState;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
+import net.minecraft.commands.CommandPermissionLevels;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -38,7 +39,7 @@ import java.util.UUID;
  * <p>둘이 <b>모두</b> 있어야 동작한다.
  *
  * <ol>
- *   <li><b>운영자 권한(level 4)</b> — {@link Permissions#COMMANDS_OWNER}. 없으면 명령이
+ *   <li><b>운영자 권한(level 4)</b> — {@link CommandPermissionLevels#LEVEL_OWNERS}. 없으면 명령이
  *       목록에 뜨지도 않고 파싱되지도 않는다. 일반 팀원에게는 없는 명령과 같다.</li>
  *   <li><b>설정 플래그</b> — {@code config/sharedfate.json} 의 {@code perkTestCommands}.
  *       기본값은 꺼짐이다.</li>
@@ -73,7 +74,7 @@ public final class PerkTestCommand {
 	public static LiteralArgumentBuilder<CommandSourceStack> node() {
 		return Commands.literal("perktest")
 				// 첫 번째 잠금. 통과 못 하면 명령이 목록에도 안 뜨고 파싱도 안 된다.
-				.requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_OWNER))
+				.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_OWNERS))
 				.executes(PerkTestCommand::status)
 				.then(Commands.literal("status").executes(PerkTestCommand::status))
 				.then(Commands.literal("give")
@@ -105,8 +106,8 @@ public final class PerkTestCommand {
 
 	/** 등록된 증강 id 전체. */
 	private static final SuggestionProvider<CommandSourceStack> ALL_PERK_IDS =
-			(context, builder) -> SharedSuggestionProvider.suggest(
-					PerkRegistry.all().stream().map(Perk::id).sorted().toList(), builder);
+			SuggestionProviders.serverOnly((server, context, builder) -> SuggestionContext.suggest(
+					PerkRegistry.all().stream().map(Perk::id).sorted().toList(), builder));
 
 	/**
 	 * 지금 이 팀이 들고 있는 증강 id 만.
@@ -114,11 +115,12 @@ public final class PerkTestCommand {
 	 * <p>팀이 없으면 아무것도 제안하지 않는다.
 	 */
 	private static final SuggestionProvider<CommandSourceStack> OWNED_PERK_IDS =
-			(context, builder) -> {
-				TeamState state = stateOfSource(context.getSource());
-				return SharedSuggestionProvider.suggest(
+			SuggestionProviders.serverOnly((server, context, builder) -> {
+				TeamState state = context.getSource().entity() instanceof ServerPlayer player
+						? TeamManager.get(server).stateOf(player.getUUID()) : null;
+				return SuggestionContext.suggest(
 						state == null ? List.<String>of() : List.copyOf(state.ownedPerks), builder);
-			};
+			});
 
 	private static @Nullable TeamState stateOfSource(CommandSourceStack source) {
 		ServerPlayer player = source.getPlayer();

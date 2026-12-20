@@ -557,10 +557,7 @@ class DragonLastStandDomeTest {
 	 * </ol>
 	 *
 	 * <p>{@code holdsFluid} 가 붙드는 것이 넷이다 — <b>물 수원 · 흐르는 물 · 용암 수원 · 퍼진
-	 * 용암</b>, 그리고 <b>남의 블록 안에 잠긴 물</b>까지. ⚠ {@code Fluids.WATER}·
-	 * {@code Fluids.LAVA} 는 <b>수원뿐</b>이고 퍼진 쪽은 {@code Fluids.FLOWING_WATER}·
-	 * {@code Fluids.FLOWING_LAVA} 라는 <b>다른 객체</b>라서, 유체마다 한 줄만 적으면 <b>수원만
-	 * 지우고 퍼진 것은 그대로 남는다.</b>
+	 * 용암</b>, 그리고 <b>남의 블록 안에 잠긴 물</b>까지. 26.4에서는 수원과 흐름이 같은 유체의 다른 상태다.
 	 */
 	@Test
 	void 물과_용암을_함께_없앤다() {
@@ -568,7 +565,7 @@ class DragonLastStandDomeTest {
 				"물 수원");
 		assertTrue(DragonLastStandDome.holdsFluid(
 						Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, 3)),
-				"흐르는 물 — Fluids.WATER 한 줄만 적으면 여기서 샌다(FLOWING_WATER 는 다른 객체다)");
+				"흐르는 물");
 		assertTrue(DragonLastStandDome.holdsFluid(Blocks.OAK_SLAB.defaultBlockState()
 						.setValue(BlockStateProperties.WATERLOGGED, Boolean.TRUE)),
 				"남의 블록 안에 잠긴 물 — waterlogged 성질을 따로 묻지 않아도 걸려야 한다");
@@ -578,7 +575,7 @@ class DragonLastStandDomeTest {
 				"용암 수원 — 사람 말이 「전부 고쳐」였다. 거짓이 되면 첫 걸음으로 되돌아간 것이다");
 		assertTrue(DragonLastStandDome.holdsFluid(
 						Blocks.LAVA.defaultBlockState().setValue(LiquidBlock.LEVEL, 3)),
-				"퍼진 용암 — Fluids.LAVA 한 줄만 적으면 여기서 샌다(FLOWING_LAVA 는 다른 객체다). "
+				"퍼진 용암. "
 						+ "수원만 지우면 퍼진 용암이 그대로 남아 사람 눈에는 「안 부서진다」다");
 
 		// ⚠ 여기서부터는 「안 걸려야」 한다. 넓힌 것은 유체 둘뿐이다.
@@ -599,20 +596,12 @@ class DragonLastStandDomeTest {
 				"출구 포털이 유체로 읽히면 판을 끝낼 수 없다");
 		assertFalse(DragonLastStandDome.holdsFluid(Blocks.END_PORTAL_FRAME.defaultBlockState()));
 
-		// 26.3 의 물 유체가 둘뿐임을 태그 파일에서 확인한다. 셋째가 생기면 holdsFluid 가 샌다.
-		String water = read("/data/minecraft/tags/fluid/water.json");
-		assertTrue(water.contains("\"minecraft:water\""));
-		assertTrue(water.contains("\"minecraft:flowing_water\""));
-		assertEquals(2, water.split("minecraft:", -1).length - 1,
-				"물 유체가 둘보다 많아졌다 — holdsFluid 에 줄을 더할 것");
-
-		// ⚠ 용암 쪽도 같은 꼴로 못박는다. 물 쪽이 이렇게 되어 있으니 같은 꼴이라야 한다.
-		String lava = read("/data/minecraft/tags/fluid/lava.json");
-		assertTrue(lava.contains("\"minecraft:lava\""));
-		assertTrue(lava.contains("\"minecraft:flowing_lava\""),
-				"퍼진 용암이 따로 있다는 근거다 — 없어지면 holdsFluid 의 넷째 줄도 다시 볼 것");
-		assertEquals(2, lava.split("minecraft:", -1).length - 1,
-				"용암 유체가 둘보다 많아졌다 — holdsFluid 에 줄을 더할 것");
+		// 26.4에서는 수원과 흐름이 같은 유체다. 태그에 다른 유체가 추가되면 판정을 다시 본다.
+		for (String fluid : java.util.List.of("water", "lava")) {
+			String tag = read("/data/minecraft/tags/fluid/" + fluid + ".json");
+			assertTrue(tag.contains("\"minecraft:" + fluid + "\""));
+			assertEquals(1, tag.split("minecraft:", -1).length - 1);
+		}
 	}
 
 	/**
@@ -702,9 +691,7 @@ class DragonLastStandDomeTest {
 		assertTrue(bytes.contains("getFluidState"),
 				"유체를 가려내는 줄이 없으면 모르는 유체까지 공기가 되거나 물·용암이 다시 "
 						+ "안 부서진다");
-		assertTrue(bytes.contains("FLOWING_LAVA"),
-				"퍼진 용암을 보는 줄이 사라졌다 — 수원만 지우면 퍼진 용암이 그대로 남는다");
-		assertTrue(bytes.contains("FLOWING_WATER"), "흐르는 물을 보는 줄이 사라졌다");
+		assertTrue(bytes.contains("LAVA") && bytes.contains("WATER"), "물과 용암을 모두 검사해야 한다");
 	}
 
 	/**

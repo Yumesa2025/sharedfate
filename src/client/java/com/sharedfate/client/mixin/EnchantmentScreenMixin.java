@@ -7,11 +7,9 @@ import com.sharedfate.enchant.EnchantmentDiamondCost;
 import com.sharedfate.enchant.EnchantmentDiamondTooltip;
 import com.sharedfate.enchant.EnchantmentTableAccess;
 import com.sharedfate.enchant.EnchantmentTableRules;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.EnchantmentScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -54,8 +52,7 @@ public abstract class EnchantmentScreenMixin {
 	 * 제목과 겹치지 않게 창 오른쪽 끝에 붙인다.
 	 */
 	@Inject(method = "extractBackground", at = @At("TAIL"))
-	private void sharedfate$showGrades(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick,
-			CallbackInfo ci) {
+	private void sharedfate$showGrades(GuiGraphicsExtractor graphics, CallbackInfo ci) {
 		var screen = (EnchantmentScreen) (Object) this;
 		var layout = (AbstractContainerScreenAccessor) this;
 		var font = net.minecraft.client.Minecraft.getInstance().font;
@@ -91,7 +88,7 @@ public abstract class EnchantmentScreenMixin {
 	 * 죽이고, 넉넉하면 그대로 두어 세 칸을 모두 살린다. 서버도 3개 미만이면 거절한다.
 	 */
 	@ModifyExpressionValue(
-			method = "extractBackground",
+			method = "tickTooltipAndActiveState",
 			at = @At(
 					value = "INVOKE",
 					target = "Lnet/minecraft/world/inventory/EnchantmentMenu;getGoldCount()I"
@@ -105,7 +102,7 @@ public abstract class EnchantmentScreenMixin {
 
 	/** 툴팁의 청금석 줄 색(모자라면 빨강)도 같은 기준으로 맞춘다. 숫자는 툴팁 글월을 고칠 때 바꾼다. */
 	@ModifyExpressionValue(
-			method = "extractRenderState",
+			method = "getTooltip",
 			at = @At(
 					value = "INVOKE",
 					target = "Lnet/minecraft/world/inventory/EnchantmentMenu;getGoldCount()I"
@@ -117,51 +114,6 @@ public abstract class EnchantmentScreenMixin {
 		return EnchantmentTableRules.effectiveLapis(lapis);
 	}
 
-	/**
-	 * 단추 왼쪽의 청금석 개수 그림(1·2·3)을 세 칸 모두 「3」으로 그린다.
-	 *
-	 * <p>바닐라는 칸 번호로 그림 배열을 고른다. 배열을 세 번째 그림으로만 채운 것으로 바꿔 끼운다.
-	 */
-	@ModifyExpressionValue(
-			method = "extractBackground",
-			at = @At(
-					value = "FIELD",
-					target = "Lnet/minecraft/client/gui/screens/inventory/EnchantmentScreen;"
-							+ "ENABLED_LEVEL_SPRITES:[Lnet/minecraft/resources/Identifier;",
-					opcode = Opcodes.GETSTATIC
-			),
-			require = 1,
-			allow = 1
-	)
-	private Identifier[] sharedfate$threeLapisSprites(Identifier[] sprites) {
-		return sharedfate$lastSpriteOnly(sprites);
-	}
-
-	@ModifyExpressionValue(
-			method = "extractBackground",
-			at = @At(
-					value = "FIELD",
-					target = "Lnet/minecraft/client/gui/screens/inventory/EnchantmentScreen;"
-							+ "DISABLED_LEVEL_SPRITES:[Lnet/minecraft/resources/Identifier;",
-					opcode = Opcodes.GETSTATIC
-			),
-			require = 1,
-			allow = 1
-	)
-	private Identifier[] sharedfate$threeLapisDisabledSprites(Identifier[] sprites) {
-		return sharedfate$lastSpriteOnly(sprites);
-	}
-
-	@Unique
-	private static Identifier[] sharedfate$lastSpriteOnly(Identifier[] sprites) {
-		int index = EnchantmentTableRules.LAPIS_COST - 1;
-		if (sprites.length <= index) {
-			return sprites;
-		}
-		Identifier[] same = new Identifier[sprites.length];
-		java.util.Arrays.fill(same, sprites[index]);
-		return same;
-	}
 
 	/** 「인벤토리」 글자를 옮길 자리. 조합법 단추 세 개(y 14~71) 바로 아래다. */
 	@Unique
@@ -171,14 +123,14 @@ public abstract class EnchantmentScreenMixin {
 
 	/** 단추에 찍히는 숫자와 회색 판정의 기준값을 다이아몬드 개수로 바꾼다. */
 	@ModifyExpressionValue(
-			method = "extractBackground",
+			method = "tickTooltipAndActiveState",
 			at = @At(
 					value = "FIELD",
 					target = "Lnet/minecraft/world/inventory/EnchantmentMenu;costs:[I",
 					opcode = Opcodes.GETFIELD
 			),
-			require = 1,
-			allow = 1
+			require = 2,
+			allow = 2
 	)
 	private int[] sharedfate$diamondCostsOnButtons(int[] costs) {
 		return EnchantmentDiamondCost.displayCosts(costs);
@@ -186,7 +138,7 @@ public abstract class EnchantmentScreenMixin {
 
 	/** 단추를 살릴지 죽일지를 레벨이 아니라 가진 다이아몬드로 정한다. */
 	@ModifyExpressionValue(
-			method = "extractBackground",
+			method = "tickTooltipAndActiveState",
 			at = @At(
 					value = "FIELD",
 					target = "Lnet/minecraft/client/player/LocalPlayer;experienceLevel:I",
@@ -201,7 +153,7 @@ public abstract class EnchantmentScreenMixin {
 
 	/** 툴팁에서도 같은 값을 쓴다. {@code costs} 는 여기서 두 번 읽힌다. */
 	@ModifyExpressionValue(
-			method = "extractRenderState",
+			method = "getTooltip",
 			at = @At(
 					value = "FIELD",
 					target = "Lnet/minecraft/world/inventory/EnchantmentMenu;costs:[I",
@@ -215,7 +167,7 @@ public abstract class EnchantmentScreenMixin {
 	}
 
 	@ModifyExpressionValue(
-			method = "extractRenderState",
+			method = "getTooltip",
 			at = @At(
 					value = "FIELD",
 					target = "Lnet/minecraft/client/player/LocalPlayer;experienceLevel:I",
@@ -235,17 +187,12 @@ public abstract class EnchantmentScreenMixin {
 	 * 글월 자체는 아직 「필요 레벨」·「인챈트 레벨 N」이라 거짓말이다. 바닐라가 다 만든
 	 * 줄 목록을 받아 그 두 종류만 갈아 끼운다.
 	 */
-	@WrapOperation(
-			method = "extractRenderState",
-			at = @At(
-					value = "INVOKE",
-					target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;setComponentTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Ljava/util/List;II)V"
-			)
-	)
-	private void sharedfate$diamondTooltipText(
-			GuiGraphicsExtractor graphics, Font font, List<Component> lines, int mouseX, int mouseY,
-			Operation<Void> original) {
-		original.call(graphics, font, EnchantmentDiamondTooltip.rewrite(lines), mouseX, mouseY);
+	@WrapOperation(method = "getTooltip", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/network/chat/CommonComponents;joinLines(Ljava/util/Collection;)Lnet/minecraft/network/chat/Component;"))
+	private Component sharedfate$diamondTooltipText(java.util.Collection<Component> lines,
+			Operation<Component> original) {
+		// 비용 줄을 합치기 전에 고쳐 화면과 내레이션에 같은 문구가 들어간다.
+		return original.call(EnchantmentDiamondTooltip.rewrite(List.copyOf(lines)));
 	}
 
 	/**

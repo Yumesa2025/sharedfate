@@ -320,7 +320,15 @@ public final class TrialCrystalRevive {
 	 * <b>전에</b> 읽어 세션에 적는다(2026-10-18 검토 — 멈췄다 이은 첫 틱에 다섯 개를 또 살렸다).
 	 */
 	static boolean spent(long granted, @Nullable TrialCatalog.Risk.CrystalRevive risk) {
-		return risk != null && SPENT.contains(new Key(granted, risk));
+		// 첫 연출 틱에 이미 실물이 생긴다. 중단하면 clearState가 무적만 풀고 실물은 남기므로
+		// 끝 틱 전에도 소진으로 저장한다. 평소 step은 SPENT만 봐야 남은 연출이 계속 돈다.
+		Key key = new Key(granted, risk);
+		return risk != null && (SPENT.contains(key) || RAISED.containsKey(key));
+	}
+
+	/** 한 번 뽑은 자리는 사람이 올라서서 전부 거둔 뒤에도 다시 뽑지 않는다. */
+	static void rememberRaised(long granted, TrialCatalog.Risk.CrystalRevive risk, List<EndCrystal> raised) {
+		RAISED.put(new Key(granted, risk), raised);
 	}
 
 	/** 이은 판에 「이미 되살렸다」를 다시 심는다. {@code granted} 는 밀어 둔 받은 틱이다. */
@@ -359,7 +367,7 @@ public final class TrialCrystalRevive {
 			// 훑으므로, 어느 쪽 한 번이라도 돌면 판이 깨끗해진다.
 			sweep(end);
 			raised = raise(end, openSeatsFor(end, risk.count()), GUARD_MARGIN_TICKS);
-			RAISED.put(key, raised);
+			rememberRaised(granted, key.risk(), raised);
 		} else {
 			prune(raised, bystanders(end));
 		}

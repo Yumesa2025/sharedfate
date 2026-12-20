@@ -2,17 +2,15 @@ package com.sharedfate.sync;
 
 import com.sharedfate.SharedFateMod;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.particles.PowerParticleOption;
-import net.minecraft.network.protocol.game.ClientboundExplodePacket;
+import net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.RandomSource;
-import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LightningBolt;
@@ -30,7 +28,6 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -127,7 +124,7 @@ import java.util.UUID;
  *       <td>{@code ENDER_DRAGON_SHOOT}</td><td>{@code mob/ghast/fireball4}</td></tr>
  *   <tr><td>공허 흡입</td><td>{@code BREEZE_INHALE}</td><td>{@code mob/breeze/inhale1~2}</td>
  *       <td>{@code WARDEN_SONIC_BOOM}</td><td>{@code mob/warden/sonic_boom1~4}</td></tr>
- *   <tr><td>십자 균열</td><td><b>{@code DEEPSLATE_BREAK}</b></td>
+ *   <tr><td>십자 균열</td><td><b>{@code DEEPSLATE.breakSound().orElse(null)}</b></td>
  *       <td><b>{@code block/deepslate/break1~4}</b></td>
  *       <td>{@code WARDEN_DIG}</td><td>{@code mob/warden/dig}</td></tr>
  *   <tr><td>공허 흡입의 <b>불 결계</b>(2026-10-04)</td><td colspan="2">—</td>
@@ -769,21 +766,6 @@ public final class DragonLastStandPatterns {
 	 * 한다」라고 적어 둔 그 태도와 같다.
 	 */
 	static final double SUCK_MAX_INWARD = SUCK_STEP / (1.0 - GROUND_DRAG);
-
-	/**
-	 * 당김을 싣는 패킷의 「폭발 중심」을 사람 머리 위로 이만큼 띄운다(칸).
-	 *
-	 * <p>당김은 {@code ClientboundExplodePacket} 의 {@code playerKnockback} 으로 보낸다({@link #pullSuck}).
-	 * 그 패킷은 받는 쪽에서 <b>입자 하나</b>를 중심에 반드시 찍는다(26.3
-	 * {@code ClientPacketListener.handleExplosion} → {@code ClientLevel.addParticle}). 소리는
-	 * {@code playSound = false} 로 끄고 블록 조각은 빈 목록이라 안 나오지만 그 입자 하나는 끌 깃발이 없다.
-	 *
-	 * <p>26.3 {@code ClientLevel.doAddParticle} 이 카메라에서 <b>32칸</b>(제곱 1024) 넘는 입자를 버리므로
-	 * ({@code ParticleType.getOverrideLimiter()} 가 거짓인 종류만 — {@code ASH} 가 그렇다) 그보다 멀리
-	 * 두면 <b>아무것도 안 그려진다.</b> 64 는 그 두 배다. 이 패턴의 연출은 이미 점 예산 안에서 짜여
-	 * 있으니 매 틱 사람마다 입자를 하나씩 더하지 않는다.
-	 */
-	static final double SUCK_PACKET_HIDE_LIFT = 64.0;
 
 	/**
 	 * 검은 원을 채우는 색.
@@ -1548,6 +1530,8 @@ public final class DragonLastStandPatterns {
 	 * 「종말의 비」가 {@code nextVolleyAt} 을 들고 있는 것과 같은 까닭이다.
 	 */
 	private static long lightningOwner = Long.MIN_VALUE;
+	// 번개 판정이 주 패턴보다 먼저 돌아서 예고 때부터 시작 시각을 기억한다.
+	private static long suctionAt = Long.MIN_VALUE;
 	private static long lightningNextVolleyAt;
 	private static long lightningStrikeAt = Long.MIN_VALUE;
 	private static List<Vec3> lightningSpots = List.of();
@@ -1605,6 +1589,7 @@ public final class DragonLastStandPatterns {
 		crossPanelAt = Long.MIN_VALUE;
 		crossPanelRound = -1;
 		lightningOwner = Long.MIN_VALUE;
+		suctionAt = Long.MIN_VALUE;
 		lightningNextVolleyAt = 0L;
 		lightningStrikeAt = Long.MIN_VALUE;
 		lightningSpots = List.of();
@@ -1673,7 +1658,10 @@ public final class DragonLastStandPatterns {
 		switch (pattern) {
 			case WING_BEAT -> wingBeat(end, dragon, members, at, now, (int) step);
 			case CONE_BREATH -> coneBreath(end, dragon, members, at, now, (int) step);
-			case VOID_SUCTION -> voidSuction(end, dragon, members, (int) step);
+			case VOID_SUCTION -> {
+				suctionAt = at;
+				voidSuction(end, dragon, members, (int) step);
+			}
 			case CROSS_FISSURE -> crossFissure(end, dragon, members, at, (int) step);
 		}
 	}
@@ -2738,8 +2726,31 @@ public final class DragonLastStandPatterns {
 			}
 			// 고정 피해다(2026-11-07) — 방어구 · 받는 피해 감소를 지나간다. 피격 쿨타임도 지나가되 기준을
 			// 바꾸지 않는다(DragonTrueDamage.hurt) — 0.5 가 매초 쿨타임 기준을 0.5 로 되돌리면 안 된다.
-			DragonTrueDamage.hurt(end, member, SUCK_FIRE_DAMAGE);
+			withoutImpact(member, () -> DragonTrueDamage.hurt(end, member, SUCK_FIRE_DAMAGE));
 		}
+	}
+
+	// markHurt는 밀침이 없어도 다음 추적 틱에 서버 속도를 통째로 보낸다. 그러면 클라이언트가
+	// 더한 흡입과 달리기가 지워진다. 이미 예약된 밀침과 피해 처리 도중 실제로 바뀐 속도는 보낸다.
+	private static void withoutImpact(ServerPlayer member, Runnable damage) {
+		boolean pending = member.syncVelocity;
+		Vec3 before = member.getDeltaMovement();
+		damage.run();
+		if (discardDamageSync(pending, before, member.getDeltaMovement())) {
+			member.syncVelocity = false;
+		}
+	}
+
+	static boolean discardDamageSync(boolean pending, Vec3 before, Vec3 after) {
+		return !pending && before.equals(after);
+	}
+
+	static boolean pullingAt(long start, long now) {
+		if (start == Long.MIN_VALUE) {
+			return false;
+		}
+		long step = now - start;
+		return step >= SUCK_WARN_TICKS && step < SUCK_WARN_TICKS + SUCK_PULL_TICKS;
 	}
 
 	/**
@@ -2897,11 +2908,8 @@ public final class DragonLastStandPatterns {
 	 * <p>날개 퍼덕이기({@link #shove})는 같은 덮어쓰기를 <b>12틱에 한 번</b> 하므로 사이의 11틱 동안
 	 * 사람 입력이 살아 있다. 매 틱 덮어쓰는 것은 여기 하나였다.
 	 *
-	 * <p>그래서 바닐라가 <b>사람에게 넉백을 더할 때 쓰는 길</b>로 보낸다 — {@code ClientboundExplodePacket}
-	 * 의 {@code playerKnockback}. 받는 쪽이 {@code Entity.pushFromExplosion} → {@code push} 로
-	 * <b>지금 속도에 더한다</b>(26.3 바이트코드로 확인했다). 바닐라 폭발이 사람을 밀 때 쓰는 바로 그
-	 * 필드다. 소리는 {@code playSound = false} 에 빈 소리까지 겹쳐 끄고, 블록 조각은 빈 목록이라 안
-	 * 나오며, 남는 입자 하나는 {@link #SUCK_PACKET_HIDE_LIFT} 가 안 보이는 자리로 보낸다.
+	 * <p>26.4에서는 폭발의 밀침이 별도 패킷으로 나뉘었다. {@code ClientPacketListener.handleAddEntityMotion}
+	 * 이 받는 쪽의 현재 속도에 밀침을 더하므로 달리기와 점프가 유지된다. 폭발 소리나 입자도 생기지 않는다.
 	 *
 	 * <p>⚠ 덕분에 <b>서버의 {@code deltaMovement} 를 아예 안 건드린다.</b> {@code syncVelocity} 도 안 켜므로
 	 * 바닐라 드래곤이 서버쪽에 쌓아 둔 세로·수평이 배달될 길이 없고({@link TrialVelocity} 의 「지나는 자리」
@@ -2953,10 +2961,7 @@ public final class DragonLastStandPatterns {
 		if (member.connection == null) {
 			return;
 		}
-		member.connection.send(new ClientboundExplodePacket(
-				new Vec3(member.getX(), member.getY() + SUCK_PACKET_HIDE_LIFT, member.getZ()),
-				0.0F, 0, Optional.of(new Vec3(x, 0.0, z)), ParticleTypes.ASH,
-				Holder.direct(SoundEvents.EMPTY), WeightedList.of(), false));
+		member.connection.send(new ClientboundAddEntityMotionPacket(member.getId(), new Vec3(x, 0.0, z)));
 	}
 
 	/**
@@ -3183,7 +3188,7 @@ public final class DragonLastStandPatterns {
 	 * 구분되엇으면해」</b>였다. 부채꼴은 {@code GHAST_WARN} 을, 흡입은 {@code BREEZE_INHALE} 을
 	 * 이미 얹고 있었고 넷 가운데 여기만 비어 있었다.
 	 *
-	 * <p>층 소리는 <b>그대로 둔다.</b> 그 위에 {@code DEEPSLATE_BREAK} 를 0.5초마다 얹고 음높이가
+	 * <p>층 소리는 <b>그대로 둔다.</b> 그 위에 {@code DEEPSLATE.breakSound().orElse(null)} 를 0.5초마다 얹고 음높이가
 	 * 오른다({@link #crackPitch}) — 「바닥이 갈라지고 있다」는 <b>되풀이</b>로만 말할 수 있다.
 	 *
 	 * <p>⚠ <b>{@code sounds.json} 을 열어 고른 소리다.</b> {@code block.deepslate.break} 가
@@ -3205,7 +3210,7 @@ public final class DragonLastStandPatterns {
 		int into = step - (crossFireStep(round) - warn);
 		if (into >= 0 && into % CROSS_CRACK_TICKS == 0) {
 			// playEach 다. 팀원 루프에서 level.playSound 를 부르면 모여 있는 넷이 네 겹으로 듣는다.
-			TrialWarning.playEach(end, members, SoundEvents.DEEPSLATE_BREAK, 1.0F,
+			TrialWarning.playEach(end, members, SoundEvents.DEEPSLATE.breakSound().orElse(null), 1.0F,
 					crackPitch(into, warn));
 		}
 		int remaining = crossFireStep(round) - step;
@@ -3842,14 +3847,12 @@ public final class DragonLastStandPatterns {
 				if (!TrialRisks.insideMark(member.position(), spot, LIGHTNING_RADIUS)) {
 					continue;
 				}
-				// 「바닥 감각」 — 상시 번개도 바닥 표식이 먼저 뜬다.
-				member.hurtServer(end, end.damageSources().lightningBolt(),
-						com.sharedfate.perk.DragonPrep.floorStrike(member, DragonLastStand.LIGHTNING_DAMAGE));
-				// 그 위에 고정 피해를 얹는다(2026-11-07). DragonTrueDamage.hurt 가 피격 쿨타임을 지나가게 넣어
-				// 바로 앞 한 대에 「직전보다 약하다」로 버려지지 않고, 넣은 뒤 쿨타임과 기준(lastHurt)을 번개가
-				// 남긴 값으로 되돌린다 — 기준이 2 로 내려가면 0.5초 동안 막혀야 할 몸통 · 브레스가 다 들어온다.
-				DragonTrueDamage.hurt(end, member,
-						com.sharedfate.perk.DragonPrep.floorStrike(member, DragonLastStand.LIGHTNING_TRUE_DAMAGE));
+				// 일반 피해도 markHurt를 부르므로 흡입 중에만 두 타격을 함께 감싼다.
+				if (pullingAt(suctionAt, now)) {
+					withoutImpact(member, () -> lightningDamage(end, member));
+				} else {
+					lightningDamage(end, member);
+				}
 				// 사람이 정한 것 — 「2페이지 번개에 맞으면 그 플레이어만 구속3 1초 걸리게」.
 				// 맞은 그 사람에게만이고, 상태이상이 아니라 이동 속도를 직접 깎는다.
 				slowStruck(end, member, now);
@@ -3858,6 +3861,14 @@ public final class DragonLastStandPatterns {
 				break;
 			}
 		}
+	}
+
+	private static void lightningDamage(ServerLevel end, ServerPlayer member) {
+		member.hurtServer(end, end.damageSources().lightningBolt(),
+				com.sharedfate.perk.DragonPrep.floorStrike(member, DragonLastStand.LIGHTNING_DAMAGE));
+		// 고정 피해는 피격 쿨타임을 지나가되 번개가 남긴 기준(lastHurt)은 보존한다.
+		DragonTrueDamage.hurt(end, member,
+				com.sharedfate.perk.DragonPrep.floorStrike(member, DragonLastStand.LIGHTNING_TRUE_DAMAGE));
 	}
 
 	/**

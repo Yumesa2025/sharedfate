@@ -20,8 +20,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /** 방향만 바꾸고 지연·관통·차단 불가 피해 등 나머지 판정은 바닐라에 맡긴다. */
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityShieldCombatMixin {
+	// 일반 공격과 피해 없이 밀치기만 하는 공격 모두 같은 방패 각도를 쓴다.
 	@ModifyArg(method = "applyItemBlocking", at = @At(value = "INVOKE", target =
-			"Lnet/minecraft/world/item/component/BlocksAttacks;resolveBlockedDamage(Lnet/minecraft/world/damagesource/DamageSource;FD)F"), index = 2)
+			"Lnet/minecraft/world/item/component/BlocksAttacks;resolveBlockedDamage(Lnet/minecraft/world/damagesource/DamageSource;FD)Ljava/util/Optional;"), index = 2)
 	private double sharedfate$allDirections(DamageSource source, float amount, double angle) {
 		// 출처 위치가 없는 피해(바닐라가 π 로 둬 못 막게 하는 것)는 등껍질도 그대로 둔다.
 		return PerkDamage.turtleAngle((LivingEntity) (Object) this, source, angle);
@@ -40,7 +41,7 @@ public abstract class LivingEntityShieldCombatMixin {
 
 	@Inject(method = "applyItemBlocking", at = @At("RETURN"))
 	private void sharedfate$blocked(ServerLevel level, DamageSource source, float amount,
-			CallbackInfoReturnable<Float> callback) {
-		PerkShieldCombat.onBlocked((LivingEntity) (Object) this, source, callback.getReturnValueF());
+			CallbackInfoReturnable<java.util.Optional<Float>> callback) {
+		PerkShieldCombat.onBlocked((LivingEntity) (Object) this, source, callback.getReturnValue().orElse(0.0F));
 	}
 }

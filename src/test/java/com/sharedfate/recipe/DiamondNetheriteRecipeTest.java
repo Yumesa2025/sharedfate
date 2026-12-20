@@ -159,7 +159,7 @@ class DiamondNetheriteRecipeTest {
 		Field field = Holder.Reference.class.getDeclaredField("tags");
 		field.setAccessible(true);
 		savedTags.putIfAbsent(holder, field.get(holder));
-		field.set(holder, Set.of());
+		field.set(holder, new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<>(Set.of()));
 	}
 
 	private static void setField(Class<?> owner, Object target, String name, Object value) throws Exception {

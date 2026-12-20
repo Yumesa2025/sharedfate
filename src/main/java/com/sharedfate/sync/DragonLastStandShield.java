@@ -750,7 +750,7 @@ public final class DragonLastStandShield {
 	 * 보호막이 걷힌다 — <b>깨지는 소리 한 번과 파편.</b> {@code DragonLastStand.advance} 가 첫 패턴을
 	 * 고른 그 틱에 한 번 부른다.
 	 *
-	 * <p>⚠ 소리는 {@code BLOCK_GLASS_BREAK} 다. 26.3 {@code sounds.json} 에서 그 이름은
+	 * <p>⚠ 소리는 {@code BLOCK_GLASS.breakSound().orElse(null)} 다. 26.3 {@code sounds.json} 에서 그 이름은
 	 * <b>{@code random/glass1~3}</b> 을 가리키고(6장 「소리 이름이 가리키는 실제 파일」), 이 저장소가
 	 * 쓰는 소리 48 가지 가운데 그 파일을 가리키는 것이 <b>하나도 없다.</b> 재어 보고 버린 것.
 	 *
@@ -770,7 +770,7 @@ public final class DragonLastStandShield {
 				at.x, at.y, at.z, 160, DOME_RADIUS * 0.5, DOME_RADIUS * 0.3, DOME_RADIUS * 0.5, 0.0);
 		end.sendParticles(ParticleTypes.FIREWORK, true, false,
 				at.x, at.y, at.z, 80, DOME_RADIUS * 0.3, DOME_RADIUS * 0.2, DOME_RADIUS * 0.3, 0.35);
-		TrialWarning.playEach(end, members, SoundEvents.GLASS_BREAK, 1.0F, SHATTER_PITCH);
+		TrialWarning.playEach(end, members, SoundEvents.GLASS.breakSound().orElse(null), 1.0F, SHATTER_PITCH);
 	}
 
 	// ------------------------------------------------------------------ 되돌리기

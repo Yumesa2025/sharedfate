@@ -104,7 +104,7 @@ class EnchantmentTableRulesTest {
 		RandomSource testRandom;
 
 		private TableLevel() {
-			super(null, null, null, null, null, null, false, 0L, null, false);
+			super(null, null, null, null, null, null, null, false);
 			throw new AssertionError("이 생성자는 절대 불리지 않습니다");
 		}
 
@@ -208,8 +208,13 @@ class EnchantmentTableRulesTest {
 		var methods = java.util.Arrays.stream(Class.forName(
 				"net.minecraft.client.gui.screens.inventory.EnchantmentScreen").getDeclaredMethods())
 				.map(java.lang.reflect.Method::getName).toList();
-		for (String handler : List.of("threeLapisOnButtons", "threeLapisInTooltip",
-				"threeLapisSprites", "threeLapisDisabledSprites", "showGrades")) {
+		for (String handler : List.of("threeLapisOnButtons", "threeLapisInTooltip", "showGrades")) {
+			assertTrue(methods.stream().anyMatch(name -> name.endsWith("sharedfate$" + handler)), handler);
+		}
+		methods = java.util.Arrays.stream(Class.forName(
+				"net.minecraft.client.gui.components.inventory.EnchantmentOptionButton").getDeclaredMethods())
+				.map(java.lang.reflect.Method::getName).toList();
+		for (String handler : List.of("threeLapisSprites", "threeLapisDisabledSprites", "diamondCostsOnButtons")) {
 			assertTrue(methods.stream().anyMatch(name -> name.endsWith("sharedfate$" + handler)), handler);
 		}
 	}
@@ -403,6 +408,9 @@ class EnchantmentTableRulesTest {
 		Registry<?> registry = (Registry<?>) Proxy.newProxyInstance(Registry.class.getClassLoader(),
 				new Class<?>[] {Registry.class}, (proxy, method, args) -> switch (method.getName()) {
 					case "get" -> {
+						if (args[0] instanceof ResourceKey<?> key) {
+							yield lookup.get(ResourceKey.create(Registries.ENCHANTMENT, key.identifier()));
+						}
 						if (args[0] instanceof Identifier id) {
 							yield lookup.get(ResourceKey.create(Registries.ENCHANTMENT, id));
 						}
@@ -432,7 +440,7 @@ class EnchantmentTableRulesTest {
 		Field field = Holder.Reference.class.getDeclaredField("tags");
 		field.setAccessible(true);
 		savedTags.putIfAbsent(holder, field.get(holder));
-		field.set(holder, tags);
+		field.set(holder, new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<>(tags));
 	}
 
 	/** 세트 유형이 방패인 증강을 n 개 가진 팀. */

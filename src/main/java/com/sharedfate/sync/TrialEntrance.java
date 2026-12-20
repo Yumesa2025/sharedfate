@@ -26,7 +26,7 @@ import java.util.List;
  * 띄워주고」.
  *
  * <pre>
- * 0                            타이틀 「엔더 드래곤 시련 전투」 · 크리스탈 전부 거둔다
+ * 0                            타이틀 「엔더 드래곤 시련 전투」 · 기둥 위 크리스탈을 거둔다
  * 0 .. {@value #VANISH_TICKS}      빈 하늘. 중앙 상공으로 고리가 조여든다
  * {@value #VANISH_TICKS}            드래곤을 중앙 상공으로 끌어올리기 시작
  * .. +{@value #PERCH_TICKS}         끌려오는 동안 궤적. 마지막 틱에 착석 연출
@@ -377,6 +377,11 @@ public final class TrialEntrance {
 		ring(end, perch, radius, VANISH_RING_POINTS, 0.0);
 	}
 
+	/** 기둥 옆에 따로 놓은 수정까지 지우지 않도록 생성 좌표 자체를 대조한다. */
+	static boolean onPillar(Vec3 at, List<Vec3> seats) {
+		return seats.contains(at);
+	}
+
 	/**
 	 * 연출을 연다 — 타이틀, 크리스탈 거두기, 그 자리마다의 소멸 빛.
 	 *
@@ -395,9 +400,13 @@ public final class TrialEntrance {
 			TrialWarning.playEach(end, members, SoundEvents.ENDER_DRAGON_GROWL, 1.0F, 0.6F);
 			TrialWarning.shakeEach(members);
 		}
+		List<Vec3> seats = EndPillars.crystalSeats(end);
 		int taken = 0;
 		for (EndCrystal crystal : end.getEntities(EntityTypes.END_CRYSTAL, EndCrystal::isAlive)) {
 			Vec3 at = crystal.position();
+			if (!onPillar(at, seats)) {
+				continue;
+			}
 			// 깨뜨리지 않고 거둔다. 깨면 드래곤 머리에 폭발 10 이 들어가고 페이즈가 움직인다 —
 			// 클래스 설명의 「크리스탈은 깨뜨리지 않고 거둔다」를 볼 것.
 			crystal.setBeamTarget(null);

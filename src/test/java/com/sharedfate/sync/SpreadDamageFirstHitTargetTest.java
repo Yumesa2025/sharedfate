@@ -106,24 +106,47 @@ class SpreadDamageFirstHitTargetTest {
 		}
 		assertNotNull(stored, "방패 뒤에 피해량(3번)을 되쓰는 자리가 없다");
 		VarInsnNode result = (VarInsnNode) next(blocking);
-		assertEquals(Opcodes.FSTORE, result.getOpcode(), "막은 양을 지역변수에 담지 않는다");
+		assertEquals(Opcodes.ASTORE, result.getOpcode(), "막은 양을 지역변수에 담지 않는다");
 		AbstractInsnNode sub = previous(stored);
 		assertEquals(Opcodes.FSUB, sub.getOpcode(), "방패 뒤 첫 3번 저장이 「피해량 - 막은 양」이 아니다");
-		VarInsnNode subtrahend = (VarInsnNode) previous(sub);
+		AbstractInsnNode get = firstCall(hurt, "java/util/Optional", "get");
+		assertTrue(hurt.instructions.indexOf(get) < hurt.instructions.indexOf(sub));
+		VarInsnNode subtrahend = (VarInsnNode) previous(get);
 		assertEquals(result.var, subtrahend.var, "빼는 값이 applyItemBlocking 의 결과가 아니다");
 
 		int at = hurt.instructions.indexOf(stored);
 		int cooldown = indexOfField(hurt, "damageCooldownTime");
 		int onBlocked = hurt.instructions.indexOf(firstCall(hurt,
 				"net/minecraft/world/item/component/BlocksAttacks", "onBlocked"));
-		assertTrue(cooldown > at, "무적시간 판정이 방패 앞으로 왔다");
+		assertTrue(cooldown > indexOfField(hurt, "IS_FREEZING") && indexOfField(hurt, "IS_FREEZING") > at, "무적시간 판정이 방패 앞으로 왔다");
 		assertTrue(onBlocked > at, "막는 소리가 방패 판정 앞으로 왔다");
 	}
 
 	// ================================================================== 우리 쪽 자리
 
+	/** 26.4에서는 눈덩이처럼 피해가 0인 공격도 들어온다. 같은 틱의 실제 피격 기록을 지키는지 본다. */
+	@Test
+	void 피해가_없으면_마지막_출처를_덮지_않는다() throws IOException {
+		MethodNode handler = method(MIXIN, "sharedfate$applyPerkDamageMultipliers",
+				"(FLnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;)F");
+		AbstractInsnNode note = firstCall(handler, "com/sharedfate/sync/DamageLedger", "noteSource");
+		assertNotNull(note);
+		for (AbstractInsnNode insn : handler.instructions) {
+			if (insn == note) break;
+			if (insn instanceof org.objectweb.asm.tree.JumpInsnNode jump && jump.getOpcode() == Opcodes.IFLE
+					&& previous(jump).getOpcode() == Opcodes.FCMPL
+					&& previous(previous(jump)).getOpcode() == Opcodes.FCONST_0
+					&& previous(previous(previous(jump))) instanceof VarInsnNode amount
+					&& amount.getOpcode() == Opcodes.FLOAD && amount.var == 1) {
+				assertTrue(handler.instructions.indexOf(jump.label) > handler.instructions.indexOf(note));
+				return;
+			}
+		}
+		throw new AssertionError("noteSource 앞에서 받은 피해량이 양수인지 확인해야 한다");
+	}
+
 	/**
-	 * <b>방패 — 처음 맞을 때.</b> 미루기({@code intercept})는 HEAD 가 아니라 방패 뒤 첫 3번 저장에
+	 * <b>방패 — 처음 맞을 때.</b> 미루기({@code intercept})는 HEAD 가 아니라 방패 판정 두 경로가 만나는 동결 검사 앞에
 	 * 붙어야 한다. 예전처럼 HEAD 에 있으면 피해가 0 으로 넘어가 방패가 막을 양이 없다.
 	 */
 	@Test
@@ -134,15 +157,10 @@ class SpreadDamageFirstHitTargetTest {
 
 		assertEquals(MODIFY_VARIABLE, handler.annotation, handler.toString());
 		assertEquals("[hurtServer]", handler.values.get("method"), handler.toString());
-		assertEquals("STORE", handler.values.get("at.value"),
-				"미루기가 HEAD 에 붙어 있다. 그러면 방패가 막을 양이 0 이 된다: " + handler);
-		assertEquals("0", handler.values.get("at.ordinal"), handler.toString());
-		assertEquals("3", handler.values.get("index"), "피해량은 3번이다: " + handler);
-		assertEquals("INVOKE", handler.values.get("slice.from.value"), handler.toString());
-		assertEquals("L" + LIVING + ";applyItemBlocking(Lnet/minecraft/server/level/ServerLevel;"
-						+ "Lnet/minecraft/world/damagesource/DamageSource;F)F",
-				handler.values.get("slice.from.target"),
-				"방패 판정부터 잘라 봐야 그 뒤 첫 3번 저장을 집는다: " + handler);
+		assertEquals("FIELD", handler.values.get("at.value"), handler.toString());
+		assertEquals("3", handler.values.get("index"), handler.toString());
+		assertEquals("Lnet/minecraft/tags/DamageTypeTags;IS_FREEZING:Lnet/minecraft/tags/TagKey;",
+				handler.values.get("at.target"), handler.toString());
 	}
 
 	/**

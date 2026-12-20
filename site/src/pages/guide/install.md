@@ -17,14 +17,14 @@ description: SharedFate 를 클라이언트와 서버에 넣는 법.
 
 | | |
 |---|---|
-| Minecraft | Java Edition **26.3** |
-| Fabric Loader | **0.19.5** 이상 |
-| Fabric API | **0.161.0+26.3** 이상 |
+| Minecraft | Java Edition **26.4** |
+| Fabric Loader | **0.20.1** 이상 |
+| Fabric API | **0.169.4+26.4** 이상 |
 | Java | **25** 이상 |
 | 서버 메모리 | 4인 기준 **4GB** 권장 |
 
-> ⚠ **마인크래프트 26.3 전용입니다. 26.2 에서는 아예 켜지지 않습니다.**
-> 서버와 모든 클라이언트가 **마인크래프트 자체를 26.3 으로** 올려야 합니다.
+> ⚠ **마인크래프트 26.4 전용입니다. 26.3 에서는 아예 켜지지 않습니다.**
+> 서버와 모든 클라이언트가 **마인크래프트 자체를 26.4 로** 올려야 합니다.
 > SharedFate 판을 서로 맞추더라도 **마인크래프트 판이 다르면** 함께 쓸 수 없습니다.
 
 > **서버와 모든 클라이언트는 SharedFate 판이 같아야 합니다.** 통신 규약이 다르면 접속하는
@@ -33,15 +33,15 @@ description: SharedFate 를 클라이언트와 서버에 넣는 법.
 
 ## 클라이언트
 
-1. Minecraft **26.3** 과 Fabric Loader **0.19.5 이상**을 설치합니다.
+1. Minecraft **26.4** 와 Fabric Loader **0.20.1 이상**을 설치합니다.
 2. **게임과 런처를 완전히 종료합니다.** 켜 둔 채로 JAR 를 바꾸면 새 기능을 누르는 순간 죽습니다.
 3. 클라이언트 ZIP 을 풉니다.
 4. `%appdata%\.minecraft\mods` 에서 **이전 `sharedfate-*.jar` 를 지웁니다.**
 5. ZIP 의 `mods` 폴더에 든 JAR **두 개**를 그 자리에 복사합니다.
 6. Fabric 프로필로 게임을 실행해 같은 판의 서버에 접속합니다.
 
-> ⚠ **26.2 에서 올라오는 경우 26.2 용 Fabric API(`fabric-api-*+26.2.jar`)도 함께 빼십시오.**
-> 새로 넣는 `fabric-api-0.161.0+26.3.jar` 는 **이름이 달라 덮어써지지 않습니다.** 둘이 함께
+> ⚠ **26.3 에서 올라오는 경우 26.3 용 Fabric API(`fabric-api-*+26.3.jar`)도 함께 빼십시오.**
+> 새로 넣는 `fabric-api-0.169.4+26.4.jar` 는 **이름이 달라 덮어써지지 않습니다.** 둘이 함께
 > 남으면 Fabric API 중복 로드로 게임이 아예 켜지지 않습니다.
 
 ## 서버
@@ -51,11 +51,11 @@ description: SharedFate 를 클라이언트와 서버에 넣는 법.
 ### 1. 서버 폴더 만들기
 
 빈 폴더를 하나 만들고 [Fabric Installer](https://fabricmc.net/use/server/) 로 **Minecraft
-26.3 / Loader 0.19.5 이상** 서버를 만듭니다. 창으로 만들 때 **서버 JAR 를 받는 항목을
+26.4 / Loader 0.20.1 이상** 서버를 만듭니다. 창으로 만들 때 **서버 JAR 를 받는 항목을
 켜십시오.** 명령줄이 편하면 이렇게 합니다.
 
 ```
-java -jar fabric-installer.jar server -mcversion 26.3 -loader 0.19.5 -downloadMinecraft
+java -jar fabric-installer.jar server -mcversion 26.4 -loader 0.20.1 -downloadMinecraft
 ```
 
 > ⚠ **`-downloadMinecraft` 를 빼면 안 됩니다.** 빼면 `fabric-server-launch.jar` 만 생기는데
@@ -73,11 +73,11 @@ java -jar fabric-installer.jar server -mcversion 26.3 -loader 0.19.5 -downloadMi
   server.properties
   mods/
     sharedfate-<판>.jar
-    fabric-api-0.161.0+26.3.jar
+    fabric-api-0.169.4+26.4.jar
 ```
 
 서버 ZIP 의 `server.properties` 는 바닐라 기본값에서 셋만 손본 것입니다 — `hardcore=true`(전멸
-시 「게임 오버」), `white-list=false`(26.3 기본값은 `true` 라 그대로면 아무도 못 들어옵니다),
+시 「게임 오버」), `white-list=false`(26.4 기본값은 `true` 라 그대로면 아무도 못 들어옵니다),
 `motd=`(모드가 채웁니다).
 
 > ⚠ **`hardcore` 는 월드가 만들어질 때 `level.dat` 에 박히고 그 뒤로는 이 파일을 보지 않습니다.**
@@ -91,7 +91,7 @@ java -jar fabric-installer.jar server -mcversion 26.3 -loader 0.19.5 -downloadMi
 > `mods` 와 `config`, 켜는 파일이 **서버 루트에 바로** 있어야 합니다. 폴더 안에 들어갔으면
 > 안의 것들을 밖으로 끌어내십시오.
 
-> ⚠ **26.2 에서 올라오는 서버라면 `mods` 의 옛 JAR 두 개를 먼저 빼십시오.** 클라이언트와
+> ⚠ **26.3 에서 올라오는 서버라면 `mods` 의 옛 JAR 두 개를 먼저 빼십시오.** 클라이언트와
 > 같은 이유입니다.
 
 ### 3. 재시작 루프로 켭니다 — 이 단계를 건너뛰면 안 됩니다

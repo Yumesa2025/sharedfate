@@ -6,7 +6,6 @@ import com.sharedfate.net.PerkProcPayload;
 import com.sharedfate.ui.BottomCenterLayout;
 import com.sharedfate.ui.PerkProcFeed;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -51,7 +50,7 @@ public class PerkProcHud implements HudElement {
 				Util.getMillis(), ClientPreferences.procAlerts(), ClientPreferences.procSound());
 		if (offer.playSound()) {
 			client.getSoundManager().play(SimpleSoundInstance.forUI(
-					SoundEvents.NOTE_BLOCK_CHIME.value(), pitchFor(payload.rarity()), VOLUME));
+					SoundEvents.NOTE_BLOCK_CHIME, pitchFor(payload.rarity()), VOLUME));
 		}
 	}
 
@@ -70,7 +69,7 @@ public class PerkProcHud implements HudElement {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		// 글자를 막 끈 순간 떠 있던 줄도 곧바로 감춘다. 남은 줄은 1.5초 안에 스스로 사라진다.
 		if (FEED.isEmpty() || !ClientPreferences.procAlerts()) {
 			return;
