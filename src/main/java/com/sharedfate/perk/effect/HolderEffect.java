@@ -53,10 +53,9 @@ import java.util.function.IntUnaryOperator;
  *
  * <p>적지 않으면 거짓이다.
  *
- * <p><b>고른 사람이 접속을 끊으면 그동안 아무도 보유자가 아니다.</b> 다시 들어오면 그 사람이
- * 곧바로 보유자로 돌아온다. 무작위로 다른 사람에게 넘기지 않는다.
- * 대신 그동안 나머지 팀원은 계속 {@code on_others} 를 받는다. 즉 <b>보유자가 없는 동안 팀은
- * 디메리트만 지고 버프는 없다.</b> 자세한 집행은 {@link PerkHolderManager} 에 있다.
+ * <p>주인이 나가면 보통 자리를 비운다. 운영 모드의 제왕과 신하·전속 광부는 주인을 유지한다.
+ * 두 경우 모두 나머지 팀원은 계속 {@code on_others} 를 받고 가호 4부터는 전원이
+ * {@code on_holder} 를 받는다. 자세한 집행은 {@link PerkHolderManager} 에 있다.
  *
  * <h2>{@code on_holder_amplified} — 강화된 보유자 묶음</h2>
  * <p>세트 단계 같은 바깥 조건이 「강화」를 켜면 보유자는 {@code on_holder} <b>대신</b> 이 묶음을

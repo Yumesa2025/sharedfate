@@ -2,7 +2,6 @@ package com.sharedfate.ops;
 
 import com.sharedfate.SharedFateMod;
 import com.sharedfate.net.ClientVersionRegistry;
-import com.sharedfate.perk.PerkHolderManager;
 import com.sharedfate.perk.PerkRegistry;
 import com.sharedfate.perk.effect.HolderEffect;
 import com.sharedfate.sync.*;
@@ -358,18 +357,6 @@ public final class OpsServer {
 			var player = server.getPlayerList().getPlayer(id);
 			if (player != null) run.dimensions.add(player.level().dimension().identifier().toString());
 		}
-		TeamState state = state();
-		if (state == null) return;
-		var manager = TeamManager.get(server);
-		var team = run.started.stream().map(manager::teamOf).filter(Objects::nonNull).findFirst().orElseThrow();
-		for (String id : state.ownedPerks) PerkRegistry.byId(id).ifPresent(perk -> {
-			for (var effect : perk.effects()) {
-				if (effect instanceof HolderEffect holder) {
-					UUID owner = PerkHolderManager.holderOf(holder, team.teamId());
-					if (owner != null) run.holders.put(id, owner);
-				}
-			}
-		});
 	}
 
 	public static int dragonPartySize(int fallback) {
@@ -426,13 +413,29 @@ public final class OpsServer {
 			active.decide("clear", active.clock.millis(), new OpsRun.End(killer, null));
 	}
 
+	/** 전원 이탈이나 재시작에 대비해 마지막 배정을 즉시 저장한다. */
+	public static void holderChanged(String id, UUID holder) {
+		if (active != null && active.running()) recordHolder(active.run, id, holder, active::persist);
+	}
+
+	static void recordHolder(OpsRun run, String id, UUID holder, Runnable persist) {
+		if (!OpsMode.enabled || holder == null || !run.started.contains(holder)) return;
+		if (!holder.equals(run.holders.put(id, holder))) persist.run();
+	}
+
+	static OpsRun.Perk resultPerk(OpsRun run, String id) {
+		var perk = PerkRegistry.byId(id).orElse(null);
+		if (perk == null) return new OpsRun.Perk(id, null, null);
+		boolean hasHolder = perk.effects().stream().anyMatch(HolderEffect.class::isInstance);
+		return new OpsRun.Perk(id, perk.rarity().id(), hasHolder ? run.holders.get(id) : null);
+	}
+
 	private void decide(String outcome, long end, OpsRun.End by) {
 		observe();
 		TeamState state = state();
 		List<OpsRun.Perk> perks = new ArrayList<>();
 		if (state != null) for (String id : state.ownedPerks) {
-			String tier = PerkRegistry.byId(id).map(p -> p.rarity().id()).orElse(null);
-			perks.add(new OpsRun.Perk(id, tier, run.holders.get(id)));
+			perks.add(resultPerk(run, id));
 		}
 		run.finish(config.instance, version, outcome, end, by, state == null ? 0 : state.xpLevel,
 				server.overworld().getSeed(), perks);

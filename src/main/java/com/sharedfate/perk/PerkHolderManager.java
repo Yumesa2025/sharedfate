@@ -1,6 +1,8 @@
 package com.sharedfate.perk;
 
 import com.sharedfate.SharedFateMod;
+import com.sharedfate.ops.OpsMode;
+import com.sharedfate.ops.OpsServer;
 import com.sharedfate.perk.effect.HolderEffect;
 import com.sharedfate.perk.effect.HolderEffect.HolderMode;
 import com.sharedfate.perk.effect.HolderEffect.ModeResolver;
@@ -60,10 +62,8 @@ import java.util.function.IntUnaryOperator;
  * <p>"고른 사람"은 {@code TeamState.perkOwners} 에 증강 id 별로 적혀 있다. 보유자와 달리 이
  * 값은 <b>월드 저장에 들어간다</b>. 적는 곳은 {@code PerkManager.commit} 한 자리뿐이다.
  *
- * <p><b>주인이 접속을 끊으면 그동안 보유자는 없다</b>({@link #fixedHolder} 가 null 을 돌려준다).
- * 무작위로 넘기면 「고정」이 아니게 되므로 넘기지 않는다. 다시 들어오면 다음 점검(반 초 이내)에
- * 그 사람이 곧바로 보유자로 돌아온다. 그동안 나머지 팀원은 {@code on_others} 를 계속 받는다 —
- * 왕이 없는 동안 팀이 디메리트만 지는 것도 의도한 결과다.
+ * <p>주인이 나가도 다른 사람에게 넘기지 않는다. 보통은 돌아올 때까지 자리를 비우지만,
+ * 운영 모드의 제왕과 신하·전속 광부는 오프라인 주인을 그대로 둔다.
  *
  * <p>주인이 적혀 있지 않은 경우도 있다. 「숨은 재능」처럼 다른 증강이 덤으로 준 증강은 고른
  * 사람이 없다. 그때는 <b>처음 뽑힌 사람을 그대로 주인으로 삼아 적어 둔다.</b> 한 번 정해지면
@@ -283,6 +283,12 @@ public final class PerkHolderManager {
 		return owner;
 	}
 
+	public static @Nullable UUID fixedHolder(HolderEffect effect, @Nullable UUID owner, List<UUID> online) {
+		if (OpsMode.enabled && ("sharedfate:king_and_subjects".equals(effect.perkId())
+				|| "sharedfate:shared_pickaxe".equals(effect.perkId()))) return owner;
+		return fixedHolder(owner, online);
+	}
+
 	/**
 	 * 최소 유지 시간을 채웠는가.
 	 *
@@ -350,8 +356,7 @@ public final class PerkHolderManager {
 	/**
 	 * {@code fixed_to_owner} 증강의 보유자를 주인에게 맞춘다.
 	 *
-	 * <p>순환도 최소 유지 시간도 보지 않는다. 주인이 접속해 있으면 주인이 보유자, 아니면
-	 * 보유자가 없다. 실제로 갈아 끼우는 것은 그 답이 지금과 달라졌을 때뿐이라, 주인이 그대로
+	 * <p>순환도 최소 유지 시간도 보지 않는다. 실제로 갈아 끼우는 것은 그 답이 지금과 달라졌을 때뿐이라, 주인이 그대로
 	 * 접속해 있는 보통의 틱에는 아무 일도 하지 않는다.
 	 *
 	 * <p>{@code on_pass} 는 언제나 걸지 않는다. 애초에 이 조합의 정의는
@@ -376,7 +381,7 @@ public final class PerkHolderManager {
 			}
 		}
 
-		UUID next = fixedHolder(owner, online);
+		UUID next = fixedHolder(effect, owner, online);
 		if (Objects.equals(next, holding.holder)) {
 			return;
 		}
@@ -551,6 +556,7 @@ public final class PerkHolderManager {
 			@Nullable UUID next, @Nullable UUID previous, boolean grantPass) {
 		holding.holder = next;
 		holding.since = now;
+		if (OpsMode.enabled && next != null) OpsServer.holderChanged(owned.perk().id(), next);
 
 		HolderEffect effect = owned.effect();
 		ServerPlayer previousPlayer = previous == null ? null : server.getPlayerList().getPlayer(previous);
@@ -570,6 +576,8 @@ public final class PerkHolderManager {
 			// 알리면 「보유자가 접속을 끊어 …」 같은 문구가 버프는 그대로인 채로 뜬다.
 			return;
 		}
+		// 오프라인 주인을 복구할 때는 보유자가 없다는 안내를 보내지 않는다.
+		if (OpsMode.enabled && next != null && nextPlayer == null) return;
 		announce(server, team, owned, nextPlayer);
 	}
 
@@ -702,7 +710,7 @@ public final class PerkHolderManager {
 	 * 벌을 받은 셈이라 디버프를 더 얹을 이유가 없다. 팀원이 이 사람뿐이면 보유자는 비워진다.
 	 *
 	 * <p>{@code fixed_to_owner} 인 효과는 여기서 건드리지 않는다. 죽은 것뿐이면 주인은 여전히
-	 * 주인이고, 접속을 끊었다면 {@link #reconcileFixed} 가 반 초 안에 보유자를 비운다.
+	 * 주인이고, 접속을 끊었다면 {@link #reconcileFixed} 가 보유 여부를 정한다.
 	 */
 	private static void release(@Nullable ServerPlayer player) {
 		if (player == null || HOLDINGS.isEmpty()) {
@@ -729,7 +737,7 @@ public final class PerkHolderManager {
 			}
 			if (owned.effect().fixedToOwner()) {
 				// 고정 보유자는 여기서 아무것도 하지 않는다. 죽은 것뿐이면 주인은 그대로
-				// 주인이고, 접속을 끊었다면 반 초 안에 reconcileFixed 가 보유자를 비운다.
+				// 주인이고, 접속을 끊었다면 reconcileFixed 가 보유 여부를 정한다.
 				// 여기서 손대면 죽을 때마다 보유자가 잠깐 사라졌다 돌아와 알림만 두 줄 남는다.
 				continue;
 			}
