@@ -1,6 +1,7 @@
 package com.sharedfate.ops.voice;
 
 import com.sharedfate.SharedFateMod;
+import com.sharedfate.ops.OpsConfig;
 import com.sharedfate.ops.OpsEvents;
 import com.sharedfate.ops.OpsMode;
 import de.maxhenkel.voicechat.api.Group;
@@ -13,13 +14,11 @@ import de.maxhenkel.voicechat.api.events.VoicechatServerStartedEvent;
 import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.level.ServerPlayer;
 
 /** Simple Voice Chat 이 불러오는 선택 진입점. */
 public final class PartyVoicePlugin implements VoicechatPlugin, PartyVoice.Groups {
-	private final PartyVoice party = new PartyVoice(
-			FabricLoader.getInstance().getConfigDir().resolve("sharedfate-ops.json"), this);
+	private final PartyVoice party = new PartyVoice(OpsConfig::voiceGroupsEnabled, this);
 	private volatile VoicechatServerApi api;
 	private Group group;
 

@@ -4,11 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.sharedfate.SharedFateMod;
 import com.sharedfate.ops.OpsMode;
-import java.io.IOException;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.constantpool.Utf8Entry;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -17,7 +14,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 class PartyVoiceTest {
 	private final UUID first = UUID.randomUUID();
@@ -25,12 +21,11 @@ class PartyVoiceTest {
 	private final FakeGroups groups = new FakeGroups();
 	private final boolean previous = OpsMode.enabled;
 	private PartyVoice party;
-	private Path config;
+	private boolean voiceGroups = true;
 
 	@BeforeEach
-	void setup(@TempDir Path dir) throws IOException {
-		config = Files.writeString(dir.resolve("sharedfate-ops.json"), "{}");
-		party = new PartyVoice(config, groups);
+	void setup() {
+		party = new PartyVoice(() -> voiceGroups, groups);
 		OpsMode.enabled = true;
 	}
 
@@ -86,12 +81,12 @@ class PartyVoiceTest {
 	}
 
 	@Test
-	void eitherSwitchDisablesGroups() throws IOException {
+	void eitherSwitchDisablesGroups() {
 		OpsMode.enabled = false;
 		party.onRunStarted(null, "x", List.of(first));
 		assertNull(groups.name);
 		OpsMode.enabled = true;
-		Files.writeString(config, "{\"voiceGroups\":false}");
+		voiceGroups = false;
 		party.onRunStarted(null, "y", List.of(first));
 		party.connected(first);
 		assertNull(groups.name);

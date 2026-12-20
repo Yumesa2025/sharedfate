@@ -36,6 +36,11 @@ class OpsFilesTest {
 		var config = OpsConfig.load(root);
 		assertFalse(config.enabled);
 		assertTrue(config.requireExactVersion && config.voiceGroups);
+		assertTrue(OpsConfig.voiceGroupsEnabled());
+		Files.writeString(root.resolve("config/sharedfate-ops.json"), "{\"voiceGroups\":false}");
+		assertTrue(OpsConfig.voiceGroupsEnabled());
+		OpsConfig.load(root);
+		assertFalse(OpsConfig.voiceGroupsEnabled());
 		assertEquals(14, OpsConfig.JSON.toJsonTree(config).getAsJsonObject().size());
 		assertEquals(root.resolve("daepoong/assign"), files.inbox);
 		assertEquals(root.resolve("daepoong/results"), files.results);
