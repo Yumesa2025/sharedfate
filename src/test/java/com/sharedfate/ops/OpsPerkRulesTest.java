@@ -80,6 +80,17 @@ class OpsPerkRulesTest {
 		assertEquals(PerkRegistry.all(), PerkRegistry.candidates(state));
 	}
 
+	@Test void 본인_피격에도_발동하는_증강은_혼자서도_뽑는다() {
+		run.start(Map.of(a, "A"), 1);
+		var pool = PerkRegistry.candidates(state);
+		for (String id : List.of("shared_suffering", "riposte")) {
+			assertTrue(pool.contains(perk(id)));
+			var hurt = com.sharedfate.perk.effect.OnTeamHurtEffect.class;
+			assertTrue(perk(id).effects().stream().filter(hurt::isInstance)
+					.map(hurt::cast).findFirst().orElseThrow().includesVictim());
+		}
+	}
+
 	@Test void 두_명은_교환_설정을_따른다() {
 		run.start(Map.of(a, "A", b, "B"), 1);
 		var pool = PerkRegistry.candidates(state);

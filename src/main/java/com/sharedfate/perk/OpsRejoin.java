@@ -1,6 +1,9 @@
 package com.sharedfate.perk;
 
 import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.Strictness;
+import com.sharedfate.SharedFateMod;
 import com.sharedfate.ops.OpsMode;
 import com.sharedfate.sync.RunProgressManager;
 import net.minecraft.resources.Identifier;
@@ -10,7 +13,9 @@ import net.minecraft.world.level.storage.LevelResource;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -18,14 +23,17 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BiFunction;
 
 /** 운영 회차의 개인 쿨타임과 정거장 복귀 예약. 서버 스레드에서만 다룬다. */
 public final class OpsRejoin {
-	private static final Gson JSON = new Gson();
+	private static final Gson JSON = new GsonBuilder().setStrictness(Strictness.STRICT).create();
 	private static OpsRejoin cached;
 	private final Path file;
 	private final int run;
 	private final State state;
+	private String lastSaveError;
+	private boolean preserveOriginal;
 
 	public record Home(UUID team, String dimension, double x, double y, double z,
 			float yaw, float pitch, long due) {}
@@ -63,35 +71,70 @@ public final class OpsRejoin {
 
 	static OpsRejoin load(Path world, int run, long now) {
 		Path file = world.resolve("sharedfate-rejoin-" + run + ".json");
+		if (Files.notExists(file)) return new OpsRejoin(file, run, new State());
+		State state;
 		try {
-			State state = Files.exists(file) ? JSON.fromJson(Files.readString(file), State.class) : new State();
-			OpsRejoin data = new OpsRejoin(file, run, state);
-			// 월드 자동 저장보다 예약 파일이 최신이면 되감긴 만큼 기한도 당긴다.
-			long rewind = Math.max(0, state.savedAt - now);
-			boolean active = state.waits.values().stream().flatMap(m -> m.values().stream())
-					.anyMatch(w -> w.ready < 0);
-			if (rewind > 0 || active) {
-				// 충돌 당시 진행 중이던 효과는 복구 순간에 한 번만 종료한다.
-				state.waits.values().forEach(m -> m.replaceAll((key, w) -> w.ready < 0
-						? w.finish(now) : new Wait(w.ticks, Math.max(0, w.ready - rewind))));
-				state.homes.replaceAll((id, h) -> new Home(h.team, h.dimension, h.x, h.y, h.z,
-						h.yaw, h.pitch, h.due - rewind));
-				state.savedAt = now;
-				data.save();
+			state = JSON.fromJson(Files.readString(file), State.class);
+			if (state == null || state.waits == null || state.homes == null
+					|| state.waits.values().stream().anyMatch(waits -> waits == null
+						|| waits.values().stream().anyMatch(w -> w == null || w.ticks < 0))
+					|| state.homes.values().stream().anyMatch(h -> h == null || h.team == null
+						|| h.dimension == null || !Double.isFinite(h.x) || !Double.isFinite(h.y)
+						|| !Double.isFinite(h.z) || !Float.isFinite(h.yaw) || !Float.isFinite(h.pitch))) {
+				throw new IllegalArgumentException("재접속 상태 값이 잘못되었습니다.");
 			}
-			return data;
-		} catch (IOException e) {
-			throw new UncheckedIOException(e);
+		} catch (IOException | RuntimeException e) {
+			var empty = new OpsRejoin(file, run, new State());
+			Path backup = file.resolveSibling(file.getFileName() + ".corrupt-" + System.currentTimeMillis());
+			try {
+				if (e instanceof IOException && !(e instanceof java.nio.charset.CharacterCodingException)) {
+					// 일시적인 읽기 오류면 원본을 옮기거나 덮어쓰지 않는다.
+					empty.preserveOriginal = true;
+				} else {
+					Files.move(file, backup);
+				}
+			} catch (IOException moveError) {
+				empty.preserveOriginal = true;
+				e.addSuppressed(moveError);
+			}
+			SharedFateMod.LOGGER.warn("재접속 정보를 읽지 못해 빈 상태로 시작합니다. 원본 보존 위치 {}",
+					empty.preserveOriginal ? file : backup, e);
+			return empty;
 		}
+		OpsRejoin data = new OpsRejoin(file, run, state);
+		// 월드 자동 저장보다 예약 파일이 최신이면 되감긴 만큼 기한도 당긴다.
+		long rewind = Math.max(0, state.savedAt - now);
+		boolean active = state.waits.values().stream().flatMap(m -> m.values().stream())
+				.anyMatch(w -> w.ready < 0);
+		if (rewind > 0 || active) {
+			// 충돌 당시 진행 중이던 효과는 복구 순간에 한 번만 종료한다.
+			state.waits.values().forEach(m -> m.replaceAll((key, w) -> w.ready < 0
+					? w.finish(now) : new Wait(w.ticks, Math.max(0, w.ready - rewind))));
+			state.homes.replaceAll((id, h) -> new Home(h.team, h.dimension, h.x, h.y, h.z,
+					h.yaw, h.pitch, h.due - rewind));
+			state.savedAt = now;
+			data.save();
+		}
+		return data;
 	}
 
 	private void save() {
+		if (preserveOriginal) return;
 		Path temp = file.resolveSibling(file.getFileName() + ".tmp");
 		try {
-			Files.writeString(temp, JSON.toJson(state));
+			var bytes = StandardCharsets.UTF_8.encode(JSON.toJson(state));
+			try (var channel = FileChannel.open(temp, StandardOpenOption.CREATE,
+					StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)) {
+				while (bytes.hasRemaining()) channel.write(bytes);
+				channel.force(true);
+			}
 			Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-		} catch (IOException e) {
-			throw new UncheckedIOException(e);
+			lastSaveError = null;
+		} catch (IOException | RuntimeException e) {
+			if (!e.toString().equals(lastSaveError)) {
+				lastSaveError = e.toString();
+				SharedFateMod.LOGGER.warn("재접속 정보 저장 실패. 메모리에서 계속합니다. {}", file, e);
+			}
 		}
 	}
 
@@ -139,6 +182,19 @@ public final class OpsRejoin {
 		var result = new HashMap<>(state.homes);
 		result.values().removeIf(home -> home.due > now);
 		return result;
+	}
+
+	public enum ReturnResult { WAIT, DONE, FAILED, SPECTATOR, WRONG_TEAM, MISSING_LEVEL, UNSAFE }
+
+	public void processDue(long now, BiFunction<UUID, Home, ReturnResult> attempt) {
+		due(now).forEach((id, home) -> {
+			ReturnResult result = attempt.apply(id, home);
+			if (result == ReturnResult.WAIT) return;
+			complete(id);
+			if (result != ReturnResult.DONE) {
+				SharedFateMod.LOGGER.warn("정거장 복귀 예약을 취소했습니다. 대상 {} 사유 {}", id, result);
+			}
+		});
 	}
 
 	public void complete(UUID id) {
