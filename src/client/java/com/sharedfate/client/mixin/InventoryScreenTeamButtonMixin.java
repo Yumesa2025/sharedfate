@@ -1,5 +1,6 @@
 package com.sharedfate.client.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import com.sharedfate.client.ClientStatRows;
 import com.sharedfate.client.ClientTeamState;
 import com.sharedfate.client.team.TeamScreen;
@@ -90,6 +91,7 @@ public abstract class InventoryScreenTeamButtonMixin {
 
 	@Inject(method = "init", at = @At("TAIL"))
 	private void sharedfate$addTeamButton(CallbackInfo ci) {
+		if (!ClientModGate.active()) return;
 		if (!((Object) this instanceof InventoryScreen)) return;
 		sharedfate$teamButton = Button.builder(
 						Component.literal(InventoryTeamButton.LABEL),
@@ -117,6 +119,7 @@ public abstract class InventoryScreenTeamButtonMixin {
 
 	@Inject(method = EXTRACT_RENDER_STATE, at = @At("HEAD"))
 	private void sharedfate$followWindow(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+		if (!ClientModGate.active()) return;
 		if (!((Object) this instanceof InventoryScreen)) return;
 		sharedfate$layOut();
 	}
@@ -130,6 +133,7 @@ public abstract class InventoryScreenTeamButtonMixin {
 	 */
 	@Inject(method = EXTRACT_RENDER_STATE, at = @At("TAIL"))
 	private void sharedfate$drawStats(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+		if (!ClientModGate.active()) return;
 		if (!((Object) this instanceof InventoryScreen)) return;
 		if (sharedfate$stats == null || !sharedfate$stats.visible()) {
 			return;
@@ -165,6 +169,7 @@ public abstract class InventoryScreenTeamButtonMixin {
 		int available = InventoryTeamButton.available(
 				self.width, window.sharedfate$getImageWidth(), window.sharedfate$getLeftPos());
 		boolean inTeam = ClientTeamState.inTeam();
+		boolean locked = ClientModGate.teamLocked();
 
 		// 맨 앞에 서는 단추의 글자는 팀이 있느냐에 따라 다르고, 폭은 그 글자를 재서 잡는다.
 		String leadLabel = inTeam ? InventoryTeamButton.LABEL : InventoryTeamButton.CREATE_LABEL;
@@ -174,7 +179,10 @@ public abstract class InventoryScreenTeamButtonMixin {
 				? InventoryTeamButton.perkButtonWidth(
 						font.width(InventoryTeamButton.PERK_LABEL), available, leadWidth)
 				: 0;
-		int rowWidth = InventoryTeamButton.buttonRowWidth(leadWidth, perkWidth);
+		if (locked && inTeam) {
+			perkWidth = InventoryTeamButton.buttonWidth(font.width(InventoryTeamButton.PERK_LABEL), available);
+		}
+		int rowWidth = locked ? perkWidth : InventoryTeamButton.buttonRowWidth(leadWidth, perkWidth);
 
 		// 최종값이 아니라 증강·세트가 얹은 보정치다. 무기를 바꿔도 숫자가 출렁이지 않는다.
 		List<List<PanelRow>> groups = ClientStatRows.bonusGroups();
@@ -187,8 +195,8 @@ public abstract class InventoryScreenTeamButtonMixin {
 		int buttonY = InventoryTeamButton.y(window.sharedfate$getTopPos());
 
 		// 감출 때 폭을 0 으로 줄이지 않는다. 0폭 단추는 안 보이지만 눌리는 자리가 남는다.
-		sharedfate$teamButton.setVisible(inTeam);
-		sharedfate$createButton.setVisible(!inTeam);
+		sharedfate$teamButton.setVisible(inTeam && !locked);
+		sharedfate$createButton.setVisible(!inTeam && !locked);
 		Button lead = inTeam ? sharedfate$teamButton : sharedfate$createButton;
 		lead.setWidth(leadWidth);
 		lead.setPosition(left, buttonY);
@@ -198,7 +206,7 @@ public abstract class InventoryScreenTeamButtonMixin {
 		if (perkWidth > 0) {
 			sharedfate$perkButton.setWidth(perkWidth);
 			sharedfate$perkButton.setPosition(
-					left + leadWidth + InventoryTeamButton.BUTTON_GAP, buttonY);
+					locked ? left : left + leadWidth + InventoryTeamButton.BUTTON_GAP, buttonY);
 		}
 
 		sharedfate$statLeft = left;

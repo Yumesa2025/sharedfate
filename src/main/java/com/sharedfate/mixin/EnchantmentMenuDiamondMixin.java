@@ -1,5 +1,6 @@
 package com.sharedfate.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -116,14 +117,14 @@ public abstract class EnchantmentMenuDiamondMixin implements EnchantmentDiamondA
 	private void sharedfate$addDiamondSlot(
 			int containerId, Inventory inventory, ContainerLevelAccess levelAccess,
 			CallbackInfo ci) {
+		if (!ClientModGate.enabledFor(inventory.player)) return;
 		sharedfate$owner = inventory.player;
 		sharedfate$diamonds = new SimpleContainer(1);
 		sharedfate$diamondSlot = ((AbstractContainerMenu) (Object) this).slots.size();
 		((AbstractContainerMenuAccessor) this).sharedfate$invokeAddSlot(
 				new EnchantmentDiamondSlot(
 						sharedfate$diamonds, 0, DIAMOND_SLOT_X, DIAMOND_SLOT_Y));
-		// 요구 개수를 화면 쪽에 알려 주는 통로다. 양쪽에서 똑같이 붙어야 하므로
-		// 조건 없이 언제나 단다.
+		// 요구 개수를 알려 주는 데이터 칸도 다이아몬드 칸과 함께 단다.
 		((AbstractContainerMenuAccessor) this).sharedfate$invokeAddDataSlot(
 				new EnchantmentCostDataSlot(sharedfate$owner));
 	}
@@ -137,7 +138,7 @@ public abstract class EnchantmentMenuDiamondMixin implements EnchantmentDiamondA
 	@Inject(method = "removed", at = @At("HEAD"))
 	private void sharedfate$returnDiamonds(Player player, CallbackInfo ci) {
 		// 창을 닫으면 화면용 개수도 기본값으로 되돌린다. 다음 창은 열릴 때 다시 받는다.
-		if (!(player instanceof ServerPlayer)) {
+		if (sharedfate$diamonds != null && !(player instanceof ServerPlayer)) {
 			EnchantmentDiamondCost.resetShown();
 		}
 		Container diamonds = sharedfate$diamonds;
@@ -156,7 +157,7 @@ public abstract class EnchantmentMenuDiamondMixin implements EnchantmentDiamondA
 	)
 	private void sharedfate$requireDiamonds(
 			Player player, int id, CallbackInfoReturnable<Boolean> cir) {
-		if (id < 0 || id >= EnchantmentDiamondCost.SLOT_COUNT) {
+		if (sharedfate$diamonds == null || id < 0 || id >= EnchantmentDiamondCost.SLOT_COUNT) {
 			// 범위 밖은 바닐라가 기록을 남기고 거절한다. 그 자리를 뺏지 않는다.
 			return;
 		}
@@ -184,7 +185,7 @@ public abstract class EnchantmentMenuDiamondMixin implements EnchantmentDiamondA
 			allow = 2
 	)
 	private int sharedfate$dropLevelRequirement(int experienceLevel) {
-		return Integer.MAX_VALUE;
+		return sharedfate$diamonds == null ? experienceLevel : Integer.MAX_VALUE;
 	}
 
 	/**
@@ -206,6 +207,10 @@ public abstract class EnchantmentMenuDiamondMixin implements EnchantmentDiamondA
 	private void sharedfate$chargeDiamonds(
 			ContainerLevelAccess levelAccess, BiConsumer<Level, BlockPos> enchantAction,
 			Operation<Void> original, Player player, int id) {
+		if (sharedfate$diamonds == null) {
+			original.call(levelAccess, enchantAction);
+			return;
+		}
 		EnchantmentMenu menu = (EnchantmentMenu) (Object) this;
 		original.call(levelAccess, (BiConsumer<Level, BlockPos>) (level, pos) -> {
 			// getGoldCount 는 이름과 달리 청금석 개수를 돌려준다.
@@ -227,6 +232,7 @@ public abstract class EnchantmentMenuDiamondMixin implements EnchantmentDiamondA
 	@Inject(method = "quickMoveStack", at = @At("HEAD"), cancellable = true)
 	private void sharedfate$quickMoveDiamonds(
 			Player player, int index, CallbackInfoReturnable<ItemStack> cir) {
+		if (sharedfate$diamonds == null) return;
 		AbstractContainerMenu menu = (AbstractContainerMenu) (Object) this;
 		int extraStart = ((ExpandedMenuLayout) menu).sharedfate$extraSlotStart();
 		int extraSize = ExpandedInventoryManager.EXTRA_SIZE;

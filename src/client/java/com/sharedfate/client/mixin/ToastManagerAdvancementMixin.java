@@ -1,5 +1,6 @@
 package com.sharedfate.client.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import net.minecraft.client.gui.components.toasts.AdvancementToast;
 import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.gui.components.toasts.ToastManager;
@@ -19,6 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ToastManagerAdvancementMixin {
 	@Inject(method = "addToast", at = @At("HEAD"), cancellable = true)
 	private void sharedfate$dropAdvancementToast(Toast toast, CallbackInfo callback) {
+		if (!ClientModGate.active()) return;
 		if (toast instanceof AdvancementToast) {
 			callback.cancel();
 		}

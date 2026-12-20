@@ -1,5 +1,6 @@
 package com.sharedfate.client.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.sharedfate.client.hud.PendingDamageHearts;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -45,6 +46,7 @@ public abstract class HudPendingDamageMixin {
 	private void sharedfate$beginPendingHearts(GuiGraphicsExtractor graphics, Player player, int x,
 			int y, int rowHeight, int regenIndex, float maxHealth, int health, int displayHealth,
 			int absorption, boolean blinking, CallbackInfo ci) {
+		if (!ClientModGate.active()) return;
 		PendingDamageHearts.begin();
 	}
 
@@ -61,6 +63,7 @@ public abstract class HudPendingDamageMixin {
 			int absorption, boolean blinking, CallbackInfo ci,
 			@Local(index = 17) int heart, @Local(index = 20) int heartX,
 			@Local(index = 21) int heartY) {
+		if (!ClientModGate.active()) return;
 		PendingDamageHearts.note(heart, heartX, heartY);
 	}
 
@@ -68,6 +71,7 @@ public abstract class HudPendingDamageMixin {
 	private void sharedfate$drawPendingHearts(GuiGraphicsExtractor graphics, Player player, int x,
 			int y, int rowHeight, int regenIndex, float maxHealth, int health, int displayHealth,
 			int absorption, boolean blinking, CallbackInfo ci) {
+		if (!ClientModGate.active()) return;
 		PendingDamageHearts.draw(graphics, player, maxHealth);
 	}
 }

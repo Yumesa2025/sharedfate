@@ -1,5 +1,6 @@
 package com.sharedfate.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import com.sharedfate.team.TeamLookup;
 import com.sharedfate.team.TeamState;
 import com.sharedfate.inventory.ExpandedInventoryContainer;
@@ -143,7 +144,7 @@ public abstract class InventoryMixin {
 	@Inject(method = "fillStackedContents", at = @At("TAIL"))
 	private void sharedfate$fillExtraStackedContents(
 			StackedItemContents contents, CallbackInfo ci) {
-		if (!ExpandedInventoryManager.enabled()) {
+		if (!ClientModGate.enabledFor(this.player) || !ExpandedInventoryManager.enabled()) {
 			return;
 		}
 		ExpandedInventoryContainer extra = ExpandedInventoryManager.extraFor(this.player);

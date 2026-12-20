@@ -1,6 +1,13 @@
 package com.sharedfate.enchant;
 
 import com.sharedfate.config.SharedFateConfig;
+import com.sharedfate.net.ClientModGate;
+import com.sharedfate.net.HandshakePayload;
+import com.sharedfate.mixin.AbstractContainerMenuAccessor;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.inventory.AnvilMenu;
+import net.minecraft.world.inventory.InventoryMenu;
 import com.sharedfate.SharedFateMod;
 import com.sharedfate.TestBootstrap;
 import com.sharedfate.inventory.ExpandedInventoryManager;
@@ -89,6 +96,41 @@ class ShieldEnchantmentTableTest {
 	}
 
 	// ------------------------------------------------------------------ 클라이언트
+
+	@Test
+	void 악수와_재설정에_따라_클라이언트_메뉴의_칸이_달라진다() throws Exception {
+		Player player = hollowPlayer();
+		Level level = (Level) unsafe().allocateInstance(ServerLevel.class);
+		setField(Level.class, level, "isClientSide", true);
+		setField(Entity.class, player, "level", level);
+		int previous = SharedFateMod.config.mainInventoryRows;
+		try {
+			SharedFateMod.config.mainInventoryRows = 6;
+			ClientModGate.resetClient();
+			assertMenus(player, 38, 10, 39, 46);
+			ClientModGate.accept(HandshakePayload.current());
+			assertMenus(player, 66, 12, 67, 73);
+			ClientModGate.resetClient();
+			assertMenus(player, 38, 10, 39, 46);
+			setField(Level.class, level, "isClientSide", false);
+			assertMenus(player, 66, 12, 67, 73);
+		} finally {
+			SharedFateMod.config.mainInventoryRows = previous;
+			ClientModGate.resetClient();
+		}
+	}
+
+	private static void assertMenus(Player player, int tableSlots, int dataSlots, int anvilSlots, int inventorySlots) {
+		Inventory inventory = player.getInventory();
+		EnchantmentMenu table = new EnchantmentMenu(1, inventory);
+		assertEquals(tableSlots, table.slots.size());
+		assertEquals(dataSlots, ((AbstractContainerMenuAccessor) table).sharedfate$remoteDataSlots().size());
+		AnvilMenu anvil = new AnvilMenu(2, inventory);
+		assertEquals(anvilSlots, anvil.slots.size());
+		anvil.setData(0, 42);
+		assertEquals(anvilSlots == 39 ? 42 : AnvilDiamondCost.DIAMONDS_PER_REPAIR, anvil.getCost());
+		assertEquals(inventorySlots, new InventoryMenu(inventory, false, player).slots.size());
+	}
 
 	@Test
 	void 클라이언트에서_방패_다음에_청금석을_올려도_서버가_보낸_비용이_남는다() throws Exception {

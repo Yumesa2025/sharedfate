@@ -1,5 +1,6 @@
 package com.sharedfate.client.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import com.sharedfate.client.ClientTeamState;
 import com.sharedfate.inventory.ExpandedInventoryManager;
 import com.sharedfate.inventory.ExpandedMenuLayout;
@@ -75,6 +76,7 @@ public abstract class ContainerScreenMixin {
 
 	@Inject(method = "init", at = @At("HEAD"))
 	private void sharedfate$prepareExpandedLayout(CallbackInfo ci) {
+		if (!ClientModGate.active()) return;
 		Minecraft client = Minecraft.getInstance();
 		if (client.player != null && ExpandedInventoryManager.enabled()) {
 			ExpandedInventoryManager.setClientTeamActive(client.player, ClientTeamState.inTeam());
@@ -85,6 +87,7 @@ public abstract class ContainerScreenMixin {
 	/** 회차 중에 팀에 들어가거나 나가면 창 높이가 곧바로 따라가야 한다. */
 	@Inject(method = "containerTick", at = @At("HEAD"))
 	private void sharedfate$followTeamChanges(CallbackInfo ci) {
+		if (!ClientModGate.active()) return;
 		if (sharedfate$applyImageHeight()) {
 			Screen self = (Screen) (Object) this;
 			self.resize(self.width, self.height);
@@ -94,6 +97,7 @@ public abstract class ContainerScreenMixin {
 	@Inject(method = "extractSlots", at = @At("HEAD"))
 	private void sharedfate$drawExtraPanel(
 			GuiGraphicsExtractor graphics, CallbackInfo ci) {
+		if (!ClientModGate.active()) return;
 		int inventoryTop = sharedfate$expandedInventoryTop();
 		if (inventoryTop < 0) {
 			return;

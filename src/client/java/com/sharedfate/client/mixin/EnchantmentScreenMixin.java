@@ -1,5 +1,6 @@
 package com.sharedfate.client.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -53,6 +54,7 @@ public abstract class EnchantmentScreenMixin {
 	 */
 	@Inject(method = "extractBackground", at = @At("TAIL"))
 	private void sharedfate$showGrades(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+		if (!ClientModGate.active()) return;
 		var screen = (EnchantmentScreen) (Object) this;
 		var layout = (AbstractContainerScreenAccessor) this;
 		var font = net.minecraft.client.Minecraft.getInstance().font;
@@ -97,6 +99,7 @@ public abstract class EnchantmentScreenMixin {
 			allow = 1
 	)
 	private int sharedfate$threeLapisOnButtons(int lapis) {
+		if (!ClientModGate.active()) return lapis;
 		return EnchantmentTableRules.effectiveLapis(lapis);
 	}
 
@@ -111,6 +114,7 @@ public abstract class EnchantmentScreenMixin {
 			allow = 1
 	)
 	private int sharedfate$threeLapisInTooltip(int lapis) {
+		if (!ClientModGate.active()) return lapis;
 		return EnchantmentTableRules.effectiveLapis(lapis);
 	}
 
@@ -133,6 +137,7 @@ public abstract class EnchantmentScreenMixin {
 			allow = 2
 	)
 	private int[] sharedfate$diamondCostsOnButtons(int[] costs) {
+		if (!ClientModGate.active()) return costs;
 		return EnchantmentDiamondCost.displayCosts(costs);
 	}
 
@@ -148,6 +153,7 @@ public abstract class EnchantmentScreenMixin {
 			allow = 1
 	)
 	private int sharedfate$diamondsInsteadOfLevelOnButtons(int experienceLevel) {
+		if (!ClientModGate.active()) return experienceLevel;
 		return sharedfate$ownedDiamonds();
 	}
 
@@ -163,6 +169,7 @@ public abstract class EnchantmentScreenMixin {
 			allow = 2
 	)
 	private int[] sharedfate$diamondCostsInTooltip(int[] costs) {
+		if (!ClientModGate.active()) return costs;
 		return EnchantmentDiamondCost.displayCosts(costs);
 	}
 
@@ -177,6 +184,7 @@ public abstract class EnchantmentScreenMixin {
 			allow = 1
 	)
 	private int sharedfate$diamondsInsteadOfLevelInTooltip(int experienceLevel) {
+		if (!ClientModGate.active()) return experienceLevel;
 		return sharedfate$ownedDiamonds();
 	}
 
@@ -191,6 +199,7 @@ public abstract class EnchantmentScreenMixin {
 			target = "Lnet/minecraft/network/chat/CommonComponents;joinLines(Ljava/util/Collection;)Lnet/minecraft/network/chat/Component;"))
 	private Component sharedfate$diamondTooltipText(java.util.Collection<Component> lines,
 			Operation<Component> original) {
+		if (!ClientModGate.active()) return original.call(lines);
 		// 비용 줄을 합치기 전에 고쳐 화면과 내레이션에 같은 문구가 들어간다.
 		return original.call(EnchantmentDiamondTooltip.rewrite(List.copyOf(lines)));
 	}
@@ -204,6 +213,7 @@ public abstract class EnchantmentScreenMixin {
 	 */
 	@Inject(method = "init", at = @At("RETURN"))
 	private void sharedfate$moveInventoryLabel(CallbackInfo ci) {
+		if (!ClientModGate.active()) return;
 		AbstractContainerScreenAccessor screen = (AbstractContainerScreenAccessor) this;
 		screen.sharedfate$setInventoryLabelX(INVENTORY_LABEL_X);
 		screen.sharedfate$setInventoryLabelY(INVENTORY_LABEL_Y);

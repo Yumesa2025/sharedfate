@@ -1,5 +1,6 @@
 package com.sharedfate.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.sharedfate.enchant.EnchantmentTableRules;
@@ -51,6 +52,9 @@ public abstract class EnchantmentMenuTableRulesMixin {
 	)
 	private int sharedfate$fixedGrade(
 			RandomSource random, int slot, int shelves, ItemStack stack, Operation<Integer> original) {
+		if (((com.sharedfate.enchant.EnchantmentDiamondAccess) this).sharedfate$diamondContainer() == null) {
+			return original.call(random, slot, shelves, stack);
+		}
 		return EnchantmentTableRules.grade(shelves);
 	}
 
@@ -61,7 +65,7 @@ public abstract class EnchantmentMenuTableRulesMixin {
 			cancellable = true
 	)
 	private void sharedfate$requireLapis(Player player, int id, CallbackInfoReturnable<Boolean> cir) {
-		if (id < 0 || id >= 3) {
+		if (!ClientModGate.enabledFor(player) || id < 0 || id >= 3) {
 			// 범위 밖은 바닐라가 기록을 남기고 거절한다. 그 자리를 뺏지 않는다.
 			return;
 		}
@@ -81,6 +85,7 @@ public abstract class EnchantmentMenuTableRulesMixin {
 	)
 	private void sharedfate$consumeThreeLapis(
 			ItemStack lapis, int amount, LivingEntity entity, Operation<Void> original) {
-		original.call(lapis, EnchantmentTableRules.LAPIS_COST, entity);
+		boolean vanilla = entity.level() != null && entity.level().isClientSide() && !ClientModGate.active();
+		original.call(lapis, vanilla ? amount : EnchantmentTableRules.LAPIS_COST, entity);
 	}
 }

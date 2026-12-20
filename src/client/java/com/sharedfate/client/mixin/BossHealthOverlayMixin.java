@@ -1,5 +1,6 @@
 package com.sharedfate.client.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import com.sharedfate.sync.RunProgressManager;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.BossHealthOverlay;
@@ -38,6 +39,7 @@ public abstract class BossHealthOverlayMixin {
 	)
 	private void sharedfate$skipRunProgressBar(
 			GuiGraphicsExtractor extractor, int x, int y, BossEvent event, CallbackInfo ci) {
+		if (!ClientModGate.active()) return;
 		if (RunProgressManager.BOSS_EVENT_ID.equals(event.getId())) {
 			ci.cancel();
 		}

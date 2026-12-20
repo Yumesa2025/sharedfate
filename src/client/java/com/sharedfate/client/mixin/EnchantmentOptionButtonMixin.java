@@ -1,5 +1,6 @@
 package com.sharedfate.client.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.sharedfate.enchant.EnchantmentDiamondCost;
 import com.sharedfate.enchant.EnchantmentTableRules;
@@ -29,6 +30,7 @@ public abstract class EnchantmentOptionButtonMixin {
 			allow = 1
 	)
 	private Identifier[] sharedfate$threeLapisSprites(Identifier[] sprites) {
+		if (!ClientModGate.active()) return sprites;
 		return sharedfate$lastSpriteOnly(sprites);
 	}
 
@@ -44,6 +46,7 @@ public abstract class EnchantmentOptionButtonMixin {
 			allow = 1
 	)
 	private Identifier[] sharedfate$threeLapisDisabledSprites(Identifier[] sprites) {
+		if (!ClientModGate.active()) return sprites;
 		return sharedfate$lastSpriteOnly(sprites);
 	}
 
@@ -69,6 +72,7 @@ public abstract class EnchantmentOptionButtonMixin {
 			allow = 1
 	)
 	private int[] sharedfate$diamondCostsOnButtons(int[] costs) {
+		if (!ClientModGate.active()) return costs;
 		return EnchantmentDiamondCost.displayCosts(costs);
 	}
 }

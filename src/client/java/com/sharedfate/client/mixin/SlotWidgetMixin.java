@@ -1,5 +1,6 @@
 package com.sharedfate.client.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import com.sharedfate.client.ClientTeamState;
 import com.sharedfate.inventory.ExpandedInventoryContainer;
 import com.sharedfate.inventory.SelfPaintedSlot;
@@ -20,6 +21,7 @@ public abstract class SlotWidgetMixin {
 
 	@Inject(method = "extractWidgetRenderState", at = @At("HEAD"))
 	private void sharedfate$drawExtraSlotBackground(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+		if (!ClientModGate.active()) return;
 		SlotWidget widget = (SlotWidget) (Object) this;
 		Slot slot = widget.slot();
 		int x = widget.getX() + 1;
@@ -35,6 +37,7 @@ public abstract class SlotWidgetMixin {
 
 	@Inject(method = "extractWidgetRenderState", at = @At("RETURN"))
 	private void sharedfate$markAllySlot(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+		if (!ClientModGate.active()) return;
 		SlotWidget widget = (SlotWidget) (Object) this;
 		Slot slot = widget.slot();
 		int x = widget.getX() + 1;

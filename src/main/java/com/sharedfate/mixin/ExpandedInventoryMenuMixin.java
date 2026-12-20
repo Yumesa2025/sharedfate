@@ -1,5 +1,6 @@
 package com.sharedfate.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import com.sharedfate.inventory.ExpandedInventoryContainer;
 import com.sharedfate.inventory.ExpandedInventoryManager;
 import com.sharedfate.inventory.ExpandedInventoryMoves;
@@ -36,7 +37,7 @@ public abstract class ExpandedInventoryMenuMixin {
 	@Inject(method = "<init>", at = @At("TAIL"))
 	private void sharedfate$appendExpandedSlots(
 			Inventory inventory, boolean active, Player owner, CallbackInfo ci) {
-		if (!ExpandedInventoryManager.enabled()) {
+		if (!ClientModGate.enabledFor(owner) || !ExpandedInventoryManager.enabled()) {
 			return;
 		}
 
@@ -80,7 +81,7 @@ public abstract class ExpandedInventoryMenuMixin {
 	@Inject(method = "quickMoveStack", at = @At("HEAD"), cancellable = true)
 	private void sharedfate$quickMoveFromExtra(
 			Player player, int index, CallbackInfoReturnable<ItemStack> cir) {
-		if (!ExpandedInventoryManager.enabled()
+		if (!ClientModGate.enabledFor(player) || !ExpandedInventoryManager.enabled()
 				|| index < ExpandedInventoryManager.VANILLA_INVENTORY_MENU_SIZE
 				|| index >= ExpandedInventoryManager.EXPANDED_INVENTORY_MENU_SIZE) {
 			return;

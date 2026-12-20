@@ -1,5 +1,6 @@
 package com.sharedfate.client.mixin;
 
+import com.sharedfate.net.ClientModGate;
 import com.sharedfate.client.hud.FoodCapacityHud;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
@@ -27,6 +28,7 @@ public abstract class HudFoodCapacityMixin {
 	@Inject(method = "extractFood", at = @At("TAIL"))
 	private void sharedfate$drawFoodCapacity(GuiGraphicsExtractor graphics, Player player, int top,
 			int right, CallbackInfo ci) {
+		if (!ClientModGate.active()) return;
 		FoodCapacityHud.draw(graphics, player, top, right);
 	}
 }
