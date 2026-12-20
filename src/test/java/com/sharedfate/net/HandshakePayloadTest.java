@@ -23,12 +23,50 @@ class HandshakePayloadTest {
 		assertNotNull(ClientModGate.rejection(required, required + " "));
 		assertEquals("모드팩을 갱신하세요. 필요한 SharedFate 판: 0.47.0-daepoong / 지금 판: 0.46.0-dev",
 				ClientModGate.rejection(required, "0.46.0-dev"));
-		assertEquals("이 서버는 SharedFate 모드가 필요합니다. 모드팩을 설치하세요. 필요한 판: 0.47.0-daepoong",
+	}
+
+	@Test
+	void 악수_후_판_응답이_없으면_갱신을_안내한다() {
+		String required = "0.47.0-daepoong";
+		assertEquals("모드팩을 갱신하세요. 필요한 SharedFate 판: 0.47.0-daepoong / 지금 판: 응답 없음",
 				ClientModGate.rejection(required, null));
 	}
 
 	@Test
-	void 운영_모드_잠금은_악수로_받고_재접속_때_지운다() {
+	void 악수는_구판과_같이_규약과_배치_두_칸만_주고받는다() {
+		FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+		try {
+			SharedFateMod.config.mainInventoryRows = 6;
+			HandshakePayload.CODEC.encode(buffer, HandshakePayload.current());
+			assertEquals(2, buffer.readableBytes());
+			assertEquals(43, buffer.readVarInt());
+			assertEquals(1, buffer.readVarInt());
+			buffer.writeVarInt(42).writeVarInt(0);
+			var legacy = HandshakePayload.CODEC.decode(buffer);
+			assertEquals(42, legacy.protocolVersion());
+			assertEquals(0, legacy.inventoryLayout());
+			assertFalse(buffer.isReadable());
+		} finally {
+			buffer.release();
+		}
+	}
+
+	@Test
+	void 악수_채널만_있으면_구판으로_안내한다() {
+		assertEquals("모드팩을 갱신하세요. 필요한 SharedFate 판: 0.47.0-daepoong / 지금 판: 구판(0.46 이하)",
+				ClientModGate.legacyRejection("0.47.0-daepoong"));
+	}
+
+	@Test
+	void 모드_미설치_안내는_운영_모드에서만_판을_넣는다() {
+		assertEquals("이 서버는 SharedFate 모드가 필요합니다. 모드팩을 설치하세요. 필요한 판: 0.47.0-daepoong",
+				ClientModGate.missingMod("0.47.0-daepoong", true));
+		assertEquals("이 서버는 SharedFate 모드가 필요합니다.\n클라이언트에 모드를 설치한 뒤 다시 접속해 주세요.",
+				ClientModGate.missingMod("0.47.0-daepoong", false));
+	}
+
+	@Test
+	void 운영_모드_잠금은_따로_받고_재접속_때_지운다() {
 		boolean previous = OpsMode.enabled;
 		FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
 		try {
@@ -36,9 +74,14 @@ class HandshakePayloadTest {
 			HandshakePayload.CODEC.encode(buffer, HandshakePayload.current());
 			ClientModGate.accept(HandshakePayload.CODEC.decode(buffer));
 			assertTrue(ClientModGate.active());
+			assertFalse(ClientModGate.teamLocked());
+			TeamLockPayload.CODEC.encode(buffer, TeamLockPayload.current());
+			ClientModGate.accept(TeamLockPayload.CODEC.decode(buffer));
 			assertTrue(ClientModGate.teamLocked());
 			ClientModGate.resetClient();
 			assertFalse(ClientModGate.active());
+			assertFalse(ClientModGate.teamLocked());
+			ClientModGate.accept(HandshakePayload.current());
 			assertFalse(ClientModGate.teamLocked());
 		} finally {
 			buffer.release();

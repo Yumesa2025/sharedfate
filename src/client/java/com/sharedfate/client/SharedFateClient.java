@@ -28,6 +28,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import com.sharedfate.net.StatSnapshotPayload;
 import com.sharedfate.net.DamageAlertPayload;
 import com.sharedfate.net.HandshakePayload;
+import com.sharedfate.net.TeamLockPayload;
 import com.sharedfate.net.OpenTeamScreenPayload;
 import com.sharedfate.net.DragonPrepVotePayload;
 import com.sharedfate.net.PerkClientFeaturesPayload;
@@ -92,6 +93,8 @@ public class SharedFateClient implements ClientModInitializer {
 					}
 					ClientModGate.accept(payload);
 				});
+		ClientConfigurationNetworking.registerGlobalReceiver(TeamLockPayload.TYPE,
+				(payload, context) -> ClientModGate.accept(payload));
 
 		registerPlay(TeamSyncPayload.TYPE, (payload, context) -> {
 			Minecraft client = Minecraft.getInstance();
