@@ -4,6 +4,7 @@ import com.sharedfate.SharedFateMod;
 import com.sharedfate.ops.OpsMode;
 import com.sharedfate.ops.OpsServer;
 import com.sharedfate.perk.OpsRejoin;
+import com.sharedfate.perk.OpsRejoin.ReturnResult;
 import com.sharedfate.perk.PerkChoiceSession;
 import com.sharedfate.perk.effect.SwapExplosionEffect;
 import com.sharedfate.team.ShareTeam;
@@ -17,6 +18,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -35,8 +37,8 @@ import java.util.random.RandomGenerator;
  * <p>매 교환마다 새로 무작위로 뽑는다({@link PositionSwapManager.Position#gather}). 목적지가
  * 된 사람은 애초에 안 움직이므로 복귀 대상도 아니다.
  *
- * <h2>복귀에는 안전성 검사가 없다</h2>
- * <p>15초 사이에 원래 자리가 용암·몹·블록으로 막혔거나 폭발로 파여 있어도 그대로 보낸다.
+ * <h2>운영 모드에서만 복귀할 자리를 검사한다</h2>
+ * <p>일반 모드에서는 15초 사이에 원래 자리가 용암·몹·블록으로 막혔거나 폭발로 파여 있어도 그대로 보낸다.
  *
  * <h2>복귀에는 폭발이 붙지 않는다</h2>
  * <p>모이는 순간에는 {@code swap_explosion}이 각자의 옛 자리에서 한 번씩 터지지만(폭발
@@ -192,21 +194,34 @@ public final class RallyPointManager {
 			if (mover == null || mover.isRemoved() || mover.isDeadOrDying()) {
 				continue;
 			}
-			moveHome(mover, pending.moverOrigins.get(i));
+			if (!moveHome(mover, pending.moverOrigins.get(i))) {
+				SharedFateMod.LOGGER.warn("정거장 복귀 중 {} 이동이 실패했습니다.", mover.getPlainTextName());
+			}
 		}
 	}
 
 	/** 복귀 시각이 지난 사람은 다시 접속해 이동할 수 있는 첫 틱에 처리한다. */
 	private static void returnDue(MinecraftServer server, OpsRejoin data) {
-		data.due(server.overworld().getGameTime()).forEach((id, home) -> {
+		data.processDue(server.overworld().getGameTime(), (id, home) -> {
 			ServerPlayer mover = server.getPlayerList().getPlayer(id);
-			if (mover == null || mover.isRemoved() || mover.isDeadOrDying() || mover.isSpectator()) return;
+			if (mover == null || mover.isRemoved()) return ReturnResult.WAIT;
+			if (mover.isSpectator()) return ReturnResult.SPECTATOR;
 			ShareTeam team = TeamManager.get(server).teamOf(id);
-			if (team == null || !team.teamId().equals(home.team())) return;
-			var level = server.getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse(home.dimension())));
-			if (level == null) return;
-			var origin = new PositionSwapManager.Position(level, home.x(), home.y(), home.z(), home.yaw(), home.pitch());
-			if (moveHome(mover, origin)) data.complete(id);
+			if (team == null || !team.teamId().equals(home.team())) return ReturnResult.WRONG_TEAM;
+			if (mover.isDeadOrDying()) return ReturnResult.WAIT;
+			var dimension = Identifier.tryParse(home.dimension());
+			if (dimension == null) return ReturnResult.MISSING_LEVEL;
+			var level = server.getLevel(ResourceKey.create(Registries.DIMENSION, dimension));
+			if (level == null) return ReturnResult.MISSING_LEVEL;
+			if (EndFightTeleportLock.blocks(mover, level)) {
+				EndFightTeleportLock.refuse(mover);
+				return ReturnResult.DONE;
+			}
+			var spot = RallyLanding.find(level, new Vec3(home.x(), home.y(), home.z()),
+					mover.getScale(), level.getWorldBorder()::isWithinBounds);
+			if (spot == null) return ReturnResult.UNSAFE;
+			var origin = new PositionSwapManager.Position(level, spot.x, spot.y, spot.z, home.yaw(), home.pitch());
+			return moveHome(mover, origin) ? ReturnResult.DONE : ReturnResult.FAILED;
 		});
 	}
 
@@ -220,7 +235,6 @@ public final class RallyPointManager {
 			mover.sendSystemMessage(Component.literal("정거장에서 원래 자리로 돌아왔습니다."));
 			return true;
 		}
-		SharedFateMod.LOGGER.warn("정거장 복귀 중 {} 이동이 실패했습니다.", mover.getPlainTextName());
 		return false;
 	}
 

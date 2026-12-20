@@ -6,6 +6,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
@@ -85,5 +86,51 @@ class OpsRejoinTest {
 		var recovered = OpsRejoin.load(world, 1, 100);
 		assertEquals(0, recovered.remaining(player, "flight_charm", 1300));
 		assertTrue(recovered.due(400).containsKey(player));
+	}
+
+	@Test
+	void 손상된_파일은_옆에_보존하고_빈_상태로_다시_시작한다() throws Exception {
+		int run = 0;
+		for (String raw : List.of("", "null", "{", "{\"homes\":null}", "{\"waits\":null}")) {
+			Path file = world.resolve("sharedfate-rejoin-" + ++run + ".json");
+			Files.writeString(file, raw);
+			var data = OpsRejoin.load(world, run, 0);
+			assertTrue(data.due(0).isEmpty());
+			assertFalse(Files.exists(file));
+			try (var backups = Files.newDirectoryStream(world, file.getFileName() + ".corrupt-*")) {
+				assertEquals(raw, Files.readString(backups.iterator().next()));
+			}
+			data.begin(player, "flight_charm", 40);
+			assertEquals(40, OpsRejoin.load(world, run, 10).remaining(player, "flight_charm", 10));
+		}
+	}
+
+	@Test
+	void 저장_실패에도_메모리에서_계속하고_다음_저장에_복구한다() throws Exception {
+		Path missing = world.resolve("missing");
+		var data = OpsRejoin.load(missing, 1, 0);
+		data.begin(player, "flight_charm", 40);
+		data.finish(player, "flight_charm", 10);
+		assertEquals(30, data.remaining(player, "flight_charm", 20));
+		Files.createDirectory(missing);
+		data.gather(List.of(), java.util.Map.of(), 20);
+		assertEquals(30, OpsRejoin.load(missing, 1, 20).remaining(player, "flight_charm", 20));
+	}
+
+	@Test
+	void 오프라인만_기다리고_실패한_복귀는_다시_시도하지_않는다() {
+		var data = OpsRejoin.load(world, 2, 0);
+		var home = new OpsRejoin.Home(team, "minecraft:overworld", 1, 64, 2, 0, 0, 300);
+		data.gather(List.of(player), java.util.Map.of(player, home), 0);
+		data.processDue(300, (id, pos) -> OpsRejoin.ReturnResult.WAIT);
+		assertTrue(data.due(301).containsKey(player));
+		for (var result : OpsRejoin.ReturnResult.values()) {
+			if (result == OpsRejoin.ReturnResult.WAIT) continue;
+			data.gather(List.of(player), java.util.Map.of(player, home), 300);
+			data.processDue(301, (id, pos) -> result);
+			assertFalse(data.due(302).containsKey(player), result.name());
+		}
+		data.processDue(302, (id, pos) -> fail("복귀 재시도"));
+		assertTrue(OpsRejoin.load(world, 2, 303).due(303).isEmpty());
 	}
 }
