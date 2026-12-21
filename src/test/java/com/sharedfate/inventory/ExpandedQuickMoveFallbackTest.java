@@ -104,21 +104,6 @@ class ExpandedQuickMoveFallbackTest {
 		return total;
 	}
 
-	/**
-	 * 바닐라가 추가 칸 번호를 어느 갈래에도 걸지 못해 아무 일도 하지 않던 화면들.
-	 *
-	 * <p>대장장이 작업대·양조대·직조기·석재 절단기·화로 계열은 생성자가 {@code inventory.player} 를 거쳐
-	 * 세계나 레지스트리를 찾으므로 살아 있는 세계 없이는 만들 수 없다.
-	 *
-	 * <p>⚠ <b>모루는 여기서 빠졌다.</b> 모루에 다이아몬드 값을 붙이면서 전용 주입
-	 * ({@code AnvilMenuQuickMoveMixin})이 그 화면의 쉬프트 클릭을 직접 처리하게 됐고, 그래서
-	 * 「바닐라가 손을 놓는다」는 이 목록의 전제가 모루에는 더 이상 맞지 않는다.
-	 *
-	 * <p>그 대가로 <b>{@code ItemCombinerMenu} 갈래를 지키는 표본이 사라졌다.</b> 예전에는
-	 * 모루가 대장장이 작업대 몫까지 대신 지켰다. 그 전용 주입은
-	 * {@code instanceof AnvilMenu} 로 가르므로 대장장이 작업대는 여전히 이 폴백이 처리해야
-	 * 하는데, 그 화면은 세계 없이 만들 수 없어 시험이 닿지 않는다 — <b>눈으로 확인할 자리다.</b>
-	 */
 	private static Map<String, Function<Inventory, AbstractContainerMenu>> deadEndScreens() {
 		Map<String, Function<Inventory, AbstractContainerMenu>> screens = new LinkedHashMap<>();
 		screens.put("연마석", inventory -> new GrindstoneMenu(1, inventory));
@@ -188,21 +173,22 @@ class ExpandedQuickMoveFallbackTest {
 		}
 	}
 
-	/** 바닐라가 확실히 손을 놓고 있었는지 — 우리가 나서지 않으면 정말 아무 일도 없다. */
 	@Test
-	void 바닐라만으로는_그_화면들에서_아무_일도_일어나지_않는다() {
-		for (Map.Entry<String, Function<Inventory, AbstractContainerMenu>> screen
-				: deadEndScreens().entrySet()) {
+	void 공통_뒤처리_전에도_위_세_줄과_같은_갈래로_간다() {
+		for (var factory : deadEndScreens().values()) {
 			ExpandedInventoryManager.clearRuntimeState();
-			AbstractContainerMenu menu = screen.getValue().apply(openInventory());
+			AbstractContainerMenu menu = factory.apply(openInventory());
 			int extra = extraStart(menu);
 			menu.getSlot(extra).set(new ItemStack(Items.DIAMOND, 3));
-
-			ItemStack vanilla = menu.quickMoveStack(null, extra);
-
-			assertTrue(vanilla.isEmpty(), screen.getKey() + ": 바닐라는 빈 스택을 돌려준다");
-			assertEquals(3, menu.getSlot(extra).getItem().getCount(),
-					screen.getKey() + ": 바닐라는 이 번호를 모른다");
+			int main = playerStart(menu);
+			menu.getSlot(main).set(new ItemStack(Items.DIAMOND, 3));
+			menu.quickMoveStack(null, main);
+			int moved = menu.getSlot(main + 27).getItem().getCount();
+			menu.getSlot(main + 27).set(ItemStack.EMPTY);
+			menu.getSlot(main).set(ItemStack.EMPTY);
+			menu.quickMoveStack(null, extra);
+			assertEquals(moved, menu.getSlot(main + 27).getItem().getCount());
+			assertEquals(3, totalCount(menu, Items.DIAMOND));
 		}
 	}
 
@@ -244,7 +230,7 @@ class ExpandedQuickMoveFallbackTest {
 	}
 
 	@Test
-	void 제작대는_기존_Mixin_이_먼저_처리하고_공통_자리는_비켜선다() {
+	void 제작대는_격자에_한_번만_옮긴다() {
 		Inventory inventory = openInventory();
 		CraftingMenu menu = new CraftingMenu(1, inventory);
 		int extra = extraStart(menu);

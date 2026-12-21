@@ -11,6 +11,7 @@ import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.inventory.BeaconMenu;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.FurnaceMenu;
 import net.minecraft.world.inventory.InventoryMenu;
 import java.awt.Rectangle;
@@ -299,7 +300,7 @@ class EnchantmentDiamondCostTest {
 		menu.getSlot(2).set(new ItemStack(Items.COBBLESTONE, 10));
 		menu.getSlot(38).set(new ItemStack(Items.COBBLESTONE, 20));
 
-		menu.quickMoveStack(player, 38);
+		menu.clicked(38, 0, ContainerInput.QUICK_MOVE, player);
 
 		assertEquals(20, menu.getSlot(29).getItem().getCount(), "핫바 첫 칸으로 가야 한다");
 		assertEquals(10, menu.getSlot(2).getItem().getCount(), "위 세 줄로 합쳐지면 안 된다");
@@ -407,7 +408,7 @@ class EnchantmentDiamondCostTest {
 
 	// --------------------------------------------------------------- 도구
 
-	private static final class MenuLevel extends ServerLevel {
+	static final class MenuLevel extends ServerLevel {
 		RecipeManager recipes;
 
 		private MenuLevel() {
@@ -469,16 +470,25 @@ class EnchantmentDiamondCostTest {
 
 	@Test
 	void 해금_18칸에서_핫바_검과_재료를_쉬프트_클릭한다() throws Exception {
+		checkEnchantClick(29);
+	}
+
+	@Test
+	void 해금_18칸에서_추가_칸의_검과_재료를_쉬프트_클릭한다() throws Exception {
+		checkEnchantClick(38);
+	}
+
+	private static void checkEnchantClick(int start) throws Exception {
 		Player player = hollowPlayer(false);
 		ExpandedInventoryManager.extraFor(player).setClientActive(true);
 		ExpandedInventoryManager.setClientUnlockedSlots(18);
 		var menu = new EnchantmentMenu(1, player.getInventory());
 		ExpandedInventoryManager.updateMenuLayout(menu, true, 18);
-		menu.getSlot(29).set(new ItemStack(Items.IRON_SWORD));
-		menu.getSlot(30).set(new ItemStack(Items.LAPIS_LAZULI, 3));
-		menu.getSlot(31).set(new ItemStack(Items.DIAMOND, 10));
-		for (int i = 29; i <= 31; i++) {
-			menu.quickMoveStack(player, i);
+		menu.getSlot(start).set(new ItemStack(Items.IRON_SWORD));
+		menu.getSlot(start + 1).set(new ItemStack(Items.LAPIS_LAZULI, 3));
+		menu.getSlot(start + 2).set(new ItemStack(Items.DIAMOND, 10));
+		for (int i = start; i < start + 3; i++) {
+			menu.clicked(i, 0, ContainerInput.QUICK_MOVE, player);
 			assertFalse(menu.getSlot(i).hasItem());
 		}
 		assertTrue(menu.getSlot(0).getItem().is(Items.IRON_SWORD));
@@ -510,7 +520,7 @@ class EnchantmentDiamondCostTest {
 		return ((EnchantmentDiamondAccess) menu).sharedfate$diamondMenuSlot();
 	}
 
-	private static Player hollowPlayer(boolean creative) throws Exception {
+	static Player hollowPlayer(boolean creative) throws Exception {
 		Player player = (Player) unsafe().allocateInstance(HollowPlayer.class);
 		setField(Entity.class, player, "random", RandomSource.create(20260901L));
 		Abilities abilities = new Abilities();
@@ -520,14 +530,14 @@ class EnchantmentDiamondCostTest {
 		return player;
 	}
 
-	private static void setField(Class<?> owner, Object target, String name, Object value)
+	static void setField(Class<?> owner, Object target, String name, Object value)
 			throws Exception {
 		Field field = owner.getDeclaredField(name);
 		field.setAccessible(true);
 		field.set(target, value);
 	}
 
-	private static sun.misc.Unsafe unsafe() throws Exception {
+	static sun.misc.Unsafe unsafe() throws Exception {
 		Field field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
 		field.setAccessible(true);
 		return (sun.misc.Unsafe) field.get(null);

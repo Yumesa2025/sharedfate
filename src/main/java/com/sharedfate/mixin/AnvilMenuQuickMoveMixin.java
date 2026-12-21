@@ -51,12 +51,8 @@ public abstract class AnvilMenuQuickMoveMixin {
 	protected ContainerLevelAccess access;
 
 	/**
-	 * 쉬프트 클릭이 다이아몬드 칸과 추가 27칸을 알아보게 한다.
-	 *
-	 * <p>바닐라 {@code ItemCombinerMenu.quickMoveStack} 은 재료 두 칸·결과 한 칸·플레이어
-	 * 36칸만 안다. 그 밖의 번호(다이아몬드 칸·추가 27칸)는 어느 갈래에도 걸리지 않아
-	 * 바닐라가 <b>아무 일도 하지 않고 빈 스택을 돌려준다</b>(옮기지 않았으므로 안전하지만
-	 * 불편하다). 여기서 그 번호만 가로챈다.
+	 * 다이아몬드만 전용 칸으로 먼저 보낸다. 나머지 추가 칸은
+	 * {@link ExpandedQuickMoveSourceMixin}이 모루·대장장이 작업대의 입력 판정에 맡긴다.
 	 */
 	@Inject(method = "quickMoveStack", at = @At("HEAD"), cancellable = true)
 	private void sharedfate$quickMoveAnvilDiamonds(
@@ -86,13 +82,6 @@ public abstract class AnvilMenuQuickMoveMixin {
 		if ((fromExtra || fromPlayer) && stack.is(Items.DIAMOND)
 				&& diamondSlot != AnvilDiamondAccess.NO_SLOT) {
 			sharedfate$finishQuickMove(player, cir, menu, slot, stack, new int[] {diamondSlot});
-			return;
-		}
-		// 추가 칸에서 온 것은 바닐라 세 줄처럼 핫바로만 보낸다. 위 세 줄을 섞으면 같은
-		// 아이템이 덜 찬 칸으로 합쳐져 위로 올라간다.
-		if (fromExtra) {
-			sharedfate$finishQuickMove(player, cir, menu, slot, stack,
-					ExpandedInventoryMoves.hotbarOrder(PLAYER_SLOT_START));
 			return;
 		}
 		// 다이아몬드 칸에서 온 것은 플레이어 인벤토리로 돌려보낸다.

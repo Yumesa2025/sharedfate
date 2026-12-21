@@ -128,16 +128,9 @@ public abstract class ExpandedStandardMenuMixin implements ExpandedMenuLayout {
 	 * <b>추가 칸부터</b> 채워, 상자에서 쉬프트 클릭한 물건이 핫바가 아니라 아래 칸으로
 	 * 날아간다.
 	 *
-	 * <h2>출발이 추가 칸이면 핫바로만 보낸다</h2>
-	 *
-	 * <p>신호기와 양조대는 「어느 갈래에도 걸리지 않은 번호」를 마지막에
-	 * {@code moveItemStackTo(플레이어 시작, 플레이어 시작 + 36)} 으로 흘려보낸다. 추가 칸
-	 * 번호가 바로 그 경우다. 여기서 목록에 추가 27칸을 끼워 넣으면 <b>출발 칸이 목적지에
-	 * 섞여</b> 자기 자신과 합쳐지고, 아이템이 두 배로 늘어난다.
-	 *
-	 * <p>그렇다고 바닐라 범위 그대로 두면 <b>위 세 줄부터</b> 채워져, 핫바가 비어 있어도 물건이
-	 * 위로 올라간다. 그래서 그 호출만은 다른 화면들과 같이 <b>핫바 아홉 칸</b>으로 바꾼다 —
-	 * 추가 칸이 목록에 없으니 복제도 생기지 않는다.
+	 * <p>창 쪽의 목적지는 quickMoveStack이 먼저 고른다. 신호기·양조대 등에서
+	 * 추가 칸의 원본을 플레이어 전체로 보내는 호출이 들어오더라도 핫바만 허용한다.
+	 * 출발 칸과 자기 자신이 합쳐져 복제되거나 위 세 줄에 합쳐지는 것을 막는다.
 	 */
 	@Inject(method = "moveItemStackTo", at = @At("HEAD"), cancellable = true)
 	private void sharedfate$moveAcrossExpandedInventory(
