@@ -3,6 +3,7 @@ package com.sharedfate.ops;
 import com.google.gson.JsonObject;
 import com.sharedfate.SharedFateMod;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 
 import java.io.IOException;
 import java.nio.file.*;
@@ -84,17 +85,22 @@ final class OpsProfiles {
 
 	record Profile(String nickname, String title, int titleColor, int chatColor) {
 		static Profile parse(JsonObject entry) {
-			String name = string(entry, "nickname", string(entry, "name", ""));
+			String name = string(entry, "nickname", null);
 			var title = entry.get("title");
 			var object = title == null || title.isJsonNull() ? new JsonObject() : title.getAsJsonObject();
 			return new Profile(name, string(object, "text", ""), color(object, "color"), color(entry, "chat_color"));
 		}
 
-		Component name(String vanilla, boolean withTitle, int rgb) {
-			String text = nickname.isEmpty() ? vanilla : nickname;
-			if (!withTitle || title.isEmpty()) return Component.literal(text).withColor(rgb);
-			return Component.literal("<" + title + ">").withColor(titleColor)
-					.append(Component.literal(" " + text).withColor(rgb));
+		Component nicknameOnly() {
+			return nickname == null ? null : Component.literal(nickname);
+		}
+
+		MutableComponent titlePrefix() {
+			return title.isEmpty() ? Component.empty() : Component.literal("<" + title + "> ").withColor(titleColor);
+		}
+
+		Component tagName() {
+			return nickname == null ? null : titlePrefix().append(Component.literal(nickname).withColor(0xFFFFFF));
 		}
 	}
 
@@ -106,8 +112,8 @@ final class OpsProfiles {
 		return profile;
 	}
 
-	Component display(UUID id, String vanilla) {
+	Component tagName(UUID id) {
 		var profile = lookup(id);
-		return profile == null ? null : profile.name(vanilla, true, 0xFFFFFF);
+		return profile == null ? null : profile.tagName();
 	}
 }
