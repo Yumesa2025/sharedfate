@@ -1,0 +1,110 @@
+package com.sharedfate.ops;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.sharedfate.SharedFateMod;
+import com.sharedfate.TestBootstrap;
+import com.sharedfate.command.ShareTeamCommand;
+import com.sharedfate.config.SharedFateConfig;
+import com.sharedfate.sync.RunProgressManager;
+import com.sharedfate.sync.VictoryTeamResolver;
+import com.sharedfate.team.TeamManager;
+import java.io.IOException;
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.instruction.InvokeInstruction;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
+import net.minecraft.commands.CommandSourceStack;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class OpsTestCommandTest {
+	private final UUID player = UUID.randomUUID();
+	private final UUID absent = UUID.randomUUID();
+	private final OpsRun run = new OpsRun(new OpsFiles.Assignment("test", 0, List.of(player, absent)), 1, 0);
+
+	@BeforeAll static void bootstrap() { TestBootstrap.ensureInitialized(); }
+
+	@Test void 두_설정을_모두_켜야_가지가_생긴다(@TempDir Path root) throws IOException {
+		var previous = SharedFateMod.config;
+		boolean enabled = OpsMode.enabled;
+		var config = OpsConfig.load(root);
+		try {
+			SharedFateMod.config = new SharedFateConfig();
+			for (boolean ops : List.of(false, true)) for (boolean test : List.of(false, true)) {
+				config.enabled = ops;
+				config.testCommands = test;
+				Files.writeString(root.resolve("config/sharedfate-ops.json"), OpsConfig.JSON.toJson(config));
+				OpsMode.enabled = OpsConfig.load(root).enabled;
+				var dispatcher = new CommandDispatcher<CommandSourceStack>();
+				ShareTeamCommand.register(dispatcher, SharedFateMod.config);
+				var node = dispatcher.getRoot().getChild("shareteam").getChild("opstest");
+				if (ops && test) {
+					assertNotNull(node.getChild("clear").getCommand());
+					assertNotNull(node.getChild("clear").getChild("player").getCommand());
+				} else assertNull(node);
+			}
+		} finally {
+			SharedFateMod.config = previous;
+			OpsMode.enabled = enabled;
+			Files.writeString(root.resolve("config/sharedfate-ops.json"), "{}");
+			OpsConfig.load(root);
+		}
+	}
+
+	@Test void 진행_전과_종료_뒤에는_거절한다() {
+		assertTrue(OpsServer.testClearError(null, false, null).contains("running"));
+		assertTrue(OpsServer.testClearError(run, false, null).contains("running"));
+		run.start(Map.of(player, "A"), 1);
+		run.finish("s", "v", "wipe", 2, null, 0, 1L, List.of());
+		assertTrue(OpsServer.testClearError(run, false, null).contains("running"));
+	}
+
+	@Test void 배정됐어도_시작하지_않은_사람은_거절한다() {
+		run.start(Map.of(player, "A"), 1);
+		assertTrue(OpsServer.testClearError(run, false, absent).contains("시작 명단"));
+	}
+
+	@Test void 이미_승리했으면_거절한다() {
+		run.start(Map.of(player, "A"), 1);
+		assertTrue(OpsServer.testClearError(run, true, player).contains("이미"));
+	}
+
+	@Test void 지정한_처치자가_집계되는_승리_결과에_남는다() {
+		run.start(Map.of(player, "A"), 1);
+		assertNull(OpsServer.testClearError(run, false, player));
+		var resolved = OpsServer.resolveTestClear(new TeamManager(), player);
+		run.finish("s", "v", "clear", 2, new OpsRun.End(resolved.killer(), null), 0, 1L, List.of());
+		assertEquals("clear", run.result.outcome());
+		assertTrue(run.result.counted());
+		assertEquals(new OpsRun.End(player, null), run.result.ended_by());
+	}
+
+	@Test void 처치자를_생략하면_시작한_한_팀만_고른다() {
+		var manager = new TeamManager();
+		var team = manager.createTeam("대풍", player, 20);
+		manager.stateByTeamId(team.teamId()).runStarted = true;
+		var resolved = OpsServer.resolveTestClear(manager, null);
+		assertSame(team, resolved.team());
+		assertNull(resolved.killer());
+		assertEquals(VictoryTeamResolver.Outcome.SOLE_STARTED_TEAM, resolved.outcome());
+	}
+
+	@Test void 실제_처치와_시험이_같은_승리_처리를_호출한다() throws IOException {
+		assertTrue(calls(RunProgressManager.class, "onDeath", "applyVictory"));
+		assertTrue(calls(OpsServer.class, "testClear", "applyVictory"));
+		assertTrue(calls(RunProgressManager.class, "applyVictory", "clear"));
+		assertTrue(calls(RunProgressManager.class, "applyVictory", "declareVictory"));
+	}
+
+	private static boolean calls(Class<?> owner, String method, String name) throws IOException {
+		try (var input = owner.getResourceAsStream(owner.getSimpleName() + ".class")) {
+			return ClassFile.of().parse(input.readAllBytes()).methods().stream()
+					.filter(m -> m.methodName().equalsString(method))
+					.flatMap(m -> m.code().orElseThrow().elementStream())
+					.anyMatch(e -> e instanceof InvokeInstruction call && call.name().equalsString(name));
+		}
+	}
+}

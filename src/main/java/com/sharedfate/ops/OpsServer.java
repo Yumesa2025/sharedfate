@@ -75,6 +75,9 @@ public final class OpsServer {
 		OpsMode.requireExactVersion = config.enabled && config.requireExactVersion;
 		OpsMode.enabled = config.enabled;
 		if (!config.enabled) return;
+		if (config.testCommands) {
+			SharedFateMod.LOGGER.warn("[OPS] 운영 시험 명령이 켜져 있습니다. 실제 운영에서는 끄십시오");
+		}
 		ConnectPayload.register();
 		ServerLifecycleEvents.SERVER_STARTING.register(server -> active = new OpsServer(server, config));
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
@@ -370,6 +373,10 @@ public final class OpsServer {
 	}
 
 	private boolean running() {
+		return running(run);
+	}
+
+	private static boolean running(OpsRun run) {
 		return run != null && run.startedAt != null && run.result == null;
 	}
 
@@ -433,6 +440,26 @@ public final class OpsServer {
 		String cause = mirrored ? run.sources.get(victim) : cause(source);
 		if (cause != null) run.sources.put(victim, cause);
 		active.decide("wipe", active.clock.millis(), new OpsRun.End(victim, cause));
+	}
+
+	static String testClearError(OpsRun run, boolean victory, UUID killer) {
+		if (victory) return "이미 승리 판정이 났습니다.";
+		if (!running(run)) return "진행 중(running)인 운영 회차가 없습니다.";
+		if (killer != null && !run.started.contains(killer)) return "시작 명단에 없는 플레이어입니다.";
+		return null;
+	}
+
+	static VictoryTeamResolver.Resolution resolveTestClear(TeamManager manager, UUID killer) {
+		return VictoryTeamResolver.resolve(manager, new VictoryTeamResolver.Candidates(killer, null, null));
+	}
+
+	/** 실패하면 사유를, 승리를 처리하면 null을 돌려준다. */
+	public static String testClear(MinecraftServer server, UUID killer) {
+		String error = testClearError(active == null ? null : active.run, RunProgressManager.isVictory(), killer);
+		if (error != null) return error;
+		var resolved = resolveTestClear(TeamManager.get(server), killer);
+		SharedFateMod.LOGGER.warn("[OPS] 시험 명령으로 clear 판정 run={} killer={}", active.run.id(), killer);
+		return RunProgressManager.applyVictory(server, resolved) ? null : "아직 시작하지 않은 팀입니다.";
 	}
 
 	public static void clear(UUID killer) {

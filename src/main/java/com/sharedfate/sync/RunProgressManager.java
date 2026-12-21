@@ -139,11 +139,15 @@ public final class RunProgressManager {
 		// 옮겼다. 4단계가 이미 같은 규칙을 품고 있어, 두 곳에 두면 언젠가 어긋난다.
 		VictoryTeamResolver.Resolution resolved =
 				VictoryTeamResolver.resolve(server, dragon, source);
+		applyVictory(server, resolved);
+	}
+
+	public static boolean applyVictory(MinecraftServer server, VictoryTeamResolver.Resolution resolved) {
 		if (!resolved.victory()) {
 			SharedFateMod.LOGGER.info(
 					"[RUN] 아직 시작하지 않은 팀 '{}' 의 드래곤 처치라 승리로 세지 않습니다.",
 					resolved.teamName());
-			return;
+			return false;
 		}
 		ShareTeam winningTeam = resolved.team();
 		Player killer = VictoryTeamResolver.killerPlayer(server, resolved);
@@ -156,6 +160,7 @@ public final class RunProgressManager {
 				resolved.outcome(), resolved.teamName(), resolved.killer());
 		com.sharedfate.ops.OpsServer.clear(resolved.killer());
 		declareVictory(server, winningTeam, killer, winningName);
+		return true;
 	}
 
 	private static void declareVictory(

@@ -133,6 +133,9 @@ public final class ShareTeamCommand {
 				.then(RunResetCommand.node())
 				.then(RunResetCommand.confirmNode(RunResetMessages.CONFIRM_WORD_EN))
 				.then(RunResetCommand.confirmNode(RunResetMessages.CONFIRM_WORD_KO)));
+		if (com.sharedfate.ops.OpsConfig.testCommandsEnabled()) {
+			root.addChild(OpsTestCommand.node().build());
+		}
 		registerAlias(dispatcher, root);
 		// /yes · /수락 은 최상위로도 받는다. 되돌릴 수 없는 것을 눈앞에 두고 /shareteam 부터
 		// 치게 하면 오타가 난다.
