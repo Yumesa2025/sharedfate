@@ -53,6 +53,26 @@ class OpsFilesTest {
 		}
 	}
 
+	@Test void onlyNewlyAssignedObserversReconnect() {
+		var saved = OpsMode.observers;
+		var assigned = OpsMode.assigned;
+		boolean enabled = OpsMode.enabled;
+		try {
+			OpsMode.enabled = true;
+			OpsMode.observers = Set.of(A, B);
+			OpsMode.assigned = Set.of();
+			var members = Set.of(A, UUID.randomUUID());
+			assertEquals(List.of(A), OpsMode.updateAssignment(members));
+			assertTrue(OpsMode.isObserver(B));
+			assertFalse(OpsMode.isObserver(A));
+			assertTrue(OpsMode.updateAssignment(members).isEmpty());
+		} finally {
+			OpsMode.observers = saved;
+			OpsMode.assigned = assigned;
+			OpsMode.enabled = enabled;
+		}
+	}
+
 	@Test void observerConfig() throws IOException {
 		assertFalse(OpsConfig.load(root).observerIds.contains(A));
 		var path = root.resolve("config/sharedfate-ops.json");

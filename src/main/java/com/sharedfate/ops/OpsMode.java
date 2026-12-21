@@ -24,6 +24,13 @@ public final class OpsMode {
 		return enabled && id != null && observers.contains(id) && !assigned.contains(id);
 	}
 
+	// 관전으로 검사를 생략한 계정은 새 배정으로 바꾸기 전에 골라낸다.
+	static List<UUID> updateAssignment(Set<UUID> next) {
+		var reconnect = next.stream().filter(OpsMode::isObserver).toList();
+		assigned = next;
+		return reconnect;
+	}
+
 	public static List<ServerPlayer> participants(List<ServerPlayer> players) {
 		if (!enabled || observers.isEmpty()) return players;
 		return players.stream().filter(player -> !isObserver(player.getUUID())).toList();

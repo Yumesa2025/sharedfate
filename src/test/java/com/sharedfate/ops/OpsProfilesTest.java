@@ -51,12 +51,52 @@ class OpsProfilesTest {
 
 	@Test void brokenReplacementKeepsPreviousName() throws Exception {
 		write("{\"nickname\":\"대굴\"}");
-		for (String bad : new String[]{"{", "null", "{}", "{\"schema_version\":1,\"players\":[]}",
-				"{\"schema_version\":1,\"players\":{\"bad\":{\"nickname\":42}}}"}) {
+		for (String bad : new String[]{"{", "null", "{\"schema_version\":1,\"players\":[]}",
+				"{\"schema_version\":1}", "{\"schema_version\":1,\"players\":null}"}) {
 			Files.writeString(file, bad);
 			profiles.reload(true);
 			assertEquals("대굴", profiles.display(id, "Steve").getString());
 		}
+	}
+
+	@Test void invalidEntryOnlyClearsItsOwnName() throws Exception {
+		var other = UUID.randomUUID();
+		var logs = new java.util.ArrayList<String>();
+		profiles = new OpsProfiles(file, logs::add);
+		write("{\"nickname\":\"A\"}");
+		int revision = 0;
+		for (String bad : new String[]{"null", "[]", "{\"nickname\":42}", "{\"title\":true}"}) {
+			Files.writeString(file, """
+					{"schema_version":1,"players":{"%s":%s,"%s":{"nickname":"B%d"}}}
+					""".formatted(id, bad, other, ++revision));
+			profiles.reload(true);
+			assertNull(profiles.lookup(id));
+			assertEquals("B" + revision, profiles.lookup(other).nickname());
+		}
+		assertEquals(1, logs.size());
+		assertTrue(logs.getFirst().contains(id.toString()));
+		write("{}");
+		write("null");
+		assertEquals(2, logs.size());
+	}
+
+	@Test void fileWarningRepeatsAfterRecovery() throws Exception {
+		var logs = new java.util.ArrayList<String>();
+		profiles = new OpsProfiles(file, logs::add);
+		profiles.reload(true);
+		profiles.reload(true);
+		assertEquals(1, logs.size());
+		write("{}");
+		Files.delete(file);
+		profiles.reload(true);
+		assertEquals(2, logs.size());
+	}
+
+	@Test void missingSchemaClearsName() throws Exception {
+		write("{\"nickname\":\"대굴\"}");
+		Files.writeString(file, "{\"players\":{}}");
+		profiles.reload(true);
+		assertNull(profiles.lookup(id));
 	}
 
 	@Test void unsupportedSchemaClearsName() throws Exception {
