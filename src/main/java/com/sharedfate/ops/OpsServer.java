@@ -458,8 +458,9 @@ public final class OpsServer {
 		String error = testClearError(active == null ? null : active.run, RunProgressManager.isVictory(), killer);
 		if (error != null) return error;
 		var resolved = resolveTestClear(TeamManager.get(server), killer);
+		if (!RunProgressManager.applyVictory(server, resolved)) return "아직 시작하지 않은 팀입니다.";
 		SharedFateMod.LOGGER.warn("[OPS] 시험 명령으로 clear 판정 run={} killer={}", active.run.id(), killer);
-		return RunProgressManager.applyVictory(server, resolved) ? null : "아직 시작하지 않은 팀입니다.";
+		return null;
 	}
 
 	public static void clear(UUID killer) {
