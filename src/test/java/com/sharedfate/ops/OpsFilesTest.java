@@ -2,6 +2,8 @@ package com.sharedfate.ops;
 
 import com.google.gson.JsonObject;
 import com.sharedfate.TestBootstrap;
+import com.sharedfate.team.TeamCreationSettings;
+import com.sharedfate.team.TeamManager;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -24,7 +26,7 @@ class OpsFilesTest {
 	@BeforeAll static void bootstrap() { TestBootstrap.ensureInitialized(); }
 
 	@BeforeEach void setup() throws IOException {
-		files = new OpsFiles(root, OpsConfig.load(root));
+		files = new OpsFiles(root, OpsConfig.load(root), 28);
 		Files.createDirectories(files.inbox);
 		Files.createDirectories(files.results);
 		files.prepare();
@@ -36,18 +38,18 @@ class OpsFilesTest {
 	}
 
 	@Test void 운영_번호는_설치_기동과_취소를_건너뛴다() throws IOException {
-		var assignment = new OpsFiles.Assignment("run", NOW, List.of(A));
+		var assignment = new OpsFiles.Assignment("run", NOW, List.of(A), OpsOptions.defaults(20));
 		var cancelled = files.newRun(assignment, 1, NOW);
 		cancelled.finish("s", "v", "cancelled", NOW, null, 0, null, List.of());
 		assertNull(cancelled.result.sharedfate_run_number());
-		var run = files.newRun(new OpsFiles.Assignment("next", NOW, List.of(A)), 1, NOW);
+		var run = files.newRun(new OpsFiles.Assignment("next", NOW, List.of(A), OpsOptions.defaults(20)), 1, NOW);
 		run.start(Map.of(A, "Steve"), NOW);
 		files.commitNumber(run);
 		files.commitNumber(run);
 		run.finish("s", "v", "wipe", NOW, null, 1, 1L, List.of());
 		assertEquals(1, run.result.sharedfate_run_number());
 		assertEquals(2, run.number);
-		var restored = new OpsFiles(root, OpsConfig.load(root));
+		var restored = new OpsFiles(root, OpsConfig.load(root), 28);
 		assertEquals(2, restored.newRun(assignment, 2, NOW).resultNumber);
 	}
 
@@ -55,9 +57,9 @@ class OpsFilesTest {
 		var availability = new OpsServer.Availability();
 		assertTrue(availability.update(false));
 		assertFalse(availability.update(false));
-		assertEquals("unavailable", OpsRun.status(null, false, "s", "v", NOW, availability.ready).state());
+		assertEquals("unavailable", OpsRun.status(null, false, "s", "v", NOW, availability.ready, files.runOptions).state());
 		assertTrue(availability.update(true));
-		assertEquals("idle", OpsRun.status(null, false, "s", "v", NOW, availability.ready).state());
+		assertEquals("idle", OpsRun.status(null, false, "s", "v", NOW, availability.ready, files.runOptions).state());
 	}
 
 	@Test void 기본값과_상대경로() throws IOException {
@@ -75,7 +77,7 @@ class OpsFilesTest {
 		assertEquals(root.resolve("daepoong/results"), files.results);
 		assertEquals(root.resolve("daepoong/status.json"), files.status);
 		config.statusFile = "missing/status.json";
-		assertThrows(NoSuchFileException.class, () -> new OpsFiles(root, config).prepare());
+		assertThrows(NoSuchFileException.class, () -> new OpsFiles(root, config, 28).prepare());
 		assertTrue(Files.notExists(root.resolve("missing")));
 	}
 
@@ -138,7 +140,7 @@ class OpsFilesTest {
 		var codes = List.of("schema_version", "parse_error", "instance_mismatch", "parse_error", "parse_error",
 				"member_count", "bad_member", "bad_member", "member_count");
 		int n = 0;
-		for (Object value : List.of(2, "1", "fate2", "2026-12-21T09:30:00+00:00", "badZ",
+		for (Object value : List.of(3, "1", "fate2", "2026-12-21T09:30:00+00:00", "badZ",
 				List.of(), List.of(A, A), List.of("1-1-1-1-1"), List.of(A, B, UUID.randomUUID(), UUID.randomUUID()))) {
 			String id = "test" + n++;
 			var data = valid(id, 0);
@@ -196,14 +198,17 @@ class OpsFilesTest {
 		assertThrows(FileAlreadyExistsException.class, () -> OpsFiles.write(path, "bad", true));
 		assertTrue(Files.readString(path).contains("run_id"));
 		assertFalse(Files.exists(path.resolveSibling(".r.json.tmp")));
-		OpsFiles.write(files.status, OpsRun.status(null, false, "fate1", "v", NOW), false);
+		OpsFiles.write(files.status, OpsRun.status(null, false, "fate1", "v", NOW, true, files.runOptions), false);
 		Path old = Files.createLink(root.resolve("old.json"), files.status);
-		OpsFiles.write(files.status, OpsRun.status(null, false, "fate1", "v", NOW + 30000), false);
+		OpsFiles.write(files.status, OpsRun.status(null, false, "fate1", "v", NOW + 30000, true, files.runOptions), false);
 		assertFalse(Files.isSameFile(old, files.status));
 		assertTrue(Files.readString(old).contains(OpsRun.timestamp(NOW)));
 		var status = OpsConfig.JSON.fromJson(Files.readString(files.status), JsonObject.class);
 		assertTrue(status.get("run_id").isJsonNull());
-		assertEquals(9, status.size());
+		assertEquals(10, status.size());
+		assertEquals(1, status.get("schema_version").getAsInt());
+		assertEquals(OpsConfig.JSON.toJsonTree(files.runOptions), status.get("run_options"));
+		assertEquals(28, status.getAsJsonArray("run_options").get(1).getAsJsonObject().get("default").getAsInt());
 		assertTrue(status.get("started_at").isJsonNull());
 		assertTrue(status.getAsJsonArray("started_members").isEmpty());
 		assertFalse(Files.exists(files.status.resolveSibling(".status.json.tmp")));
@@ -216,8 +221,136 @@ class OpsFilesTest {
 		assertTrue(files.hasPending());
 		assertNull(files.poll(NOW, 3, false));
 		assertTrue(Files.exists(file));
-		assertEquals("unavailable", OpsRun.status(null, false, "s", "v", NOW, false).state());
+		assertEquals("unavailable", OpsRun.status(null, false, "s", "v", NOW, false, files.runOptions).state());
 		assertEquals("next", files.poll(NOW, 3, true).id());
 		assertFalse(files.hasPending());
+	}
+
+	private OpsFiles.Assignment accept(int version, String options) throws IOException {
+		var data = valid("party", 0);
+		data.addProperty("schema_version", version);
+		if (options != null) data.add("options", OpsConfig.JSON.fromJson(options, JsonObject.class));
+		OpsFiles.write(files.inbox.resolve("party.json"), data, false);
+		return files.poll(NOW, 3, true);
+	}
+
+	@Test void 이전_배정과_새_배정의_기본값() throws IOException {
+		for (int version : List.of(1, 2)) {
+			assertEquals(TeamCreationSettings.defaults(28).withDragonTrials(true), accept(version, null).options());
+			Files.delete(files.inbox.resolve("claimed/party.json"));
+		}
+		assertFalse(TeamCreationSettings.defaults(28).dragonTrialsEnabled());
+	}
+
+	@Test void 일부_옵션은_재시작과_취소_뒤에도_처음_기본값을_쓴다() throws IOException {
+		var assignment = accept(2, "{\"reroll_count\":0}");
+		var run = files.newRun(assignment, 1, NOW);
+		var restored = OpsConfig.JSON.fromJson(OpsConfig.JSON.toJson(run), OpsRun.class);
+		assertEquals(assignment, restored.assignment);
+		var claimed = new OpsFiles(root, OpsConfig.load(root), 32).claimed();
+		assertTrue(restored.matches(claimed));
+		restored.upgrade(claimed);
+		restored.finish("s", "v", "cancelled", NOW + 90000, null, 0, null, List.of());
+		assertEquals(1, restored.result.schema_version());
+		assertEquals(8, restored.result.options().size());
+		assertEquals(28, restored.result.options().get("max_health").getAsInt());
+		assertEquals(0, restored.result.options().get("reroll_count").getAsInt());
+		assertEquals(0, restored.result.rerolls_used());
+	}
+
+	@Test void 모든_옵션이_팀과_결과에_반영된다() throws IOException {
+		String raw = """
+				{"perks":false,"max_health":40,"dragon_trials":false,"difficulty_escalation":true,
+				 "position_swap_minutes":30,"reroll_count":15,"damage_alert":true,"death_alert":true}
+				""";
+		var assignment = accept(2, raw);
+		var manager = new TeamManager();
+		manager.replaceAssignment(assignment.members(), assignment.options());
+		var state = manager.stateOf(A);
+		assertFalse(state.perksEnabled);
+		assertEquals(40, state.health);
+		assertFalse(state.dragonTrialsEnabled);
+		assertTrue(state.difficultyEscalationEnabled);
+		assertEquals(30, state.positionSwapIntervalMinutes());
+		assertEquals(15, state.rerollsRemaining);
+		assertTrue(state.damageAlertEnabled);
+		assertTrue(state.deathAlertEnabled);
+		var run = files.newRun(assignment, 1, NOW);
+		run.start(Map.of(A, "A"), NOW);
+		run.finish("s", "v", "clear", NOW + 1, null, 1, 0L, List.of());
+		assertEquals(OpsConfig.JSON.fromJson(raw, JsonObject.class), run.result.options());
+	}
+
+	@Test void 상태의_옵션_표와_배정_검사가_일치한다() throws IOException {
+		var table = files.runOptions;
+		assertEquals(8, table.size());
+		for (var option : table) {
+			var json = OpsConfig.JSON.toJsonTree(option).getAsJsonObject();
+			assertTrue(json.get("choices").isJsonNull());
+			assertFalse(option.label_ko().isBlank());
+			assertFalse(option.desc_ko().isBlank());
+			if ("bool".equals(option.type())) {
+				assertTrue(json.get("min").isJsonNull() && json.get("max").isJsonNull());
+				assertTrue(json.getAsJsonPrimitive("default").isBoolean());
+				continue;
+			}
+			assertEquals("int", option.type());
+			for (int value : List.of(option.min(), option.max())) {
+				var a = accept(2, "{\"" + option.key() + "\":" + value + "}");
+				assertEquals(value, OpsOptions.values(a.options()).get(option.key()).getAsInt());
+				Files.delete(files.inbox.resolve("claimed/party.json"));
+			}
+		}
+		assertEquals(1, accept(2, "{\"position_swap_minutes\":1}").options().swapIntervalMinutes());
+	}
+
+	@Test void 잘못된_옵션은_사유와_함께_거절한다() throws IOException {
+		var old = valid("old", 0);
+		old.add("options", new JsonObject());
+		rejected("old", old.toString(), 3, "bad_options");
+		old.addProperty("schema_version", 3);
+		old.addProperty("run_id", "future");
+		rejected("future", old.toString(), 3, "schema_version");
+		int n = 0;
+		for (String raw : List.of("null", "[]", "true", "{\"unknown\":1}", "{\"perks\":\"true\"}",
+				"{\"damage_alert\":null}", "{\"death_alert\":0}", "{\"max_health\":\"20\"}",
+				"{\"max_health\":20.5}", "{\"max_health\":20.0}", "{\"max_health\":2e1}",
+				"{\"max_health\":19}", "{\"max_health\":41}", "{\"position_swap_minutes\":-1}",
+				"{\"position_swap_minutes\":31}", "{\"reroll_count\":16}", "{\"reroll_count\":-1}",
+				"{\"reroll_count\":4294967296}")) {
+			String id = "bad" + n++;
+			var data = valid(id, 0);
+			data.addProperty("schema_version", 2);
+			data.add("options", OpsConfig.JSON.fromJson(raw, com.google.gson.JsonElement.class));
+			rejected(id, data.toString(), 3, "bad_options");
+		}
+	}
+
+	@Test void 약속서의_배정과_상태_결과_예시가_코드와_일치한다() throws IOException {
+		String doc = Files.readString(Path.of("docs/대풍-연동-약속서.md")).replace("\r\n", "\n");
+		var examples = java.util.regex.Pattern.compile("(?s)```json\n(.*?)\n```").matcher(doc);
+		Set<String> checked = new HashSet<>();
+		while (examples.find()) {
+			var data = OpsConfig.JSON.fromJson(examples.group(1), JsonObject.class);
+			if (data.has("run_options")) {
+				assertEquals(1, data.get("schema_version").getAsInt());
+				assertEquals(OpsConfig.JSON.toJsonTree(OpsOptions.table(OpsOptions.defaults(20))), data.get("run_options"));
+				checked.add("status");
+			} else if (data.has("outcome")) {
+				var result = OpsConfig.JSON.fromJson(data, OpsRun.Result.class);
+				assertEquals(1, result.schema_version());
+				assertEquals(8, result.options().size());
+				assertEquals(data, OpsConfig.JSON.toJsonTree(result));
+				checked.add("result");
+			} else if (data.has("members") && data.has("created_at")) {
+				String name = data.get("run_id").getAsString() + ".json";
+				OpsFiles.write(files.inbox.resolve(name), data, false);
+				var assignment = files.poll(Instant.parse(data.get("created_at").getAsString()).toEpochMilli(), 3, true);
+				assertNotNull(assignment);
+				checked.add("assignment" + data.get("schema_version").getAsInt());
+				Files.delete(files.inbox.resolve("claimed").resolve(name));
+			}
+		}
+		assertTrue(checked.containsAll(List.of("assignment1", "assignment2", "status", "result")));
 	}
 }

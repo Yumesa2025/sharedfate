@@ -8,7 +8,7 @@ import static com.sharedfate.ops.OpsAbandonVote.Change.*;
 class OpsAbandonVoteTest {
 	final UUID a = UUID.randomUUID(), b = UUID.randomUUID(), c = UUID.randomUUID();
 	final OpsAbandonVote vote = new OpsAbandonVote();
-	final OpsRun run = new OpsRun(new OpsFiles.Assignment("abc", 0, List.of(a,b,c)), 12, 0);
+	final OpsRun run = new OpsRun(new OpsFiles.Assignment("abc", 0, List.of(a,b,c), OpsOptions.defaults(32).withRerollCount(7)), 12, 0);
 
 	@Test void majorityAndSolo() {
 		assertArrayEquals(new int[]{1,2,2,3}, java.util.stream.IntStream.rangeClosed(1,4)
@@ -49,6 +49,8 @@ class OpsAbandonVoteTest {
 
 	@Test void checkpointKeepsVoteAndTransferDecision() {
 		run.start(Map.of(a,"A",b,"B",c,"C"), 1);
+		run.combat(a, 8.5, true);
+		run.rerollsUsed = 2;
 		vote.propose(a, run.started, 0);
 		vote.cast(c, vote.id(), false, 1);
 		assertEquals(PASSED, vote.cast(b, vote.id(), true, 2));
@@ -56,8 +58,18 @@ class OpsAbandonVoteTest {
 		var restored = OpsConfig.JSON.fromJson(OpsConfig.JSON.toJson(run),OpsRun.class).result;
 		assertEquals(run.result, restored);
 		assertEquals(1, restored.schema_version());
-		assertEquals(1, OpsRun.status(run,true,"fate1","v",3).schema_version());
+		assertEquals(1, OpsRun.status(run, true, "fate1", "v", 3, true, OpsOptions.table(OpsOptions.defaults(32))).schema_version());
 		assertEquals(new OpsRun.Abandon("vote",a,List.of(a,b),List.of(c),2,3), restored.abandon());
+		assertEquals(8, restored.options().size());
+		assertEquals(32, restored.options().get("max_health").getAsInt());
+		assertEquals(7, restored.options().get("reroll_count").getAsInt());
+		assertEquals(2, restored.rerolls_used());
+		var player = restored.per_player().getFirst();
+		assertEquals(a, player.uuid());
+		assertEquals(8.5, player.damage_dealt());
+		assertEquals(1, player.mob_kills());
+		assertFalse(player.died());
+		assertNull(player.died_at());
 		assertFalse(restored.counted());
 		assertTrue(restored.returnPlayers());
 		assertEquals(2L,restored.duration_ms());

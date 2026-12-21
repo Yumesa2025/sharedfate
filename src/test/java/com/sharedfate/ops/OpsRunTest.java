@@ -13,8 +13,9 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class OpsRunTest {
+	private final List<OpsOptions> table = OpsOptions.table(OpsOptions.defaults(20));
 	final UUID a = UUID.randomUUID(), b = UUID.randomUUID();
-	final OpsRun run = new OpsRun(new OpsFiles.Assignment("abc", 0, List.of(a, b)), 12, 0);
+	final OpsRun run = new OpsRun(new OpsFiles.Assignment("abc", 0, List.of(a, b), OpsOptions.defaults(20)), 12, 0);
 
 	@BeforeAll static void bootstrap() { TestBootstrap.ensureInitialized(); }
 
@@ -51,7 +52,8 @@ class OpsRunTest {
 
 	@Test void 상태별_화이트리스트() {
 		for (boolean ready : List.of(true, false)) {
-			var empty = OpsRun.status(null, false, "s", "v", 0, ready);
+			var empty = OpsRun.status(null, false, "s", "v", 0, ready, table);
+			assertEquals(table, empty.run_options());
 			assertEquals(ready ? "idle" : "unavailable", empty.state());
 			assertNull(empty.run_id());
 			assertTrue(empty.members().isEmpty());
@@ -59,7 +61,8 @@ class OpsRunTest {
 			assertNull(empty.started_at());
 			assertTrue(empty.allowed().isEmpty());
 		}
-		var waiting = OpsRun.status(run, false, "s", "v", 0);
+		var waiting = OpsRun.status(run, false, "s", "v", 0, true, table);
+		assertEquals(table, waiting.run_options());
 		assertEquals("waiting", waiting.state());
 		assertEquals(run.id(), waiting.run_id());
 		assertEquals(List.of(a, b), waiting.members());
@@ -68,7 +71,9 @@ class OpsRunTest {
 		assertNull(waiting.started_at());
 		run.start(Map.of(b, "Alex"), 1);
 		for (boolean ending : List.of(false, true)) {
-			var status = OpsRun.status(run, ending, "s", "v", 2);
+			var status = OpsRun.status(run, ending, "s", "v", 2, true, table);
+			assertEquals(1, status.schema_version());
+			assertEquals(8, status.run_options().size());
 			assertEquals(ending ? "ending" : "running", status.state());
 			assertEquals(run.id(), status.run_id());
 			assertEquals(List.of(a, b), status.members());
@@ -81,7 +86,7 @@ class OpsRunTest {
 	@Test void 취소_재시도도_종료_상태와_갱신_시각을_보낸다() {
 		run.finish("s", "v", "cancelled", 90000, null, 0, null, List.of());
 		for (long now : List.of(90000L, 120000L, 150000L)) {
-			var status = OpsRun.status(run, true, "s", "v", now);
+			var status = OpsRun.status(run, true, "s", "v", now, true, table);
 			assertEquals("ending", status.state());
 			assertEquals(run.id(), status.run_id());
 			assertEquals(List.of(a, b), status.members());
@@ -90,13 +95,13 @@ class OpsRunTest {
 			assertTrue(status.allowed().isEmpty());
 			assertEquals(OpsRun.timestamp(now), status.updated_at());
 		}
-		assertEquals("idle", OpsRun.status(null, false, "s", "v", 150001).state());
+		assertEquals("idle", OpsRun.status(null, false, "s", "v", 150001, true, table).state());
 	}
 
 	@Test void 취소_결과는_명시적으로_빈값을_쓴다() {
 		run.finish("s", "v", "cancelled", 90000, null, 0, null, List.of());
 		JsonObject json = OpsConfig.JSON.toJsonTree(run.result).getAsJsonObject();
-		assertEquals(24, json.size());
+		assertEquals(26, json.size());
 		assertTrue(json.get("abandon").isJsonNull());
 		assertFalse(run.result.counted());
 		for (String key : List.of("sharedfate_run_number", "started_at", "ended_by", "world_seed", "duration_ms"))
@@ -116,12 +121,14 @@ class OpsRunTest {
 		run.trial = true;
 		run.dimensions.add("minecraft:the_end");
 		run.finish("s","v","wipe",3000,new OpsRun.End(a,run.sources.get(a)),
-				7,-42L,List.of(new OpsRun.Perk("iron_skin","silver",a)));
+				7,-42L,List.of(new OpsRun.Perk("iron_skin","silver",a,null,null,null,"강철 피부")));
 		run.left.put(a, 4000L);
 		run.finish("s","v","clear",5000,null,0,null,List.of());
 		var restored = OpsConfig.JSON.fromJson(OpsConfig.JSON.toJson(run), OpsRun.class);
 		assertEquals(run.result, restored.result);
 		assertEquals(2000, restored.result.duration_ms());
+		assertEquals(a, restored.result.ended_by().uuid());
+		assertEquals("minecraft:skeleton", restored.result.per_player().getFirst().last_damage_source());
 		assertEquals(10.5, restored.result.per_player().getFirst().damage_taken());
 		assertTrue(restored.result.per_player().getFirst().online_at_end());
 		assertEquals(Set.of(b), restored.result.turned_away());
@@ -131,11 +138,11 @@ class OpsRunTest {
 
 	@Test void 새_팀은_자동으로_시작하지_않고_이전_팀을_비운다() {
 		var manager = new TeamManager();
-		manager.replaceAssignment(List.of(a, b), 20);
+		manager.replaceAssignment(List.of(a, b), run.assignment.options());
 		assertFalse(manager.stateOf(a).runStarted);
 		assertTrue(manager.stateOf(a).dragonTrialsEnabled);
 		manager.stateOf(a).ownedPerks.add("old");
-		manager.replaceAssignment(List.of(b), 20);
+		manager.replaceAssignment(List.of(b), run.assignment.options());
 		assertNull(manager.teamOf(a));
 		assertTrue(manager.stateOf(b).ownedPerks.isEmpty());
 		assertEquals(b, manager.teamOf(b).leader());
@@ -284,5 +291,45 @@ class OpsRunTest {
 		var saved = OpsConfig.JSON.fromJson(json, OpsRun.class);
 		saved.start(Map.of(a, "Steve"), 123);
 		assertEquals(123, saved.lastSeen.get(a));
+	}
+
+	@Test void 전투와_다시뽑기_기록을_복구하고_전멸_때_접속자만_사망한다() {
+		run.combat(a, 50, true);
+		run.start(Map.of(a, "A", b, "B"), 100);
+		run.combat(a, 4.5, false);
+		run.combat(a, 2, true);
+		run.combat(UUID.randomUUID(), 5, true);
+		run.rerollsUsed++;
+		var restored = OpsConfig.JSON.fromJson(OpsConfig.JSON.toJson(run), OpsRun.class);
+		restored.depart(b, 200);
+		restored.finish("s", "v", "wipe", 300, new OpsRun.End(a, "fall"), 1, 0L, List.of());
+		var players = restored.result.per_player();
+		assertEquals(1, restored.result.rerolls_used());
+		assertEquals(6.5, players.getFirst().damage_dealt());
+		assertEquals(1, players.getFirst().mob_kills());
+		assertTrue(players.getFirst().died());
+		assertEquals(OpsRun.timestamp(300), players.getFirst().died_at());
+		assertFalse(players.getLast().died());
+		assertNull(players.getLast().died_at());
+		assertEquals(0, players.getLast().damage_dealt());
+	}
+
+	@Test void 이전_체크포인트에서_복구해도_전멸한_두_사람을_기록한다() {
+		run.start(Map.of(a, "A", b, "B"), 10);
+		var json = OpsConfig.JSON.toJsonTree(run).getAsJsonObject();
+		json.getAsJsonObject("assignment").remove("options");
+		for (String key : List.of("choices", "dealt", "kills", "rerollsUsed")) json.remove(key);
+		var saved = OpsConfig.JSON.fromJson(json, OpsRun.class);
+		saved.upgrade(run.assignment);
+		saved.combat(a, 2.5, true);
+		saved.finish("s", "v", "wipe", 50, new OpsRun.End(b, "fall"), 1, 0L, List.of());
+		assertEquals(2, saved.result.per_player().size());
+		assertEquals(2.5, saved.result.per_player().getFirst().damage_dealt());
+		for (var player : saved.result.per_player()) {
+			assertTrue(player.died());
+			assertEquals(saved.result.ended_at(), player.died_at());
+		}
+		assertEquals(8, saved.result.options().size());
+		assertEquals(b, saved.result.ended_by().uuid());
 	}
 }

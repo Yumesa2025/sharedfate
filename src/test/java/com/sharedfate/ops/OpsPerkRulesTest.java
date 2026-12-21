@@ -19,7 +19,7 @@ class OpsPerkRulesTest {
 			"swap_bomb", "rally_point", "swap_exempt", "paired_mining", "rally_shard",
 			"king_and_subjects", "shared_pickaxe");
 	private final UUID a = UUID.randomUUID(), b = UUID.randomUUID();
-	private final OpsRun run = new OpsRun(new OpsFiles.Assignment("test", 0, List.of(a, b)), 101, 0);
+	private final OpsRun run = new OpsRun(new OpsFiles.Assignment("test", 0, List.of(a, b), OpsOptions.defaults(20)), 101, 0);
 	private TeamState state;
 
 	@BeforeAll static void bootstrap() { TestBootstrap.ensureInitialized(); }
@@ -149,5 +149,43 @@ class OpsPerkRulesTest {
 			for (int i = 0; i < 40; i++) PerkManager.tick(server);
 			assertEquals(PerkManager.OpenResult.NOTHING_PENDING, PerkManager.openOffer(null));
 		}
+	}
+
+	@Test void 직접_선택과_시간초과_선택만_기록하고_덤의_주인은_제외한다() {
+		run.start(Map.of(a, "A", b, "B"), 1);
+		String direct = "sharedfate:light_step", auto = "sharedfate:rotating_buff", bonus = "sharedfate:bodyguard";
+		state.perkOwners.put(direct, a);
+		run.choice(state, direct, a, 5, 100);
+		var offer = new PendingOffer(10, Optional.of(b), List.of(auto));
+		state.perkOwners.put(auto, b);
+		run.choice(state, auto, offer.chooser().orElse(null), offer.milestone(), 200);
+		state.perkOwners.put(bonus, a);
+		var restored = OpsConfig.JSON.fromJson(OpsConfig.JSON.toJson(run), OpsRun.class);
+		var first = OpsServer.resultPerk(restored, direct);
+		assertEquals(a, first.chosen_by());
+		assertEquals(OpsRun.timestamp(100), first.chosen_at());
+		assertEquals(5, first.chosen_level());
+		assertEquals(PerkRegistry.byId(direct).orElseThrow().name(), first.name_ko());
+		var second = OpsServer.resultPerk(restored, auto);
+		assertEquals(b, second.chosen_by());
+		assertEquals(10, second.chosen_level());
+		assertEquals(OpsRun.timestamp(200), second.chosen_at());
+		var extra = OpsServer.resultPerk(restored, bonus);
+		assertNull(extra.chosen_by());
+		assertNull(extra.chosen_at());
+		assertNull(extra.chosen_level());
+	}
+
+	@Test void 진행_중인_팀의_다시뽑기만_센다() {
+		OpsServer.rerolled(a);
+		run.start(Map.of(a, "A"), 1);
+		OpsServer.rerolled(b);
+		OpsServer.rerolled(a);
+		OpsServer.rerolled(a);
+		run.finish("s", "v", "clear", 10, null, 5, 0L, List.of());
+		OpsServer.rerolled(a);
+		assertEquals(2, run.rerollsUsed);
+		assertEquals(2, run.result.rerolls_used());
+		assertFalse(run.result.per_player().getFirst().died());
 	}
 }

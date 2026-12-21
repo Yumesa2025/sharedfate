@@ -11,6 +11,10 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.Event;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
@@ -57,11 +61,12 @@ public final class OpsServer {
 	private record Hit(long order, String cause) {}
 	private long hitOrder, confirmedOrder;
 	private final Map<UUID, Hit> pendingSources = new HashMap<>();
+	private final Map<LivingEntity, Float> beforeHit = new WeakHashMap<>();
 
 	private OpsServer(MinecraftServer server, OpsConfig config) {
 		this.server = server;
 		this.config = config;
-		files = new OpsFiles(server.getServerDirectory().toAbsolutePath(), config);
+		files = new OpsFiles(server.getServerDirectory().toAbsolutePath(), config, (float) SharedFateMod.config.sharedMaxHealth);
 		checkpoint = server.getWorldPath(LevelResource.ROOT).resolve("sharedfate-ops-state.json");
 	}
 
@@ -81,6 +86,7 @@ public final class OpsServer {
 			SharedFateMod.LOGGER.warn("[OPS] 운영 시험 명령이 켜져 있습니다. 실제 운영에서는 끄십시오");
 		}
 		ConnectPayload.register();
+		registerCombat();
 		ServerLifecycleEvents.SERVER_STARTING.register(server -> active = new OpsServer(server, config));
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 			if (active == null) return;
@@ -117,6 +123,30 @@ public final class OpsServer {
 	public static boolean pregenerating(MinecraftServer server) {
 		return active != null && active.server == server
 				&& active.pregenerator != null && active.pregenerator.running();
+	}
+
+	// 방어·흡수·초과 피해를 빼고 실제로 줄어든 체력만 센다. 거부된 타격은 개체를 붙잡지 않는다.
+	private static void registerCombat() {
+		var phase = SharedFateMod.id("ops_combat");
+		ServerLivingEntityEvents.ALLOW_DAMAGE.register((target, source, amount) -> {
+			if (active != null && active.running() && !(target instanceof Player)
+					&& source.getEntity() instanceof ServerPlayer player && active.run.started.contains(player.getUUID()))
+				active.beforeHit.put(target, target.getHealth());
+			return true;
+		});
+		// 드래곤 사망으로 승리 결과가 확정되기 전에 마지막 타격까지 반영한다.
+		ServerLivingEntityEvents.AFTER_DEATH.addPhaseOrdering(phase, Event.DEFAULT_PHASE);
+		ServerLivingEntityEvents.AFTER_DEATH.register(phase, (target, source) -> combat(target, source, true));
+		ServerLivingEntityEvents.AFTER_DAMAGE.addPhaseOrdering(phase, Event.DEFAULT_PHASE);
+		ServerLivingEntityEvents.AFTER_DAMAGE.register(phase, (target, source, base, taken, blocked) ->
+				combat(target, source, false));
+	}
+
+	private static void combat(LivingEntity target, DamageSource source, boolean killed) {
+		if (active == null || !active.running() || target instanceof Player
+				|| !(source.getEntity() instanceof ServerPlayer player)) return;
+		Float before = active.beforeHit.remove(target);
+		active.run.combat(player.getUUID(), before == null ? 0 : before - target.getHealth(), killed);
 	}
 
 	private void tick() {
@@ -220,8 +250,9 @@ public final class OpsServer {
 		} else if (claimed != null) {
 			if (Files.exists(files.results.resolve(claimed.id() + ".json")))
 				throw new IOException("처리 중인 배정의 결과가 이미 있습니다: " + claimed.id());
-			if (saved != null && saved.assignment.equals(claimed)) {
+			if (saved != null && saved.matches(claimed)) {
 				run = saved;
+				run.upgrade(claimed);
 				if (run.startedAt == null) {
 					if (run.resultNumber == 0) run.resultNumber = files.nextNumber();
 					DamageLedger.clearAllRecords();
@@ -253,6 +284,7 @@ public final class OpsServer {
 		warned = false;
 		timers = new OpsTimers(System::nanoTime, config);
 		pendingSources.clear();
+		beforeHit.clear();
 		DamageLedger.clearAllRecords();
 		DamageLedger.flushIfDirty();
 		replaceTeam(assignment.members());
@@ -260,7 +292,7 @@ public final class OpsServer {
 	}
 
 	private void replaceTeam(List<UUID> ids) throws IOException {
-		TeamManager.get(server).replaceAssignment(ids, (float) SharedFateMod.config.sharedMaxHealth);
+		TeamManager.get(server).replaceAssignment(ids, run == null ? files.defaults : run.assignment.options());
 		TeamRosterStore.saveCurrent(server);
 	}
 
@@ -538,11 +570,25 @@ public final class OpsServer {
 		if (!holder.equals(run.holders.put(id, holder))) persist.run();
 	}
 
+	public static void rerolled(UUID player) {
+		if (active == null || !active.running() || !active.run.started.contains(player)) return;
+		active.run.rerollsUsed++;
+		active.persist();
+	}
+
+	public static void perkChosen(TeamState state, String id, UUID chooser, int milestone) {
+		if (active == null || !active.running() || state != active.state()) return;
+		active.run.choice(state, id, chooser, milestone, active.clock.millis());
+		active.persist();
+	}
+
 	static OpsRun.Perk resultPerk(OpsRun run, String id) {
 		var perk = PerkRegistry.byId(id).orElse(null);
-		if (perk == null) return new OpsRun.Perk(id, null, null);
-		boolean hasHolder = perk.effects().stream().anyMatch(HolderEffect.class::isInstance);
-		return new OpsRun.Perk(id, perk.rarity().id(), hasHolder ? run.holders.get(id) : null);
+		var choice = run.choices.get(id);
+		boolean hasHolder = perk != null && perk.effects().stream().anyMatch(HolderEffect.class::isInstance);
+		return new OpsRun.Perk(id, perk == null ? null : perk.rarity().id(), hasHolder ? run.holders.get(id) : null,
+				choice == null ? null : choice.chooser(), choice == null ? null : choice.at(),
+				choice == null ? null : choice.level(), perk == null ? id : perk.name());
 	}
 
 	private void decide(String outcome, long end, OpsRun.End by) {
@@ -623,7 +669,7 @@ public final class OpsServer {
 
 	private void publishStatus(long now) throws IOException {
 		statusPending = true;
-		var status = OpsRun.status(run, ending, config.instance, version, clock.millis(), availability.ready);
+		var status = OpsRun.status(run, ending, config.instance, version, clock.millis(), availability.ready, files.runOptions);
 		whitelist(status.allowed());
 		OpsFiles.write(files.status, status, false);
 		nextStatus = now + 30_000;
