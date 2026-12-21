@@ -12,16 +12,27 @@ import java.util.*;
 /** 라이브가 교체하는 파일을 읽기만 한다. 빈 결과는 바닐라 표시를 뜻한다. */
 final class OpsProfiles {
 	private final Path path;
-	private final Set<String> warnings = java.util.concurrent.ConcurrentHashMap.newKeySet();
+	private final Set<String> warnings = new HashSet<>();
+	private final Set<String> warnedPlayers = java.util.concurrent.ConcurrentHashMap.newKeySet();
+	private final java.util.function.Consumer<String> log;
 	private FileTime modified;
 	private volatile Map<String, Profile> players;
 
 	OpsProfiles(Path path) {
+		this(path, reason -> SharedFateMod.LOGGER.warn("[OPS] 프로필 {}: {}", path, reason));
+	}
+
+	OpsProfiles(Path path, java.util.function.Consumer<String> log) {
 		this.path = path;
+		this.log = log;
 	}
 
 	private void warn(String reason) {
-		if (warnings.add(reason)) SharedFateMod.LOGGER.warn("[OPS] 프로필 {}: {}", path, reason);
+		if (warnings.add(reason)) log.accept(reason);
+	}
+
+	private void warnPlayer(String id, String reason) {
+		if (warnedPlayers.add(id)) log.accept(reason + ": " + id);
 	}
 
 	void reload(boolean force) {
@@ -29,7 +40,7 @@ final class OpsProfiles {
 			FileTime time = Files.getLastModifiedTime(path);
 			if (!force && time.equals(modified)) return;
 			var root = Objects.requireNonNull(OpsConfig.JSON.fromJson(Files.readString(path), JsonObject.class));
-			if (!"1".equals(Objects.requireNonNull(root.get("schema_version")).toString())) {
+			if (!"1".equals(String.valueOf(root.get("schema_version")))) {
 				players = null;
 				modified = time;
 				warn("지원하지 않는 schema_version");
@@ -37,9 +48,15 @@ final class OpsProfiles {
 			}
 			var next = new HashMap<String, Profile>();
 			for (var entry : root.getAsJsonObject("players").entrySet()) {
-				next.put(entry.getKey(), Profile.parse(entry.getValue().getAsJsonObject()));
+				try {
+					next.put(entry.getKey(), Profile.parse(entry.getValue().getAsJsonObject()));
+				} catch (IllegalArgumentException | IllegalStateException e) {
+					warnPlayer(entry.getKey(), "잘못된 항목");
+				}
 			}
 			players = Map.copyOf(next);
+			warnings.clear();
+			warnedPlayers.removeAll(next.keySet());
 			modified = time;
 		} catch (NoSuchFileException e) {
 			players = null;
@@ -85,7 +102,7 @@ final class OpsProfiles {
 		var snapshot = players;
 		if (snapshot == null) return null;
 		var profile = snapshot.get(id.toString());
-		if (profile == null) warn("항목 없음: " + id);
+		if (profile == null) warnPlayer(id.toString(), "항목 없음");
 		return profile;
 	}
 

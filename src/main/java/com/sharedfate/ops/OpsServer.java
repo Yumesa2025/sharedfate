@@ -287,7 +287,12 @@ public final class OpsServer {
 	private void setRun(OpsRun next) {
 		run = next;
 		// 설정 단계에서도 같은 배정 명단으로 관전 권한을 판단한다.
-		OpsMode.assigned = next == null ? Set.of() : Set.copyOf(next.assignment.members());
+		Set<UUID> members = next == null ? Set.of() : Set.copyOf(next.assignment.members());
+		for (UUID id : OpsMode.updateAssignment(members)) {
+			ServerPlayer player = server.getPlayerList().getPlayer(id);
+			if (player != null) player.connection.disconnect(Component.literal(
+					"배정되어 재접속이 필요합니다. /server로 다시 들어오거나 라이브에서 이동을 기다려 주세요."));
+		}
 	}
 
 	private void accept(OpsFiles.Assignment assignment, long now) throws IOException {
@@ -313,7 +318,7 @@ public final class OpsServer {
 		Map<UUID, String> online = new LinkedHashMap<>();
 		for (UUID id : run.assignment.members()) {
 			ServerPlayer player = server.getPlayerList().getPlayer(id);
-			if (player != null) {
+			if (player != null && player.connection.isAcceptingMessages()) {
 				if (player.isSpectator()) player.setGameMode(GameType.SURVIVAL);
 				online.put(id, player.getPlainTextName());
 			}
