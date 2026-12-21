@@ -156,7 +156,7 @@ public final class PerkTestCommand {
 		}
 		SharedFateMod.LOGGER.warn(
 				"[PERK-TEST] 증강 시험 명령이 켜져 있습니다. 운영자가 /shareteam perktest 로 증강을"
-						+ " 마음대로 넣고 뺄 수 있어 이 회차는 정상 회차가 아닙니다."
+						+ " 마음대로 넣고 뺄 수 있어 이 게임은 정상 플레이가 아닙니다."
 						+ " 실제로 플레이하는 서버라면 config/sharedfate.json 의"
 						+ " perkTestCommands 를 false 로 두십시오.");
 	}
@@ -168,14 +168,14 @@ public final class PerkTestCommand {
 		}
 		player.sendSystemMessage(Component.literal(
 						"[SharedFate] 증강 시험 명령이 켜져 있는 서버입니다."
-								+ " 이 회차는 정상 회차가 아닐 수 있습니다.")
+								+ " 이 게임은 정상 플레이가 아닐 수 있습니다.")
 				.withStyle(ChatFormatting.RED));
 	}
 
 	/** {@code /shareteam status} 에 덧붙일 한 줄. 켜져 있지도 쓰지도 않았으면 빈 문자열. */
 	public static String statusLine(@Nullable TeamState state) {
 		if (state != null && state.perkTestUsed) {
-			return "\n※ 이번 회차에 증강 시험 명령을 썼습니다. 정상 회차가 아닙니다.";
+			return "\n※ 이번 게임에서 증강 시험 명령을 썼습니다. 정상 플레이가 아닙니다.";
 		}
 		return enabled() ? "\n※ 증강 시험 명령이 켜져 있는 서버입니다." : "";
 	}
@@ -189,7 +189,7 @@ public final class PerkTestCommand {
 		TeamState state = stateOfSource(context.getSource());
 		String mark = state == null ? "팀이 없습니다."
 				: (state.perkTestUsed
-						? "이 팀은 이번 회차에 시험 명령을 썼습니다. 정상 회차가 아닙니다."
+						? "이 팀은 이번 게임에서 시험 명령을 썼습니다. 정상 플레이가 아닙니다."
 						: "이 팀은 아직 시험 명령을 쓰지 않았습니다.");
 		context.getSource().sendSuccess(() -> Component.literal(
 				"증강 시험 명령이 켜져 있습니다 (등록된 증강 " + PerkRegistry.all().size() + "종)."
@@ -207,7 +207,7 @@ public final class PerkTestCommand {
 		context.getSource().sendFailure(Component.literal(
 				"증강 시험 명령이 꺼져 있습니다."
 						+ "\nconfig/sharedfate.json 의 perkTestCommands 를 true 로 두고 서버를 다시 켜십시오."
-						+ "\n실제로 플레이하는 서버에서는 켜지 마십시오. 회차가 뜻을 잃습니다."));
+						+ "\n실제로 플레이하는 서버에서는 켜지 마십시오. 게임의 공정성을 해칩니다."));
 		return 0;
 	}
 
@@ -427,7 +427,7 @@ public final class PerkTestCommand {
 		target.manager().setDirty();
 	}
 
-	/** 이 회차가 정상 회차가 아니라는 표식. 한 번 붙으면 회차가 끝날 때까지 안 지워진다. */
+	/** 이 회차가 정상 플레이가 아니라는 표식. 한 번 붙으면 회차가 끝날 때까지 안 지워진다. */
 	private static void markUsed(Target target) {
 		if (target.state().perkTestUsed) {
 			return;

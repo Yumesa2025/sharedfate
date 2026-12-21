@@ -62,16 +62,13 @@ class GameStartButtonTest {
 
 	/**
 	 * 대기 안내는 <b>상태가 아니라 할 일</b>을 적는다.
-	 *
-	 * <p>「N회차 시작 대기」로는 무엇을 해야 하는지 알 수 없다. 회차 번호는 그대로 남는다 —
-	 * 지금 몇 회차인지는 상태가 아니라 정보다.
 	 */
 	@Test
-	void 대기_안내는_회차_번호와_할_일을_함께_적는다() {
+	void 대기_안내는_번호_없이_할_일을_적는다() {
 		for (boolean leader : new boolean[] {true, false}) {
 			for (String line : new String[] {
 					GameStartButton.waitingNotice(leader), GameStartButton.waitingChatLine(leader)}) {
-				assertTrue(line.startsWith(GameStartButton.WAITING_RUN_NUMBER + "회차"), line);
+				assertFalse(line.contains("회차"), line);
 				assertFalse(line.contains("시작 대기"), "상태만 나열하면 안 된다: " + line);
 				assertTrue(line.contains("주세요"), "무엇을 하면 되는지 적어야 한다: " + line);
 			}

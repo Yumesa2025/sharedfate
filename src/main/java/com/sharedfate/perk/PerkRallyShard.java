@@ -202,7 +202,7 @@ public final class PerkRallyShard {
 		// 회차가 시작되기 전에는 위치를 건드리지 않는다. 「게임 시작」이 사람을 스폰으로 모으는
 		// 시점과 겹치면 모였던 사람들이 도로 흩어진다.
 		if (!state.runStarted) {
-			refuse(user, "회차가 시작되기 전에는 쓸 수 없습니다");
+			refuse(user, "게임이 시작되기 전에는 쓸 수 없습니다");
 			return InteractionResult.FAIL;
 		}
 		if (RallyShardManager.hasActiveSummon(team.teamId())) {

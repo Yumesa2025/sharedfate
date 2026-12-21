@@ -49,6 +49,39 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 정의가 골라지는지가 이 시험의 핵심이다.
  */
 class CompassTargetEffectTest {
+	@Test
+	void 창고_첫_화면이_차도_요새_나침반이_대기열_뒤에_남는다() {
+		TeamState state = TeamState.fresh(20);
+		state.runStarted = true;
+		int visible = com.sharedfate.storage.TeamStorage.VISIBLE;
+		for (int i = 0; i < visible; i++) state.overflowItems.add(new ItemStack(Items.STONE, 64));
+		assertTrue(PerkCompassTargets.grantOnce(state, Level.NETHER));
+		assertEquals(visible + 1, state.overflowItems.size());
+		assertTrue(state.overflowItems.getLast().is(Items.COMPASS));
+		assertEquals(1, PerkCompassTargets.applyTarget(state, FORTRESS));
+		assertEquals(FORTRESS, state.overflowItems.getLast().get(DataComponents.LODESTONE_TRACKER)
+				.target().orElseThrow());
+	}
+
+	@Test
+	void 네더_첫_입장에만_창고에_지급하고_다른_팀원과_재접속은_건너뛴다() {
+		TeamState state = TeamState.fresh(20);
+		state.perksEnabled = false;
+		assertFalse(PerkCompassTargets.grantOnce(state, Level.NETHER));
+		state.runStarted = true;
+		assertFalse(PerkCompassTargets.grantOnce(state, Level.OVERWORLD));
+		assertTrue(PerkCompassTargets.grantOnce(state, Level.NETHER));
+		assertFalse(PerkCompassTargets.grantOnce(state, Level.NETHER));
+		var ops = TestBootstrap.registries().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+		var saved = TeamState.CODEC.encodeStart(ops, state).getOrThrow();
+		var restored = TeamState.CODEC.parse(ops, saved).getOrThrow();
+		assertFalse(PerkCompassTargets.grantOnce(restored, Level.NETHER));
+		assertEquals(1, restored.overflowItems.size());
+		assertTrue(restored.overflowItems.getFirst().is(Items.COMPASS));
+		assertEquals(1, restored.overflowItems.getFirst().getCount());
+		assertEquals(Level.NETHER, PerkCompassTargets.targets(restored).getFirst().dimension());
+	}
+
 
 	/** 시험에서 "찾았다고 치는" 요새 자리. */
 	private static final GlobalPos FORTRESS =

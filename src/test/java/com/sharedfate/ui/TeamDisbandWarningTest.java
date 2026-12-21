@@ -34,7 +34,7 @@ class TeamDisbandWarningTest {
 
 		assertTrue(all.contains("아이템"), "아이템이 사라진다는 말이 없다");
 		assertTrue(all.contains("증강"), "증강이 사라진다는 말이 없다");
-		assertTrue(all.contains("회차"), "회차 진행이 사라진다는 말이 없다");
+		assertTrue(all.contains("게임 진행"), "회차 진행이 사라진다는 말이 없다");
 		assertTrue(all.contains("되돌릴 수 없"), "되돌릴 수 없다는 말이 없다");
 	}
 

@@ -384,7 +384,7 @@ public final class OpsServer {
 		UUID id = player.getUUID();
 		if (!OpsMode.enabled || ops == null || !canAbandon(ops.run, id)
 				|| ops.server.getPlayerList().getPlayer(id) != player) {
-			player.sendSystemMessage(Component.literal("진행 중인 회차의 시작 인원만 투표할 수 있습니다."));
+			player.sendSystemMessage(Component.literal("진행 중인 게임의 시작 인원만 투표할 수 있습니다."));
 			return 0;
 		}
 		var online = ops.run.started.stream().filter(member -> !ops.run.left.containsKey(member)
@@ -443,7 +443,7 @@ public final class OpsServer {
 			boolean othersPresent = run.assignment.members().stream().anyMatch(other -> !other.equals(id)
 					&& server.getPlayerList().getPlayer(other) != null);
 			if (timers.cancel(othersPresent ? 1 : 0)) {
-				player.connection.disconnect(Component.literal("취소된 회차입니다"));
+				player.connection.disconnect(Component.literal("취소된 게임입니다"));
 				return;
 			}
 			timers.arrive();
@@ -458,7 +458,7 @@ public final class OpsServer {
 			}
 		} else {
 			late(id);
-			player.connection.disconnect(Component.literal("이미 시작된 회차입니다"));
+			player.connection.disconnect(Component.literal("이미 시작된 게임입니다"));
 		}
 	}
 
@@ -570,7 +570,7 @@ public final class OpsServer {
 
 	static String testClearError(OpsRun run, boolean victory, UUID killer) {
 		if (victory) return "이미 승리 판정이 났습니다.";
-		if (!running(run)) return "진행 중(running)인 운영 회차가 없습니다.";
+		if (!running(run)) return "진행 중(running)인 운영 게임이 없습니다.";
 		if (killer != null && !run.started.contains(killer)) return "시작 명단에 없는 플레이어입니다.";
 		return null;
 	}

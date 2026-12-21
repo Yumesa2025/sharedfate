@@ -176,7 +176,7 @@ class PerkTestCommandTest {
 		TeamState used = TeamState.fresh(20.0F);
 		used.perkTestUsed = true;
 
-		assertTrue(PerkTestCommand.statusLine(used).contains("정상 회차가 아닙니다"));
+		assertTrue(PerkTestCommand.statusLine(used).contains("정상 플레이가 아닙니다"));
 	}
 
 	@Test

@@ -213,8 +213,8 @@ public class CoordinateHud implements HudElement {
 
 		int y = separatorY + 1 + SEPARATOR_BOTTOM_GAP;
 		for (PerkSetLines.Line line : lines) {
-			graphics.text(font, line.text(), MARGIN, y,
-					line.active() ? SET_ACTIVE_COLOR : SET_PROGRESS_COLOR);
+			int color = line.active() ? SET_ACTIVE_COLOR : SET_PROGRESS_COLOR;
+			graphics.text(font, ClientPerkSets.styledLine(line, color), MARGIN, y, color);
 			y += LINE_HEIGHT;
 		}
 		return new TrialTimersLayout.Rect(MARGIN, separatorY, MARGIN + width, y);

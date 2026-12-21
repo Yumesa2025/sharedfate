@@ -613,7 +613,7 @@ public final class PerkChoiceSession {
 	 */
 	public static void tick(MinecraftServer server) {
 		if (decided()) {
-			finish(server, "운영 회차 판정으로 증강 선택을 종료합니다.");
+			finish(server, "운영 서버 판정으로 증강 선택을 종료합니다.");
 			return;
 		}
 		State current = state;

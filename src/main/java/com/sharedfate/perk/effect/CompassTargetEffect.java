@@ -29,7 +29,7 @@ import java.util.List;
  * {@code dimension} 은 그 구조물을 찾을 차원이며, 팀원이 그 차원에 있을 때만 나침반이 바뀐다.
  * {@code search_radius} 는 <b>청크</b> 단위 탐색 반경으로, 적지 않으면
  * {@value #DEFAULT_SEARCH_RADIUS} 다. 바닐라 {@code /locate structure} 와 같은 값이다.
- * 골드 요새 탐지기가 {@code damage_taken_from} 과 짝지어 쓰는 이득이다.
+ * 네더 첫 진입 때 지급하는 요새 나침반의 탐색 조건으로도 쓴다.
  *
  * <h2>{@code #minecraft:fortress} 태그는 26.2 에 없다</h2>
  * <p>{@code data/minecraft/tags/worldgen/structure/} 를 열어 보면 {@code village},

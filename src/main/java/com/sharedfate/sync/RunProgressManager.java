@@ -137,7 +137,7 @@ public final class RunProgressManager {
 
 		MinecraftServer server = dragon.level().getServer();
 		// 처치자를 찾는 일은 통째로 VictoryTeamResolver 가 한다. 「간접 처치면 아무도 못 찾아
-		// 승리 책과 회차 기록이 통째로 빠진다」는 사고가 여기 있었다 — 왜 네 단계인지는 그
+		// 회차 기록이 통째로 빠진다」는 사고가 여기 있었다 — 왜 네 단계인지는 그
 		// 클래스 문서에 적어 뒀다. 「아직 시작하지 않은 팀은 승리로 세지 않는다」도 그쪽으로
 		// 옮겼다. 4단계가 이미 같은 규칙을 품고 있어, 두 곳에 두면 언젠가 어긋난다.
 		VictoryTeamResolver.Resolution resolved =
@@ -176,15 +176,15 @@ public final class RunProgressManager {
 			SharedFateMod.LOGGER.error("승리 회차 상태를 저장하지 못했습니다: {}", stateFile, e);
 		}
 		WorldResetCoordinator.cancelPendingReset();
-		// 회차 기록을 <b>책보다 먼저</b> 남긴다. 그래야 방금 끝낸 회차가 책과 엔딩에 함께 들어간다.
+		// 엔딩 집계 전에 승리 기록과 접속한 팀원의 이름을 저장한다.
 		if (winningTeam != null) {
 			DamageLedger.noteRunEnd(winningTeam, state.runNumber(), null,
 					RunPerkNames.of(TeamManager.get(server).stateByTeamId(winningTeam.teamId())));
 		}
-		DamageLedger.giveVictoryBooks(server, winningTeam, state.runNumber());
+		DamageLedger.saveVictoryMembers(server, winningTeam);
 		refreshBossBar(server);
 		server.getPlayerList().broadcastSystemMessage(Component.literal(
-				"승리! '" + winningName + "' 팀이 " + state.runNumber() + "회차에서 엔더 드래곤을 처치했습니다!"),
+				"승리! '" + winningName + "' 팀이 엔더 드래곤을 처치했습니다!"),
 				false);
 
 		// 바닐라 엔딩 크레딧은 띄우지 않는다. 대신 폭죽과 함께 넘어가는 엔딩을 예약한다.
@@ -266,7 +266,7 @@ public final class RunProgressManager {
 	/**
 	 * 일반 서버 보스바에 적을 한 줄.
 	 *
-	 * <p>시작 전에는 회차 번호와 함께 <b>무엇을 하면 회차가 시작되는지</b>까지 적는다.
+	 * <p>시작 전에는 <b>무엇을 하면 회차가 시작되는지</b>까지 적는다.
 	 *
 	 * <p>보스바는 서버가 만들어 모두에게 같은 것을 뿌리므로 <b>보는 사람이 리더인지 알 수
 	 * 없다.</b>
@@ -274,12 +274,12 @@ public final class RunProgressManager {
 	static String label(int runNumber, boolean victory, @Nullable String winningTeam,
 			boolean anyTeamStarted) {
 		if (victory) {
-			return "SharedFate · " + runNumber + "회차 · "
+			return "SharedFate · "
 					+ (winningTeam == null ? "" : winningTeam) + " 승리!";
 		}
 		return anyTeamStarted
-				? "SharedFate · " + runNumber + "회차 진행 중"
-				: "SharedFate · " + runNumber + "회차 — 「게임 시작」을 눌러 주세요";
+				? "SharedFate · 게임 진행 중"
+				: "SharedFate · 「게임 시작」을 눌러 주세요";
 	}
 
 	private static BossEvent.BossBarColor color(@Nullable MinecraftServer server) {

@@ -175,7 +175,7 @@ class ShieldCombatTest {
 		assertFalse(PerkShieldCombat.skeletonShooter(empty(Zombie.class)));
 	}
 	@Test void 여섯_증강과_기존_방패의_새_정의가_읽힌다() {
-		assertEquals(119, PerkRegistry.all().size());
+		assertEquals(116, PerkRegistry.all().size());
 		assertInstanceOf(ShieldCounterEffect.class, perk("shield_counter").effects().getFirst());
 		assertInstanceOf(ShieldRicochetEffect.class, perk("shield_ricochet").effects().getFirst());
 		assertInstanceOf(TurtleShellEffect.class, perk("turtle_shell").effects().getFirst());

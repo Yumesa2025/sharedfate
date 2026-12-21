@@ -19,6 +19,7 @@ import net.minecraft.world.clock.WorldClocks;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Relative;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.storage.LevelData;
 import org.jetbrains.annotations.Nullable;
 
@@ -266,7 +267,7 @@ public final class GameStartManager {
 			if (origin == WorldOrigin.FRESH_WORLD || state.positionSwapRemainingTicks <= 0) {
 				state.positionSwapRemainingTicks = state.positionSwapIntervalTicks;
 			}
-			restoreLegacyGear(state);
+			giveStartingItems(state);
 			started++;
 		}
 		if (started > 0) {
@@ -311,7 +312,7 @@ public final class GameStartManager {
 		resetWorldClock(server);
 		wipeItems(state, online);
 		sweepGround(server);
-		restoreLegacyGear(state);
+		giveStartingItems(state);
 		resetRunProgress(state);
 		teleportToSpawn(server, online);
 		resyncPlayers(server, team, state, online);
@@ -402,9 +403,16 @@ public final class GameStartManager {
 	 * 시작할 때({@link #syncRunStart}). 앞의 경우에 미리 꽂아 두면 그 청소에 함께 쓸려 나가
 	 * 「유산」이 아무 뜻도 없는 증강이 된다.
 	 *
-	 * <p>자리가 모자라면 {@code overflowItems} 에 남아 칸이 비는 대로 자동으로 들어온다
+	 * <p>자리가 모자라면 {@code overflowItems} 에 남아 팀 창고에서 꺼낼 수 있다
 	 * ({@code PerkItemGrants} 가 즉시 지급을 넣을 때와 같은 경로).
 	 */
+	private static void giveStartingItems(TeamState state) {
+		restoreLegacyGear(state);
+		// 팀원 모두 같은 인벤토리를 본다. 유산을 먼저 넣고 빵은 팀당 한 묶음만 넣는다.
+		state.overflowItems.add(new ItemStack(Items.BREAD, 10));
+		state.restoreOverflow(ExpandedInventoryManager.enabled());
+	}
+
 	private static void restoreLegacyGear(TeamState state) {
 		if (state.legacyGear.isEmpty()) {
 			return;
@@ -412,7 +420,6 @@ public final class GameStartManager {
 		List<ItemStack> inherited = new ArrayList<>(state.legacyGear);
 		state.legacyGear.clear();
 		state.overflowItems.addAll(inherited);
-		state.restoreOverflow(ExpandedInventoryManager.enabled());
 		SharedFateMod.LOGGER.info("[PERK] 「유산」으로 넘어온 장비 {}개를 회차 시작 인벤토리에 넣었습니다.",
 				inherited.size());
 	}
@@ -459,7 +466,7 @@ public final class GameStartManager {
 	 * 쓴다 — 셋 다 「빈손이 된 사람을 처음 자리로」라서 갈라 둘 이유가 없다.
 	 *
 	 * <p>접속하지 않은 팀원은 옮길 수 없다. 그 사람은 로그아웃한 자리에서 다시 시작하게 되는데,
-	 * 인벤토리는 공유라 이미 비어 있다. 시작 안내에 접속 인원을 함께 적는 이유가 이것이다.
+	 * 공유 인벤토리에는 유산과 시작 빵이 들어 있다. 시작 안내에 접속 인원을 함께 적는 이유가 이것이다.
 	 *
 	 * <p><b>해체와 달리 여기서는 쪽지를 남기지 않는다.</b> 회차 시작은 「지금 모여 있는 사람들이
 	 * 함께 출발한다」는 사건이라, 한참 뒤에 들어온 사람을 스폰으로 끌어당길 이유가 없다.

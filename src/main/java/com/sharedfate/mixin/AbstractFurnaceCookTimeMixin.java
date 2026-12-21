@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
- * 화로·용광로·훈연기가 굽는 데 걸리는 시간을 줄인다. 세트 「개척 2」의 효과 절반이다.
+ * 화로·용광로·훈연기가 굽는 데 걸리는 시간을 줄인다. 「흥정의 달인」이 이 효과를 쓴다.
  *
  * <p>규칙과 계산은 {@link PerkSmelting} 에 있다. 여기는 「어디서 줄이는가」만 정한다.
  *

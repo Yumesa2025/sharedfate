@@ -26,6 +26,23 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * 아이템을 지우는 동작이라 「실수로 도는 길」이 없어야 한다.
  */
 class GameStartTest {
+	@Test
+	void 팀원_수가_둘부터_넷까지_공유_인벤토리에_시작_빵은_열_개다() {
+		for (int size = 2; size <= 4; size++) {
+			TeamManager manager = new TeamManager();
+			ShareTeam team = manager.createTeam("원정대", MEMBER, 20.0F);
+			for (int i = 1; i < size; i++) {
+				assertTrue(manager.addMember(team.teamId(), UUID.randomUUID(), size));
+			}
+			assertEquals(1, GameStartManager.syncRunStart(manager, 2, FRESH));
+			assertEquals(0, GameStartManager.syncRunStart(manager, 2, FRESH));
+			TeamState state = manager.stateByTeamId(team.teamId());
+			assertEquals(10, state.mainItems.stream().filter(stack -> stack.is(Items.BREAD))
+					.mapToInt(ItemStack::getCount).sum());
+			assertTrue(state.overflowItems.isEmpty());
+		}
+	}
+
 	private static final UUID MEMBER = UUID.fromString("00000000-0000-0000-0000-0000000000a1");
 	private static final GameStartManager.WorldOrigin FRESH =
 			GameStartManager.WorldOrigin.FRESH_WORLD;
@@ -262,6 +279,9 @@ class GameStartTest {
 		assertTrue(state.legacyGear.isEmpty(), "회차가 시작되면 목록이 비어야 한다");
 		assertTrue(state.overflowItems.isEmpty(), "빈 인벤토리라 넘칠 것이 없다");
 		assertEquals(Items.DIAMOND_PICKAXE, state.mainItems.get(0).getItem());
+		GameStartManager.syncRunStart(fresh, 2, FRESH);
+		assertEquals(10, state.mainItems.stream().filter(stack -> stack.is(Items.BREAD))
+				.mapToInt(ItemStack::getCount).sum());
 	}
 
 	/**
@@ -427,21 +447,21 @@ class GameStartTest {
 	@Test
 	void 아무도_시작하지_않았으면_보스바가_눌러야_할_것을_적는다() {
 		String label = RunProgressManager.label(3, false, "", false);
-		assertEquals("SharedFate · 3회차 — 「게임 시작」을 눌러 주세요", label);
-		assertTrue(label.contains("3회차"), "회차 번호는 시작 전에도 보여야 한다");
+		assertEquals("SharedFate · 「게임 시작」을 눌러 주세요", label);
+		assertFalse(label.contains("회차"));
 	}
 
 	@Test
 	void 시작한_뒤에는_보스바가_진행_중이라고_적는다() {
-		assertEquals("SharedFate · 3회차 진행 중",
+		assertEquals("SharedFate · 게임 진행 중",
 				RunProgressManager.label(3, false, "", true));
 	}
 
 	@Test
 	void 승리는_시작_여부와_무관하게_승리로_적는다() {
-		assertEquals("SharedFate · 2회차 · 원정대 승리!",
+		assertEquals("SharedFate · 원정대 승리!",
 				RunProgressManager.label(2, true, "원정대", true));
-		assertEquals("SharedFate · 2회차 · 원정대 승리!",
+		assertEquals("SharedFate · 원정대 승리!",
 				RunProgressManager.label(2, true, "원정대", false));
 	}
 }

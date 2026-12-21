@@ -14,7 +14,6 @@ import com.sharedfate.ui.PerkRarityStyle;
 import com.sharedfate.ui.PerkSetLines;
 import com.sharedfate.ui.PerkSetTooltip;
 import com.sharedfate.ui.PerkSetTooltipLines;
-import com.sharedfate.ui.RuinCoordPlacement;
 import com.sharedfate.ui.StatRow;
 import com.sharedfate.ui.TeamDisbandWarning;
 import com.sharedfate.ui.TeamNameInput;
@@ -107,24 +106,6 @@ public class TeamScreen extends Screen {
 	 * 「닫기」 단추(윗변 {@code height - 28}) 사이의 6픽셀이 꼭 틀 두께라 둘 다 안 덮는다.
 	 */
 	private static final int PANEL_FRAME_BOTTOM = 28;
-
-	/**
-	 * 「유적 감별사」 좌표를 세우는 자리의 왼쪽 여백.
-	 *
-	 * <p>바탕판의 오른쪽 변이 {@code left + PANEL_WIDTH + 10}({@link #PANEL_SIDE})이고 스크롤 막대가
-	 * {@code +1}~{@code +4} 를 쓴다. 둘을 지난 자리라야 바탕판 밖의 빈 곳에 선다. 틀 그림으로
-	 * 판이 좌우 4px 씩 넓어진 뒤에도 바탕판과 글자 사이를 예전처럼 6px 띄운다.
-	 */
-	private static final int RUIN_COORD_GAP = 16;
-
-	/**
-	 * 유적 좌표 글자색.
-	 *
-	 * <p>증강을 처음 골랐을 때 띄운 채팅 한 줄({@code PerkRuinSurvey.announce} 의
-	 * {@code ChatFormatting.AQUA})과 같은 물색이다. 같은 값을 두 곳에서 읽는 사람이 「이게 그거」를
-	 * 색으로 알아채야 한다.
-	 */
-	private static final int RUIN_COORD = 0xFF55FFFF;
 
 	/**
 	 * 세트 툴팁 줄에 쓸 색.
@@ -252,20 +233,6 @@ public class TeamScreen extends Screen {
 	 * 내려가는데, 그리는 쪽이 다른 길이를 쓰면 세트가 증강 목록 위에 겹쳐 찍힌다.
 	 */
 	private List<PerkSetLines.Line> setLines = List.of();
-	/**
-	 * 「유적 감별사」 좌표 줄들. 그 증강이 없으면 빈 목록이다.
-	 *
-	 * <p>{@link #layoutPerkList()} 에서 접어 두고 그 프레임 내내 쓴다. 판 안에 들일 때는
-	 * {@link #setBlockTop()} 이 이 목록의 길이만큼 아래로 내려가므로, 그리는 쪽이 다른 길이를
-	 * 쓰면 세트 줄이 좌표 위에 겹쳐 찍힌다 — {@link #setLines} 와 같은 규칙이다.
-	 */
-	private List<FormattedCharSequence> ruinLines = List.of();
-	/**
-	 * 좌표를 어디에 세울지. {@link RuinCoordPlacement} 가 화면 가로를 보고 정한다.
-	 *
-	 * <p>화면 크기가 바뀌면 달라지므로 {@link #layoutPerkList()} 에서 매번 다시 정한다.
-	 */
-	private RuinCoordPlacement.Spot ruinSpot = RuinCoordPlacement.Spot.NONE;
 	/** 증강 목록 전체의 세로 길이(px). 스크롤 범위의 분모다. */
 	private int perkContentHeight;
 	/** 증강 목록이 보이는 창의 세로 길이(px). */
@@ -324,6 +291,7 @@ public class TeamScreen extends Screen {
 	 * 옛 단추가 남아 있으면 보이지 않는 자리에 빛만 돈다.
 	 */
 	private Button dragonTrialButton;
+	private final List<Button> enabledSettings = new ArrayList<>();
 
 	/**
 	 * 「팀 만들기」 명령을 보내 두고 아직 결과를 못 봤는가.
@@ -388,6 +356,7 @@ public class TeamScreen extends Screen {
 	protected void init() {
 		lastSignature = signature();
 		dragonTrialButton = null;
+		enabledSettings.clear();
 		int left = (this.width - PANEL_WIDTH) / 2;
 
 		int tabWidth = PANEL_WIDTH / Tab.values().length;
@@ -478,11 +447,14 @@ public class TeamScreen extends Screen {
 					"최대 체력 — " + newTeamMaxHealth, TeamCreationTooltips.MAX_HEALTH,
 					() -> newTeamMaxHealth = TeamCreationCycle.nextMaxHealth(
 							newTeamMaxHealth, MIN_HEALTH, MAX_HEALTH, HEALTH_STEP)));
-			addRenderableWidget(cycle(right, formRowY(2), half,
+			Button swap = addRenderableWidget(cycle(right, formRowY(2), half,
 					"위치 교환 — " + TeamCreationCycle.swapLabel(newTeamSwapMinutes),
 					TeamCreationTooltips.POSITION_SWAP,
 					() -> newTeamSwapMinutes =
 							TeamCreationCycle.nextSwapMinutes(newTeamSwapMinutes)));
+			if (newTeamSwapMinutes != TeamCreationCycle.SWAP_OFF) {
+				enabledSettings.add(swap);
+			}
 			addRenderableWidget(cycle(left, formRowY(3), half,
 					"다시 뽑기 — " + newTeamRerollCount + "회", TeamCreationTooltips.REROLL,
 					() -> newTeamRerollCount = TeamCreationCycle.nextRerollCount(
@@ -619,13 +591,17 @@ public class TeamScreen extends Screen {
 	 */
 	private Button toggle(int x, int y, int width, String label, boolean value,
 			String onText, String offText, String tooltip, Runnable flip) {
-		return Button.builder(toggleText(label, value, onText, offText, ChatFormatting.GREEN),
+		Button setting = Button.builder(toggleText(label, value, onText, offText, ChatFormatting.GREEN),
 				button -> {
 					flip.run();
 					rebuild();
 				}).bounds(x, y, width, FORM_BUTTON_HEIGHT)
 				.tooltip(Tooltip.create(Component.literal(tooltip)))
 				.build();
+		if (value) {
+			enabledSettings.add(setting);
+		}
+		return setting;
 	}
 
 	/** 켜고 끄기 단추의 글자. 켜지면 {@code onColor}, 꺼지면 회색이다. */
@@ -772,9 +748,6 @@ public class TeamScreen extends Screen {
 	 */
 	private void layoutPerkList() {
 		perkLines.clear();
-		// 유적 좌표와 세트 줄을 먼저 정한다. setBlockTop()·perkListTop() 이 이 두 목록의 길이를
-		// 보고 자리를 내리기 때문에, 순서가 바뀌면 첫 프레임이 옛 길이로 계산된다.
-		layoutRuinCoords();
 		setLines = ClientPerkSets.lines(MAX_SET_ROWS);
 		int top = perkListTop();
 		perkViewHeight = Math.max(ROW_HEIGHT, perkListBottom() - top);
@@ -810,64 +783,8 @@ public class TeamScreen extends Screen {
 		perkScroll = PanelScroll.clamp(perkScroll, perkContentHeight, perkViewHeight);
 	}
 
-	/**
-	 * 「유적 감별사」 좌표 줄들을 접어 두고 세울 자리를 정한다.
-	 *
-	 * <p>판 안에 들일 때만 접는다. 오른쪽에 세우는 경우는 {@link RuinCoordPlacement} 가 이미
-	 * 「가장 긴 줄이 그대로 들어간다」를 확인한 뒤이므로 접을 것이 없다.
-	 */
-	private void layoutRuinCoords() {
-		List<String> coords = PerkClientState.ruinCoords();
-		int widest = 0;
-		for (String coord : coords) {
-			widest = Math.max(widest, this.font.width(coord));
-		}
-		int left = (this.width - PANEL_WIDTH) / 2;
-		ruinSpot = RuinCoordPlacement.choose(coords.size(), this.width, left, PANEL_WIDTH,
-				RUIN_COORD_GAP, widest);
-		if (ruinSpot == RuinCoordPlacement.Spot.NONE) {
-			ruinLines = List.of();
-			return;
-		}
-		List<FormattedCharSequence> lines = new ArrayList<>(coords.size());
-		for (String coord : coords) {
-			if (ruinSpot == RuinCoordPlacement.Spot.RIGHT) {
-				lines.add(FormattedCharSequence.forward(coord, Style.EMPTY));
-			} else {
-				// 판 안에서는 접는다. 접기는 글자를 버리지 않고 다음 줄로 넘기므로 「잘린 좌표」가
-				// 생기지 않는다 — 증강 이름·설명이 쓰는 폭과 같은 값을 쓴다.
-				lines.addAll(this.font.split(Component.literal(coord), PANEL_WIDTH - 8));
-			}
-		}
-		ruinLines = List.copyOf(lines);
-	}
-
-	/**
-	 * 판 안에 들인 좌표 덩어리가 차지하는 세로. 오른쪽에 세웠거나 없으면 0.
-	 *
-	 * <p>세트 덩어리와 같은 셈({@link PerkSetLines#blockHeight})을 쓴다 — 머리글 아래에 줄
-	 * 몇 개와 틈 하나를 두는 모양이 똑같아서, 계산을 새로 만들면 두 덩어리의 간격이 언젠가
-	 * 갈린다.
-	 */
-	private int ruinBlockHeight() {
-		return ruinSpot == RuinCoordPlacement.Spot.INSIDE
-				? PerkSetLines.blockHeight(ruinLines.size(), ROW_HEIGHT, SET_BLOCK_GAP)
-				: 0;
-	}
-
-	/** 판 안에 들인 좌표 덩어리가 시작하는 y. 「보유 증강 N개」 머리글 바로 아래다. */
-	private int ruinBlockTop() {
-		return PANEL_TOP + ROW_HEIGHT + 2;
-	}
-
-	/**
-	 * 세트 덩어리가 시작하는 y. 머리글과 — 판 안에 들였다면 — 유적 좌표 아래다.
-	 *
-	 * <p>좌표를 판 안에 들이면 그만큼 아래의 모든 것이 내려간다. 여기 한 곳만 내리면
-	 * {@link #perkListTop()} 과 그것을 보는 스크롤·잘라내기가 전부 따라온다.
-	 */
 	private int setBlockTop() {
-		return ruinBlockTop() + ruinBlockHeight();
+		return PANEL_TOP + ROW_HEIGHT + 2;
 	}
 
 	/**
@@ -923,22 +840,27 @@ public class TeamScreen extends Screen {
 		super.extractRenderState(graphics);
 		// 위젯 다음에 그려야 단추 바탕 위에 선다. 툴팁은 다음 그리기 단계로 미뤄지므로 빛이
 		// 툴팁을 덮지는 않는다.
-		renderDragonTrialGlow(graphics);
+		long now = Util.getMillis();
+		for (Button setting : enabledSettings) {
+			renderGlow(graphics, setting, now, false);
+		}
+		if (dragonTrialButton != null && newTeamDragonTrials) {
+			renderGlow(graphics, dragonTrialButton, now, true);
+		}
 	}
 
 	/**
-	 * 「드래곤 시련 — 켬」 단추 둘레를 도는 보라 빛. 꺼져 있으면 아무것도 안 그린다.
+	 * 켜진 설정 단추의 테두리를 따라 빛을 그린다.
 	 *
-	 * <p>버튼 위젯을 감싸 재정의하지 않고 화면이 덧그린다. 26.3 의
+	 * <p>버튼 위젯을 감싸 재정의하지 않고 화면이 덧그린다. 26.4 의
 	 * {@code AbstractButton.extractWidgetRenderState} 가 {@code final} 이라 단추 안에서 그릴
 	 * 자리가 없고, 덧그리면 {@link #toggle} 과 같은 {@code Button.builder} 를 그대로 쓸 수 있다.
 	 *
 	 * <p>바깥 1px 테두리를 칸 단위 {@code fill} 로 찍는다. 꼬리를 먼 쪽부터 그려야 머리가
 	 * 맨 위에 남는다.
 	 */
-	private void renderDragonTrialGlow(GuiGraphicsExtractor graphics) {
-		Button button = dragonTrialButton;
-		if (button == null || !button.isVisible() || !newTeamDragonTrials) {
+	private static void renderGlow(GuiGraphicsExtractor graphics, Button button, long now, boolean trial) {
+		if (!button.isVisible()) {
 			return;
 		}
 		int x = button.getX();
@@ -950,14 +872,18 @@ public class TeamScreen extends Screen {
 			return;
 		}
 
-		// 바탕 테두리. 빛이 지나가지 않는 자리에서도 「켜져 있다」가 보이게 은은하게 깐다.
-		graphics.outline(x, y, width, height, GLOW_BASE);
-
-		long now = Util.getMillis();
-		for (int head = 0; head < DragonTrialGlow.HEADS; head++) {
+		// 시련은 서로 마주 보는 보라색 빛 두 줄과 천천히 밝아지는 테두리로 구별한다.
+		if (trial) {
+			double phase = (now % DragonTrialGlow.PERIOD_MS) * Math.TAU / DragonTrialGlow.PERIOD_MS;
+			graphics.outline(x, y, width, height,
+					DragonTrialGlow.withAlpha(GLOW_BASE, 140 + (int) (55 * Math.sin(phase))));
+		}
+		int heads = trial ? DragonTrialGlow.HEADS : 1;
+		int length = trial ? DragonTrialGlow.TAIL_LENGTH : DragonTrialGlow.TAIL_LENGTH / 2;
+		for (int head = 0; head < heads; head++) {
 			int headIndex = DragonTrialGlow.headIndex(now, perimeter, head);
-			for (int step = DragonTrialGlow.TAIL_LENGTH - 1; step >= 1; step--) {
-				int alpha = DragonTrialGlow.tailAlpha(step);
+			for (int step = length - 1; step >= 1; step--) {
+				int alpha = DragonTrialGlow.tailAlpha(trial ? step : step * 2);
 				if (alpha == 0) {
 					continue;
 				}
@@ -965,13 +891,15 @@ public class TeamScreen extends Screen {
 						DragonTrialGlow.pixelAt(headIndex - step, width, height);
 				graphics.fill(x + pixel.dx(), y + pixel.dy(),
 						x + pixel.dx() + 1, y + pixel.dy() + 1,
-						DragonTrialGlow.withAlpha(GLOW_TAIL, alpha));
+						DragonTrialGlow.withAlpha(trial ? GLOW_TAIL : 0xAAFF90, alpha));
 			}
 			DragonTrialGlow.Pixel tip = DragonTrialGlow.pixelAt(headIndex, width, height);
 			int tipX = x + tip.dx();
 			int tipY = y + tip.dy();
-			graphics.fill(tipX - 1, tipY - 1, tipX + 2, tipY + 2, GLOW_HALO);
-			graphics.fill(tipX, tipY, tipX + 1, tipY + 1, GLOW_HEAD);
+			if (trial) {
+				graphics.fill(tipX - 1, tipY - 1, tipX + 2, tipY + 2, GLOW_HALO);
+			}
+			graphics.fill(tipX, tipY, tipX + 1, tipY + 1, trial ? GLOW_HEAD : 0xFFFFFFFF);
 		}
 	}
 
@@ -1226,9 +1154,6 @@ public class TeamScreen extends Screen {
 				+ (overflows ? "  (휠로 넘겨 보세요)" : ""), left, y, TEXT_MAIN);
 
 		renderSets(graphics, left);
-		// 목록 오른쪽, 바탕판 밖의 빈자리다. 잘라내기를 켜기 전에 그려야 한다 — 잘라내기 범위는
-		// 목록 폭뿐이라 그 안에서 그리면 한 글자도 안 나온다.
-		renderRuinCoords(graphics, left);
 
 		// 창 밖으로 나가는 줄이 그려지지 않게 자른다. 자르지 않으면 스크롤한 목록이 머리글과
 		// 아래 단추를 덮어쓴다.
@@ -1253,46 +1178,6 @@ public class TeamScreen extends Screen {
 	}
 
 	/**
-	 * 「유적 감별사」 좌표를 그린다. <b>넓으면 목록 오른쪽, 좁으면 판 안 머리글 아래</b>다.
-	 *
-	 * <p>사람이 요청한 모양은 목록 오른쪽이다 — 목록 안이 아니라 그 오른쪽에 좌표만 나열한다.
-	 * 설명 문자열 뒤에 괄호로 붙여 보내던 임시 방편은 규약 35 에서 없앴다
-	 * ({@code PerkSyncPayload} 의 {@code ruinCoords}). <b>두 곳에 같은 좌표가 뜨면 안 된다</b> —
-	 * 그래서 자리는 {@link RuinCoordPlacement} 가 <b>하나만</b> 고른다.
-	 *
-	 * <p>줄은 서버가 만든 것을 글자 그대로 그린다. 「고대 도시  -1234, 567」처럼 이름표와 x·z 가
-	 * 이미 한 줄에 들어 있어 클라이언트가 이을 것이 없다. y 는 서버가 넣지 않는다 — 파고
-	 * 들어갈 자리다.
-	 *
-	 * <h2>「자리가 모자라면 안 그린다」를 걷어냈다</h2>
-	 *
-	 * <p>예전에는 오른쪽에 안 들어가면 아무것도 안 그렸다. 「잘린 좌표는 틀린 좌표다」는 근거는
-	 * 옳지만, 그 규칙이 실제로 한 일은 <b>1920×1080 의 기본 GUI 배율 4</b>(화면 480×270, 판
-	 * 오른쪽에 남는 자리 78px, 좌표 한 줄 104px)에서 좌표를 영영 안 보이게 만든 것이었다 —
-	 * 사람이 겪은 증상이 바로 이것이다. 이 증강이 하는 일은 「채팅이 올라가도 다시 볼 수 있게
-	 * 좌표를 화면에 남기는 것」이라, 안 그리면 증강 자체가 사라진다.
-	 *
-	 * <p>그래서 안 그리는 대신 판 안으로 들인다. 판은 어느 배율에서나 가로 300 이라 좌표 한 줄이
-	 * 늘 들어가고, 판 안에서는 접을 수 있어 잘릴 일도 없다. 배율별 숫자는
-	 * {@code RuinCoordPlacementTest} 가 붙들고 있다.
-	 *
-	 * <p>줄 수는 정의가 정하고 {@code RuinSurveyEffect.MAX_STRUCTURES} 만큼까지다. 지금 쓰이는
-	 * 정의는 둘이라 두 줄이지만, 여기서 둘을 못 박지는 않는다.
-	 */
-	private void renderRuinCoords(GuiGraphicsExtractor graphics, int left) {
-		if (ruinSpot == RuinCoordPlacement.Spot.NONE || ruinLines.isEmpty()) {
-			return;
-		}
-		boolean right = ruinSpot == RuinCoordPlacement.Spot.RIGHT;
-		int x = right ? RuinCoordPlacement.rightX(left, PANEL_WIDTH, RUIN_COORD_GAP) : left;
-		int y = right ? PANEL_TOP : ruinBlockTop();
-		for (FormattedCharSequence line : ruinLines) {
-			graphics.text(this.font, line, x, y, RUIN_COORD);
-			y += ROW_HEIGHT;
-		}
-	}
-
-	/**
 	 * 머리글과 증강 목록 사이의 세트 덩어리.
 	 *
 	 * <p>켜진 세트와 진행도를 함께 보여 준다. 무엇을 몇 줄이나 어떤 차례로 그릴지는
@@ -1302,8 +1187,8 @@ public class TeamScreen extends Screen {
 	private void renderSets(GuiGraphicsExtractor graphics, int left) {
 		int y = setBlockTop();
 		for (PerkSetLines.Line line : setLines) {
-			graphics.text(this.font, line.text(), left, y,
-					line.active() ? TEXT_GOOD : TEXT_DIM);
+			int color = line.active() ? TEXT_GOOD : TEXT_DIM;
+			graphics.text(this.font, ClientPerkSets.styledLine(line, color), left, y, color);
 			y += ROW_HEIGHT;
 		}
 	}
@@ -1480,11 +1365,6 @@ public class TeamScreen extends Screen {
 				+ "|" + ClientTeamState.maxHealth() + "|" + PerkClientState.hasPending()
 				// 증강이 늘면 목록을 다시 접어야 한다. init() 이 그 일을 한다.
 				+ "|" + PerkClientState.owned().size()
-				// 유적 좌표는 글자까지 견준다. 「유적 감별사」를 가진 채로 서버를 다시 켜면
-				// 보유 개수는 그대로인데 좌표만 새로 채워져 오고(PerkRuinSurvey.ensure),
-				// 그때 다시 접지 않으면 화면이 계속 좌표 없는 상태로 남는다. 줄은 넷까지라
-				// (RuinSurveyEffect.MAX_STRUCTURES) 매 틱 이어 붙여도 값이 싸다.
-				+ "|" + String.join("·", PerkClientState.ruinCoords())
 				// 세트가 켜지거나 진행도가 오르면 줄의 글자가 바뀌고, 줄 수가 바뀌면 아래
 				// 증강 목록이 통째로 내려간다. 여기 안 넣으면 세트가 켜져도 화면이 그대로다.
 				+ "|" + ClientPerkSets.signature()

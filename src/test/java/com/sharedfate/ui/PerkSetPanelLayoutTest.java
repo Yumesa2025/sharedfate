@@ -28,9 +28,9 @@ class PerkSetPanelLayoutTest {
 
 	private static List<PerkSetLines.Line> lines() {
 		return List.of(
-				new PerkSetLines.Line("mining", "◆ 채굴 3/3", true),
-				new PerkSetLines.Line("defense", "◇ 방어 1/2", false),
-				new PerkSetLines.Line("power", "◇ 화력 1/2", false));
+				new PerkSetLines.Line("mining", "◆ 채굴 ", "3/3", "", true, true),
+				new PerkSetLines.Line("defense", "◇ 방어 ", "1/2", "", false, false),
+				new PerkSetLines.Line("power", "◇ 화력 ", "1/2", "", false, false));
 	}
 
 	private static int widest() {

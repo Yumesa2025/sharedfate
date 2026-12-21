@@ -4,7 +4,7 @@ import com.mojang.datafixers.util.Pair;
 import com.sharedfate.SharedFateMod;
 import com.sharedfate.inventory.ExpandedInventoryManager;
 import com.sharedfate.perk.effect.CompassTargetEffect;
-import com.sharedfate.perk.effect.CompassToggleEffect;
+import com.sharedfate.storage.TeamStorage;
 import com.sharedfate.team.ShareTeam;
 import com.sharedfate.team.SharedItemList;
 import com.sharedfate.team.TeamManager;
@@ -24,6 +24,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.LodestoneTracker;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import org.jetbrains.annotations.Nullable;
 
@@ -104,27 +105,6 @@ import java.util.function.Predicate;
  *       서로의 결과를 밀어내 매번 다시 찾게 된다.</li>
  * </ol>
  *
- * <p>증강을 쓰지 않는 팀은 {@link #targets} 가 곧바로 빈 목록을 돌려주므로 목록 두 개를 훑는
- * 것이 전부다.
- *
- * <h2>세트 「개척 2」의 토글</h2>
- * <p>{@link PerkCompassToggle} 이 켜져 있으면 <b>{@link #choose} 가 고른 것 대신</b> 토글의
- * 대체 정의(엔더 요새)를 쓴다. 후보를 하나 늘리는 것이 아니라 갈아치우는 까닭은
- * {@link com.sharedfate.perk.effect.CompassToggleEffect} 에 적어 두었다 — 마을과 엔더 요새는
- * 둘 다 오버월드라 후보로 나란히 두면 「먼저 얻은 것」 규칙에 걸려 마을이 언제나 이긴다.
- *
- * <p>토글 효과만 있고 {@code compass_target} 은 하나도 없는 팀도 있을 수 있다 — 개척 증강
- * 넷 중 나침반을 주는 것은 둘뿐이라, 나머지 둘로 2단계를 채우면 그렇게 된다. 그때도 토글은
- * 그대로 동작한다. 켜면 팀이 가진 아무 나침반이나 엔더 요새를 가리키고, 끄면 평범한
- * 나침반으로 돌아간다.
- *
- * <h2>나침반 이름</h2>
- * <p>지금 무엇을 가리키는지는 아이템 이름으로만 보인다. 이름은
- * {@code DataComponents.ITEM_NAME} 에 넣는다. {@code CUSTOM_NAME} 이 아니다 —
- * {@code ItemStack.getHoverName} 은 {@code CUSTOM_NAME} 을 먼저 보고 없을 때만
- * {@code ITEM_NAME} 을 보므로, {@code ITEM_NAME} 을 쓰면 <b>모루로 손수 지어 준 이름을 덮지
- * 않는다.</b> 게다가 생존에서 {@code ITEM_NAME} 을 붙일 방법이 없어 <b>붙어 있으면 우리 것</b>이
- * 확실하다. {@code tracked == false} 로 우리 지시 자리를 가려내는 것과 같은 요령이다.
  */
 public final class PerkCompassTargets {
 	/** 나침반을 훑는 주기. */
@@ -136,6 +116,34 @@ public final class PerkCompassTargets {
 	private static final Map<UUID, Map<CompassTargetEffect, Cached>> CACHE = new HashMap<>();
 
 	private static int tickCounter;
+
+	private static final CompassTargetEffect FORTRESS =
+			new CompassTargetEffect(BuiltinStructures.FORTRESS, null, Level.NETHER, 100);
+
+	/** 같은 틱에 두 사람이 넘어와도 서버 스레드에서 먼저 들어온 한 사람만 지급한다. */
+	static boolean grantOnce(TeamState state, ResourceKey<Level> dimension) {
+		if (dimension != Level.NETHER || !state.runStarted || state.fortressCompassGranted) return false;
+		TeamStorage.deposit(state, new ItemStack(Items.COMPASS));
+		state.fortressCompassGranted = true;
+		return true;
+	}
+
+	public static void onArrival(ServerPlayer player) {
+		if (player.isSpectator() || player.level().dimension() != Level.NETHER
+				|| com.sharedfate.sync.RunProgressManager.isVictory()
+				|| com.sharedfate.sync.WorldResetCoordinator.countingDown()) return;
+		MinecraftServer server = player.level().getServer();
+		TeamManager manager = TeamManager.get(server);
+		ShareTeam team = manager.teamOf(player.getUUID());
+		TeamState state = manager.stateOf(player.getUUID());
+		if (team == null || state == null || !grantOnce(state, player.level().dimension())) return;
+		manager.setDirty();
+		Component message = Component.literal("[창고] 네더 요새 나침반 1개를 넣었습니다. /창고 명령으로 꺼내세요.");
+		for (UUID id : team.members()) {
+			ServerPlayer member = server.getPlayerList().getPlayer(id);
+			if (member != null) member.sendSystemMessage(message);
+		}
+	}
 
 	private PerkCompassTargets() {
 	}
@@ -205,41 +213,14 @@ public final class PerkCompassTargets {
 				SharedFateMod.LOGGER.warn("나침반 지시 증강을 적용하지 못했습니다.", error);
 			}
 		}
-		// 해체된 팀의 캐시는 남겨 둘 이유가 없다. 토글 기억과 유적 좌표도 같은 기준으로 턴다.
+		// 해체된 팀의 캐시는 남겨 둘 이유가 없다.
 		// 셋 다 저장하지 않는 파생 상태라 여기 한 곳에서 함께 털어야 새지 않는다.
 		CACHE.keySet().retainAll(living);
-		PerkCompassToggle.retainAll(living);
-		PerkRuinSurvey.retainAll(living);
-	}
-
-	/**
-	 * 한 팀의 나침반을 지금 맞아야 할 모습으로 곧바로 맞춘다.
-	 *
-	 * <p>{@link #tick} 이 20틱마다 부르는 것과 같은 일을 한다. {@link PerkCompassToggle} 이
-	 * 우클릭을 받은 그 자리에서도 부른다 — 1초를 기다리게 하면 누른 사람 눈에는 「안 눌렸다」로
-	 * 보여 한 번 더 누르게 되고, 그러면 도로 제자리다.
-	 */
-	public static void refreshTeam(@Nullable MinecraftServer server, @Nullable ShareTeam team,
-			@Nullable TeamState state) {
-		if (server == null || team == null || state == null) {
-			return;
-		}
-		try {
-			updateTeam(server, team, state);
-		} catch (RuntimeException error) {
-			SharedFateMod.LOGGER.warn("나침반 지시 증강을 적용하지 못했습니다.", error);
-		}
 	}
 
 	private static void updateTeam(MinecraftServer server, ShareTeam team, TeamState state) {
 		List<CompassTargetEffect> candidates = targets(state);
-		CompassToggleEffect toggle = PerkCompassToggle.effectOf(state);
-		// 세트가 깨졌으면 여기서 켬이 지워진다. 「엔더 요새를 가리킨 채로 남는다」를 막는
-		// 자리가 이 한 줄이다.
-		PerkCompassToggle.forgetIfUnavailable(team.teamId(), toggle);
-		boolean alternate = PerkCompassToggle.isAlternate(team.teamId(), toggle);
-
-		if (candidates.isEmpty() && toggle == null) {
+		if (candidates.isEmpty()) {
 			CACHE.remove(team.teamId());
 			if (clearTargets(state) > 0) {
 				broadcast(server, team);
@@ -247,21 +228,11 @@ public final class PerkCompassTargets {
 			return;
 		}
 		// 증강 풀을 다시 읽으면 정의 객체가 새로 만들어진다. 그때 남는 옛 항목을 여기서 턴다.
-		// 토글의 대체 정의도 캐시 열쇠가 되므로 함께 살려 둬야 한다 — 빼 두면 켤 때마다
-		// 엔더 요새를 다시 찾는다.
-		List<CompassTargetEffect> known = new ArrayList<>(candidates);
-		if (toggle != null) {
-			known.add(toggle.alternate());
-		}
-		pruneCache(team.teamId(), known);
 
+		pruneCache(team.teamId(), candidates);
 		List<Member> members = onlineMembers(server, team);
-		CompassTargetEffect effect = alternate && toggle != null
-				? toggle.alternate()
-				: choose(candidates, presences(members));
+		CompassTargetEffect effect = choose(candidates, presences(members));
 		ServerPlayer scout = effect == null ? null : scoutFor(members, effect);
-		// 이름은 토글을 가진 팀에만 붙인다. 토글이 없으면 평범한 나침반 이름 그대로다.
-		String name = toggle == null ? null : toggle.nameFor(alternate);
 		int changed;
 		if (scout == null) {
 			// 지금 팀원이 서 있는 차원에 맞는 정의가 하나도 없다. 평범한 나침반으로 돌려 둔다.
@@ -269,7 +240,7 @@ public final class PerkCompassTargets {
 			changed = clearTargets(state);
 		} else {
 			GlobalPos target = locate(server, team.teamId(), effect, scout);
-			changed = target == null ? clearTargets(state) : applyTarget(state, target, name);
+			changed = target == null ? clearTargets(state) : applyTarget(state, target);
 		}
 		if (changed > 0) {
 			broadcast(server, team);
@@ -285,6 +256,8 @@ public final class PerkCompassTargets {
 	 * 정의다. {@link #choose} 의 마지막 판가름이 그 순서를 쓴다.
 	 */
 	public static List<CompassTargetEffect> targets(@Nullable TeamState state) {
+		// 증강을 끈 팀도 네더에 들어간 뒤에는 같은 요새 탐색을 쓴다.
+		if (state != null && state.runStarted && state.fortressCompassGranted) return List.of(FORTRESS);
 		TeamState active = PerkWorldRules.activeState(state);
 		if (active == null) {
 			return List.of();
@@ -572,6 +545,9 @@ public final class PerkCompassTargets {
 	 */
 	private static int visitCompasses(TeamState state, Predicate<ItemStack> action) {
 		int changed = visitList(state.mainItems, action);
+		for (ItemStack stack : state.overflowItems) {
+			if (isCompass(stack) && action.test(stack)) changed++;
+		}
 		if (ExpandedInventoryManager.enabled()) {
 			changed += visitList(state.extraItems, action);
 		}

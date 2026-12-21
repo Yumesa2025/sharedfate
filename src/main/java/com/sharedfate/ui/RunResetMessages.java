@@ -59,20 +59,19 @@ public final class RunResetMessages {
 	 * 빠지면 「초기화해도 저건 남는 줄 알았다」는 말이 나오고, 그때는 서버가 이미 새 월드로
 	 * 다시 열린 뒤다.
 	 *
-	 * @param runNumber 지금 회차. 손상된 값이 들어와도 「0회차」 같은 글자가 나오지 않게 접는다
+	 * @param runNumber 내부 번호. 안내에는 표시하지 않는다
 	 * @param teamCount 지금 있는 팀 수. 0 이면 개수 대신 없다고 적는다
 	 * @param seconds   수락을 기다리는 시간(초)
 	 */
 	public static List<String> confirmationLines(int runNumber, int teamCount, int seconds) {
-		int run = Math.max(1, runNumber);
 		int wait = Math.max(1, seconds);
 		List<String> lines = new ArrayList<>();
 		lines.add("⚠ 서버를 처음 상태로 되돌립니다. 되돌릴 수 없습니다.");
 		lines.add("지워지는 것:");
-		lines.add("· 회차 — 지금 " + run + "회차가 1회차로 돌아갑니다");
+		lines.add("· 게임 진행 상황 — 처음부터 다시 시작합니다");
 		lines.add("· 팀 — " + teamLine(teamCount));
 		lines.add("· 보유 증강 — 팀이 모은 증강이 전부 사라집니다");
-		lines.add("· 피해 기록 — 회차별 피해·사망 기록이 전부 사라집니다");
+		lines.add("· 피해 기록 — 피해·사망 기록이 전부 사라집니다");
 		lines.add("· 월드 — 지금 월드를 지우고 새 월드로 다시 엽니다");
 		// 막지 않는 대신 크게 적기로 한 경고. 두 줄로 끊어야 채팅 폭에서 잘리지 않는다.
 		lines.add("⚠ 이 서버를 sharedfate-server-loop.ps1 없이 java -jar 로 띄웠다면");
@@ -107,7 +106,7 @@ public final class RunResetMessages {
 	/** 전원에게 한 번 나가는 공지. 카운트다운이 시작될 때 {@code WorldResetCoordinator} 가 뿌린다. */
 	public static String announcement(int seconds) {
 		return "운영자가 서버를 초기화했습니다. " + Math.max(1, seconds)
-				+ "초 후 서버가 종료되고, 1회차 새 월드로 다시 엽니다.";
+				+ "초 후 서버가 종료되고, 새 월드로 다시 엽니다.";
 	}
 
 	/** 30초가 지났을 때 요청한 사람에게만 간다. */

@@ -24,13 +24,13 @@ import java.util.UUID;
  *
  * <h2>1. 상시 규칙 — 모두에게, 출처를 가리지 않고</h2>
  * <p>증강이 아니다. 팀이 무엇을 골랐든, 팀에 속해 있지 않든 똑같이 걸린다. 배율은
- * {@link SharedFateConfig#experienceMultiplier}(기본 1.2배)이고 설정 파일에서 바꿀 수 있다.
+ * {@link SharedFateConfig#experienceMultiplier}(기본 1.5배)이고 설정 파일에서 바꿀 수 있다.
  * 적용하는 자리는 {@code ExperienceOrbAwardMixin} 이다.
  *
  * <h2>2. 출처별 규칙 — 그 팀에게만, 정해진 출처에서만</h2>
  * <p>{@code experience_bonus}({@link ExperienceBonusEffect})를 가진 팀은 광물이나 몹에서
  * 나오는 경험치에만 추가 배율을 받는다. 세트 보상 「채굴 2단계」·「사냥 2단계」가 이것을 쓴다.
- * 이쪽 배율은 <b>상시 규칙과 곱해진다</b> — 설정 1.2 배에 세트 1.5 배면 결과는 1.8 배다.
+ * 이쪽 배율은 <b>상시 규칙과 곱해진다</b> — 설정 1.5 배에 세트 1.5 배면 결과는 2.25 배다.
  *
  * <h2>상시 규칙은 어디를 잡는가</h2>
  * <p>26.2 에서 경험치 오브가 월드에 생기는 길은 {@code ExperienceOrb.awardWithDirection(

@@ -60,7 +60,7 @@ public final class VictoryCelebration {
 	/**
 	 * 드래곤 처치 후 첫 장이 뜰 때까지의 기본 지연. 200틱 = 10초.
 	 *
-	 * <p>처치 직후에는 승리 채팅과 책 지급이 한꺼번에 쏟아지고 사람들은 아직 드래곤이 떨어지는
+	 * <p>처치 직후에는 승리 채팅이 뜨고 사람들은 아직 드래곤이 떨어지는
 	 * 것을 보고 있다. 그 위에 정산을 얹으면 아무도 읽지 않는다.
 	 */
 	public static final int DEFAULT_TITLE_DELAY_TICKS = 200;
@@ -168,7 +168,7 @@ public final class VictoryCelebration {
 			@Nullable DamageLedger.VictorySummary summary) {
 		List<Card> built = new ArrayList<>(5);
 		String team = winningName == null || winningName.isBlank() ? "모험가" : winningName;
-		built.add(new Card(Math.max(1, runNumber) + "회차 승리", team, Tone.TRIUMPH));
+		built.add(new Card("승리!", team, Tone.TRIUMPH));
 		if (summary != null && summary.hasDamage()) {
 			built.add(new Card("받은 피해량",
 					summary.topDamageName() + "  "

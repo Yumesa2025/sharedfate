@@ -128,14 +128,11 @@ class SharedEffectDamageTest {
 			DamageLedger.record(TEAM_ID, "독팀", MEMBERS.get(index), "팀원" + index, 1, loss);
 		}
 
-		// 책은 표지 다음이 1회차다. 표지에도 최다 피해가 한 줄 있어 거기까지 세면 두 번이 된다.
-		String runPage = DamageLedger.buildPageTexts(
-				new ShareTeam(TEAM_ID, "독팀", MEMBERS), 1).get(1);
-
-		assertEquals(1, occurrences(runPage, " 1.0"),
-				"독 한 방은 장부에도 한 번만 남아야 한다: " + runPage);
-		assertEquals(3, occurrences(runPage, " 0.0"),
-				"막힌 팀원 셋에게는 피해가 기록되지 않아야 한다: " + runPage);
+		// 각 팀원의 기록을 따로 읽어 실제 피해를 받은 인원만 센다.
+		long damaged = MEMBERS.stream().filter(id -> DamageLedger.summaryFor(
+				new ShareTeam(TEAM_ID, "독팀", List.of(id))).hasDamage()).count();
+		assertEquals(1, damaged);
+		assertEquals(1.0D, DamageLedger.summaryFor(new ShareTeam(TEAM_ID, "독팀", MEMBERS)).topDamage());
 	}
 
 	/**
@@ -167,13 +164,5 @@ class SharedEffectDamageTest {
 		TeamState state = TeamState.fresh(SHARED_MAX_HEALTH);
 		state.health = SHARED_MAX_HEALTH;
 		return state;
-	}
-
-	private static int occurrences(String text, String needle) {
-		int count = 0;
-		for (int from = text.indexOf(needle); from >= 0; from = text.indexOf(needle, from + needle.length())) {
-			count++;
-		}
-		return count;
 	}
 }

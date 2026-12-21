@@ -271,7 +271,7 @@ public final class DragonPrep {
 			// 바닐라 토템 연출(입자 · 소리 · 화면 가운데 토템). 받는 클라이언트가 스스로 낸다.
 			player.level().broadcastEntityEvent(player, (byte) 35);
 			player.sendSystemMessage(Component.literal(
-					"[증강] 「불사의 맹세」가 죽음을 막았습니다. 이번 회차 동안 최대 체력이 절반이 됩니다."));
+					"[증강] 「불사의 맹세」가 죽음을 막았습니다. 이번 게임이 끝날 때까지 최대 체력이 절반이 됩니다."));
 		}
 		SharedFateMod.LOGGER.info("[PERK] 팀 '{}' — 불사의 맹세로 전멸을 막았습니다. 최대 체력 {}",
 				team.name(), maximum);

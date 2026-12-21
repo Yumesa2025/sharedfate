@@ -1,20 +1,13 @@
 package com.sharedfate.sync;
 
-import net.minecraft.util.Prediction;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.sharedfate.SharedFateMod;
 import com.sharedfate.team.ShareTeam;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.Filterable;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.WrittenBookContent;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -31,7 +24,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.IntStream;
 import org.jetbrains.annotations.Nullable;
 
 public final class DamageLedger {
@@ -50,9 +42,6 @@ public final class DamageLedger {
 	private static final int MAX_TEAMS = 1024;
 	private static final int MAX_PLAYERS_PER_TEAM = 16;
 	private static final int MAX_RUNS_PER_PLAYER = 100_000;
-	/** 한 회차 묶음이 책의 한 쪽에 담는 줄 수. 바닐라 책의 한 쪽이 대략 이만큼이다. */
-	private static final int LINES_PER_PAGE = 13;
-	private static final int MAX_BOOK_PAGES = 100;
 	/** 한 회차 기록에 남기는 증강 이름의 최대 개수. 이보다 많으면 뒤를 자르고 개수만 적는다. */
 	private static final int MAX_PERKS_PER_RUN = 64;
 	private static final long AUTO_FLUSH_INTERVAL_NANOS = 1_000_000_000L;
@@ -317,7 +306,7 @@ public final class DamageLedger {
 	}
 
 	/**
-	 * 엔딩 화면과 책의 표지에 적을 누적 숫자들.
+	 * 엔딩 화면에 적을 누적 숫자들.
 	 *
 	 * <p>동점이면 <b>먼저 나온 사람</b>이 이긴다. 팀 명단의 차례라 판이 바뀌어도 같은 답이
 	 * 나온다 — 무작위로 갈리면 같은 화면을 두 번 볼 때 답이 달라 보인다.
@@ -393,7 +382,7 @@ public final class DamageLedger {
 		nextAutomaticFlush = now + AUTO_FLUSH_INTERVAL_NANOS;
 	}
 
-	public static void giveVictoryBooks(MinecraftServer server, ShareTeam team, int currentRun) {
+	static void saveVictoryMembers(MinecraftServer server, @Nullable ShareTeam team) {
 		if (team == null) {
 			return;
 		}
@@ -403,136 +392,7 @@ public final class DamageLedger {
 				ensureMember(team, player);
 			}
 		}
-		ItemStack template = createBook(team, currentRun);
-		for (UUID member : team.members()) {
-			ServerPlayer player = server.getPlayerList().getPlayer(member);
-			if (player == null) {
-				continue;
-			}
-			ItemStack book = template.copy();
-			if (!player.addItem(book)) {
-				player.drop(book, false, Prediction.SERVER_ONLY);
-			}
-		}
 		flushIfDirty();
-	}
-
-	/**
-	 * 승리 책의 쪽들을 만든다.
-	 *
-	 * <p>차례는 <b>표지 → 회차마다 한 묶음 → 맺음말</b>이다. 사람별로 묶던 예전 모양을 회차별로
-	 * 바꾼 이유는, 「몇 회차에 무슨 일이 있었나」가 「누가 통틀어 얼마를 맞았나」보다 읽을 거리가
-	 * 되기 때문이다. 누적 숫자는 표지에 한 줄로 남는다.
-	 *
-	 * <p>하트 환산은 적지 않는다. 피해 숫자와 나란히 두면 어느 쪽이 무엇인지 헷갈린다.
-	 */
-	static List<String> buildPageTexts(ShareTeam team, int currentRun) {
-		TeamEntry storedTeam = data.teams.get(team.teamId().toString());
-		VictorySummary summary = summaryFor(team);
-		List<String> pages = new ArrayList<>();
-		pages.add(coverPage(team, currentRun, summary));
-
-		int safeCurrentRun = Math.min(MAX_RUNS_PER_PLAYER, Math.max(1, currentRun));
-		for (int run : IntStream.rangeClosed(1, safeCurrentRun).boxed().toList()) {
-			if (pages.size() >= MAX_BOOK_PAGES) {
-				break;
-			}
-			addChunked(pages, runLines(team, storedTeam, run), run + "회차 (받은 피해량)");
-		}
-		if (pages.size() < MAX_BOOK_PAGES) {
-			pages.add("플레이해 주셔서\n감사합니다.\n\n\n제작자 카이렌");
-		}
-		if (pages.size() >= MAX_BOOK_PAGES) {
-			pages.set(MAX_BOOK_PAGES - 1, "기록이 너무 많아 책의 100쪽 한도에서 잘렸습니다.\n"
-					+ "원본: " + FILE_NAME);
-		}
-		return List.copyOf(pages);
-	}
-
-	private static String coverPage(ShareTeam team, int currentRun, VictorySummary summary) {
-		StringBuilder cover = new StringBuilder("SharedFate 기록\n\n팀: ")
-				.append(team.name())
-				.append("\n완주 회차: ").append(Math.max(1, currentRun)).append('\n');
-		if (summary.hasDamage()) {
-			cover.append("\n최다 피해\n ").append(summary.topDamageName())
-					.append(' ').append(formatDamage(summary.topDamage()));
-		}
-		if (summary.hasDeaths()) {
-			cover.append("\n최다 사망\n ").append(summary.mostDeathsName())
-					.append(' ').append(summary.mostDeaths()).append("회");
-		}
-		if (summary.totalPerks() > 0) {
-			cover.append("\n고른 증강 ").append(summary.totalPerks()).append("개");
-		}
-		return cover.toString();
-	}
-
-	/**
-	 * 회차 한 묶음의 줄들. 사람별 피해 → 회차를 끝낸 사람 → 그때 가졌던 증강 차례다.
-	 *
-	 * <p>기록이 없는 회차도 빈 묶음을 남긴다. 「2회차가 통째로 없다」보다 「2회차엔 아무 일도
-	 * 없었다」가 읽는 사람에게 정확하다.
-	 */
-	private static List<String> runLines(ShareTeam team, @Nullable TeamEntry storedTeam, int run) {
-		List<String> lines = new ArrayList<>();
-		String key = Integer.toString(run);
-		for (UUID member : team.members()) {
-			PlayerEntry entry = storedTeam == null ? null : storedTeam.players.get(member.toString());
-			double amount = entry == null ? 0.0D : finiteDamage(entry.runs.get(key));
-			String name = entry == null
-					? member.toString().substring(0, 8)
-					: safeName(entry.name, member.toString().substring(0, 8));
-			lines.add(name + " " + formatDamage(amount));
-		}
-		RunEntry history = storedTeam == null || storedTeam.history == null
-				? null : storedTeam.history.get(key);
-		if (history != null) {
-			lines.add("");
-			if (history.victory) {
-				lines.add("드래곤 처치!");
-			} else if (!history.endedBy.isBlank()) {
-				lines.add("끝낸 사람: " + history.endedBy);
-			}
-			if (history.perks != null && !history.perks.isEmpty()) {
-				lines.add("증강 " + history.perks.size() + "개");
-				for (String perk : history.perks) {
-					lines.add("· " + perk);
-				}
-			}
-		}
-		return lines;
-	}
-
-	/**
-	 * 줄 목록을 {@value #LINES_PER_PAGE} 줄씩 끊어 제목을 붙여 쪽으로 만든다.
-	 *
-	 * <p>이어지는 쪽에는 「(계속)」을 붙인다. 제목이 없으면 어느 회차 이야기인지 알 수 없다.
-	 */
-	private static void addChunked(List<String> pages, List<String> lines, String heading) {
-		for (int from = 0; from < Math.max(1, lines.size()) && pages.size() < MAX_BOOK_PAGES;
-				from += LINES_PER_PAGE) {
-			int to = Math.min(lines.size(), from + LINES_PER_PAGE);
-			StringBuilder page = new StringBuilder(heading);
-			if (from > 0) {
-				page.append(" (계속)");
-			}
-			page.append("\n\n");
-			for (int index = from; index < to; index++) {
-				page.append(lines.get(index)).append('\n');
-			}
-			pages.add(page.toString());
-		}
-	}
-
-	private static ItemStack createBook(ShareTeam team, int currentRun) {
-		List<Filterable<Component>> pages = buildPageTexts(team, currentRun).stream()
-				.<Filterable<Component>>map(text -> Filterable.passThrough(Component.literal(text)))
-				.toList();
-		WrittenBookContent content = new WrittenBookContent(
-				Filterable.passThrough("SharedFate 기록"), "SharedFate", 0, pages, true);
-		ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
-		book.set(DataComponents.WRITTEN_BOOK_CONTENT, content);
-		return book;
 	}
 
 	private static void ensureMember(ShareTeam sourceTeam, ServerPlayer sourcePlayer) {
@@ -644,16 +504,6 @@ public final class DamageLedger {
 
 	private static String safeName(String value, String fallback) {
 		return value == null || value.isBlank() ? fallback : value.substring(0, Math.min(64, value.length()));
-	}
-
-	/**
-	 * 피해량 한 조각.
-	 *
-	 * <p>하트 환산({@code / 2})은 적지 않는다. 숫자 둘이 나란히 있으면 어느 쪽이 무엇인지
-	 * 헷갈리기만 하고, 하트로 세는 사람도 없다.
-	 */
-	private static String formatDamage(double amount) {
-		return String.format(Locale.ROOT, "%.1f", amount);
 	}
 
 	/**

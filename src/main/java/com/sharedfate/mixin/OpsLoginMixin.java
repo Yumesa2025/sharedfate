@@ -17,7 +17,7 @@ abstract class OpsLoginMixin {
 	private void sharedfate$late(SocketAddress address, NameAndId profile,
 			CallbackInfoReturnable<Component> result) {
 		if (OpsMode.enabled && OpsServer.late(profile.id())) {
-			result.setReturnValue(Component.literal("이미 시작된 회차입니다"));
+			result.setReturnValue(Component.literal("이미 시작된 게임입니다"));
 		}
 	}
 }
