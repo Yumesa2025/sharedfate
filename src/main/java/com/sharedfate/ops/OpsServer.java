@@ -361,6 +361,16 @@ public final class OpsServer {
 		return true;
 	}
 
+	public static Long startedAtMillis() {
+		return active == null || active.run == null ? null : active.run.startedAt;
+	}
+
+	public static Long victoryDurationMillis() {
+		OpsRun run = active == null ? null : active.run;
+		return run != null && run.result != null && run.result.dragon_killed()
+				? run.result.duration_ms() : null;
+	}
+
 	public static boolean decided() {
 		return active != null && active.run != null && active.run.result != null;
 	}
