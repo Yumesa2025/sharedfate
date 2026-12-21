@@ -58,6 +58,7 @@ public final class OpsConfig {
 		return OpsMode.enabled && loadedTestCommands;
 	}
 	String instance = "fate1";
+	String profilesFile;
 	String assignDir = "daepoong/assign";
 	String resultDir = "daepoong/results";
 	String statusFile = "daepoong/status.json";

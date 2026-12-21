@@ -1,5 +1,7 @@
 package com.sharedfate.perk;
 
+import com.sharedfate.ops.OpsNameTags;
+
 import com.sharedfate.SharedFateMod;
 import com.sharedfate.ops.OpsMode;
 import com.sharedfate.ops.OpsServer;
@@ -462,7 +464,7 @@ public final class PerkHolderManager {
 			return;
 		}
 		Component message = Component.literal(
-				"[증강] " + perk.name() + ": " + owner.getPlainTextName() + "님에게 걸립니다.");
+				"[증강] " + perk.name() + ": " + OpsNameTags.plain(owner) + "님에게 걸립니다.");
 		for (UUID member : team.members()) {
 			ServerPlayer online = server.getPlayerList().getPlayer(member);
 			if (online != null) {
@@ -588,7 +590,7 @@ public final class PerkHolderManager {
 	 */
 	private static void announce(MinecraftServer server, ShareTeam team, Owned owned,
 			@Nullable ServerPlayer holder) {
-		String name = holder == null ? null : holder.getPlainTextName();
+		String name = holder == null ? null : OpsNameTags.plain(holder);
 		String perkName = owned.perk().name();
 		String text;
 		if (name != null) {

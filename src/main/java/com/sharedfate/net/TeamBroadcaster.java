@@ -1,5 +1,7 @@
 package com.sharedfate.net;
 
+import com.sharedfate.ops.OpsNameTags;
+
 import com.sharedfate.SharedFateMod;
 import com.sharedfate.inventory.ExpandedInventoryManager;
 import com.sharedfate.perk.PerkMilestones;
@@ -239,7 +241,7 @@ public final class TeamBroadcaster {
 		List<TeamSyncPayload.Member> members = new ArrayList<>();
 		for (UUID id : team.members()) {
 			ServerPlayer player = server.getPlayerList().getPlayer(id);
-			String name = player != null ? player.getPlainTextName() : id.toString().substring(0, 8);
+			String name = player != null ? OpsNameTags.plain(player) : id.toString().substring(0, 8);
 			int slot = SELECTED_SLOTS.getOrDefault(id, -1);
 			members.add(new TeamSyncPayload.Member(id, name, slot));
 		}

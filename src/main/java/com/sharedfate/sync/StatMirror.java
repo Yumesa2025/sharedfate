@@ -1,5 +1,7 @@
 package com.sharedfate.sync;
 
+import com.sharedfate.ops.OpsNameTags;
+
 import com.sharedfate.SharedFateMod;
 import com.sharedfate.net.TeamBroadcaster;
 import com.sharedfate.perk.PerkFoodCapacity;
@@ -308,7 +310,7 @@ public final class StatMirror {
 			float sliceLoss = SpreadDamageManager.takeSliceLoss(player.getUUID());
 			float deferred = SpreadDamageManager.takeDeferredAlert(player.getUUID());
 			if (damageAlert && shouldAlert(playerHealthDelta, consumedAbsorption, sliceLoss, deferred)) {
-				TeamBroadcaster.broadcastDamageAlert(online, player.getPlainTextName());
+				TeamBroadcaster.broadcastDamageAlert(online, OpsNameTags.plain(player));
 			}
 			deltas.add(new PlayerDelta(
 					playerHealthDelta, playerAbsorptionDelta, consumedAbsorption,
