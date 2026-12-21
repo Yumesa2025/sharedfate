@@ -7,6 +7,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.*;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
 import java.util.*;
 
@@ -161,6 +164,30 @@ class OpsFilesTest {
 			assertEquals("duplicate_run_id", reason(renamed).get("code").getAsString());
 			assertEquals("again", reason(renamed).get("run_id").getAsString());
 		}
+	}
+
+	@Test void 기존_권한은_그대로_두고_그룹_읽기만_더한다() {
+		var permissions = PosixFilePermission.values();
+		for (int mask = 0; mask < (1 << permissions.length); mask++) {
+			var original = EnumSet.noneOf(PosixFilePermission.class);
+			for (int i = 0; i < permissions.length; i++) {
+				if ((mask & (1 << i)) != 0) original.add(permissions[i]);
+			}
+			var expected = original.clone();
+			expected.add(PosixFilePermission.GROUP_READ);
+			assertEquals(expected, OpsFiles.withGroupRead(Set.copyOf(original)));
+		}
+	}
+
+	@Test void 남은_임시_파일도_다시_쓰고_POSIX에서만_그룹_읽기를_더한다() throws IOException {
+		Path target = files.results.resolve("retry.json");
+		Path tmp = Files.writeString(target.resolveSibling(".retry.json.tmp"), "previous data");
+		boolean posix = Files.getFileStore(tmp).supportsFileAttributeView(PosixFileAttributeView.class);
+		if (posix) Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-------"));
+		OpsFiles.write(target, 42, true);
+		assertEquals("42", Files.readString(target));
+		assertFalse(Files.exists(tmp));
+		if (posix) assertEquals(PosixFilePermissions.fromString("rw-r-----"), Files.getPosixFilePermissions(target));
 	}
 
 	@Test void 결과는_한번만_상태는_갱신() throws IOException {
