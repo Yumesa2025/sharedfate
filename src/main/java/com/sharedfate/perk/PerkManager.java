@@ -1182,31 +1182,6 @@ public final class PerkManager {
 		return lines;
 	}
 
-	/**
-	 * 「유적 감별사」가 찾아 둔 좌표 줄들. 그 증강이 없으면 빈 목록.
-	 *
-	 * <p><b>증강 하나가 아니라 팀 하나에 딸린 값이다.</b> 유적 좌표 효과는 팀 전체에 하나뿐이라
-	 * ({@link PerkRuinSurvey#effectOf}) 보유 증강 줄마다 실어 보내면 같은 목록이 되풀이된다.
-	 * 그래서 {@code PerkSyncPayload} 의 별도 칸으로 나가고, 화면은 목록 오른쪽에 따로 세운다.
-	 *
-	 * <p><b>예전에는 설명 문자열 뒤에 괄호로 붙여 보냈다.</b> 통신 형식을 안 늘리려는 임시
-	 * 방편이었고, 그래서는 사람이 요청한 「목록 오른쪽에 두 줄」이 될 수 없었다 — 오른쪽에 따로
-	 * 세우려면 클라이언트가 좌표를 설명과 <b>구분해서</b> 받아야 한다. 규약 35 에서 칸을 늘렸으니
-	 * 덧붙임은 지웠다. 두 곳에 같은 좌표가 뜨면 안 된다.
-	 *
-	 * <p>여기서는 <b>찾지 않는다.</b> {@link PerkRuinSurvey#lines} 는 이미 찾아 둔 것만 돌려주고,
-	 * 찾는 일은 증강을 고를 때와 접속할 때만 일어난다. 동기화는 자주 도는 길이다.
-	 */
-	public static List<String> ruinCoords(ServerPlayer player) {
-		TeamState state = com.sharedfate.team.TeamLookup.stateOf(player.getUUID());
-		MinecraftServer server = player.level().getServer();
-		if (state == null || server == null) {
-			return List.of();
-		}
-		ShareTeam team = TeamManager.get(server).teamOf(player.getUUID());
-		return PerkRuinSurvey.lines(team, state);
-	}
-
 	/** 선택권이 다른 사람에게 넘어갔을 때만 쓰는 알림. 최초 발동 알림은 세션 쪽이 맡는다. */
 	private static void announceOffer(MinecraftServer server, ShareTeam team, PendingOffer offer,
 			@Nullable UUID chooser) {
@@ -1280,7 +1255,7 @@ public final class PerkManager {
 			}
 			ServerPlayNetworking.send(online,
 					new PerkSyncPayload(ownedLines(online), state.pending.size(), chooserName,
-							ruinCoords(online)));
+							List.of()));
 		}
 	}
 }

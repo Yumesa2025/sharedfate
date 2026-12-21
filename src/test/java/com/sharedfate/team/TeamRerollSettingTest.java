@@ -74,9 +74,9 @@ class TeamRerollSettingTest {
 
 	@Test
 	void 요약에_회차당_몇_번인지가_보인다() {
-		assertTrue(TeamCreationSettings.defaults(20.0F).summary().contains("다시 뽑기: 회차당 3회"));
+		assertTrue(TeamCreationSettings.defaults(20.0F).summary().contains("다시 뽑기: 3회"));
 		assertTrue(TeamCreationSettings.defaults(20.0F).withRerollCount(0).summary()
-				.contains("다시 뽑기: 회차당 0회"));
+				.contains("다시 뽑기: 0회"));
 	}
 
 	// ------------------------------------------------------------------ 월드 저장 (회차 안)

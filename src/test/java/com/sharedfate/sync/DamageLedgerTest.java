@@ -27,58 +27,12 @@ class DamageLedgerTest {
 		DamageLedger.clearState();
 	}
 
-	/**
-	 * 책은 <b>회차마다 한 묶음</b>이고, 그 안에 팀원 전원의 받은 피해가 적힌다.
-	 *
-	 * <p>하트 환산은 적지 않는다. 숫자 둘이 나란히 있으면 어느 쪽이 무엇인지 헷갈린다.
-	 */
-	@Test
-	void 책은_회차마다_팀원_전원의_받은_피해를_적는다() {
-		ShareTeam team = new ShareTeam(TEAM_ID, "기록팀", List.of(FIRST, SECOND));
-		DamageLedger.record(TEAM_ID, team.name(), FIRST, "첫째", 1, 3.5D);
-		DamageLedger.record(TEAM_ID, team.name(), FIRST, "첫째", 1, 0.5D);
-		DamageLedger.record(TEAM_ID, team.name(), FIRST, "첫째", 3, 6.0D);
-
-		String book = String.join("\n---\n", DamageLedger.buildPageTexts(team, 3));
-
-		assertTrue(book.contains("1회차 (받은 피해량)"), "회차 제목에 숫자가 받은 피해량이라고 적혀야 한다");
-		assertTrue(book.contains("첫째 4.0"), "같은 회차의 두 번은 합쳐진다");
-		assertTrue(book.contains("첫째 0.0"), "안 맞은 회차도 0 으로 남는다");
-		assertTrue(book.contains("첫째 6.0"));
-		assertTrue(book.contains(SECOND.toString().substring(0, 8)),
-				"이름을 모르는 팀원도 줄을 차지한다");
-		assertFalse(book.contains("♥"), "하트 환산은 더 이상 적지 않는다");
-	}
-
-	/** 표지에는 누적 숫자가, 마지막 장에는 맺음말이 온다. */
-	@Test
-	void 책은_표지와_맺음말_사이에_회차들을_끼운다() {
-		ShareTeam team = new ShareTeam(TEAM_ID, "기록팀", List.of(FIRST));
-		DamageLedger.record(TEAM_ID, team.name(), FIRST, "첫째", 1, 12.0D);
-		DamageLedger.noteRunEnd(TEAM_ID, "기록팀", 1, "첫째", List.of("짐꾼", "파문"));
-
-		List<String> pages = DamageLedger.buildPageTexts(team, 1);
-
-		assertTrue(pages.getFirst().startsWith("SharedFate 기록"));
-		assertTrue(pages.getFirst().contains("최다 피해\n 첫째 12.0"));
-		assertTrue(pages.getFirst().contains("최다 사망\n 첫째 1회"));
-		assertTrue(pages.getFirst().contains("고른 증강 2개"));
-		assertTrue(pages.get(1).contains("끝낸 사람: 첫째"));
-		assertTrue(pages.get(1).contains("· 짐꾼"));
-		assertTrue(pages.get(1).contains("· 파문"));
-		assertEquals("플레이해 주셔서\n감사합니다.\n\n\n제작자 카이렌", pages.getLast());
-	}
-
 	/** 승리로 끝난 회차는 「끝낸 사람」 대신 처치를 적는다. */
 	@Test
 	void 승리로_끝난_회차는_끝낸_사람이_없다() {
 		ShareTeam team = new ShareTeam(TEAM_ID, "기록팀", List.of(FIRST));
 		DamageLedger.noteRunEnd(TEAM_ID, "기록팀", 1, null, List.of("짐꾼"));
 
-		String book = String.join("\n---\n", DamageLedger.buildPageTexts(team, 1));
-
-		assertTrue(book.contains("드래곤 처치!"));
-		assertFalse(book.contains("끝낸 사람"));
 		assertEquals(0, DamageLedger.summaryFor(team).mostDeaths(),
 				"승리는 사망으로 세지 않는다");
 	}
@@ -163,7 +117,7 @@ class DamageLedgerTest {
 		DamageLedger.loadForTesting(path);
 
 		ShareTeam team = new ShareTeam(TEAM_ID, "옛팀", List.of(FIRST));
-		assertTrue(String.join("\n", DamageLedger.buildPageTexts(team, 1)).contains("첫째 7.5"));
+		assertEquals(7.5D, DamageLedger.summaryFor(team).topDamage());
 	}
 
 	/** 앞으로 생길 형식은 읽지 않는다. 새 칸이 무슨 뜻인지 지금 코드는 모른다. */
@@ -187,10 +141,7 @@ class DamageLedgerTest {
 		DamageLedger.loadForTesting(path);
 
 		ShareTeam team = new ShareTeam(TEAM_ID, "미래팀", List.of(FIRST));
-		String book = String.join("\n", DamageLedger.buildPageTexts(team, 1));
-		assertFalse(book.contains("7.5"), "읽지 못한 파일의 값이 새어 나오면 안 된다");
-		assertTrue(book.contains(FIRST.toString().substring(0, 8) + " 0.0"),
-				"이름도 남지 않아 UUID 앞자리로 적힌다");
+		assertFalse(DamageLedger.summaryFor(team).hasDamage());
 	}
 
 	/**

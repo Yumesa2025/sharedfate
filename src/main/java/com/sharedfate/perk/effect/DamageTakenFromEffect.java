@@ -24,8 +24,7 @@ import java.util.List;
  * }</pre>
  *
  * <p>{@code sources} 항목은 피해 종류 이름이고, {@code #} 로 시작하면 피해 종류 태그다.
- * 위 예시는 {@code "#minecraft:is_fire"} 한 줄로도 쓸 수 있다. 골드 5 요새 탐지기의
- * "화염 피해 ×1.5" 가 이 타입을 쓴다.
+ * 위 예시는 {@code "#minecraft:is_fire"} 한 줄로도 쓸 수 있다.
  *
  * <p>{@link DamageTakenEffect} 와는 서로 영향을 주지 않으며 한 증강에 함께 적어도 된다.
  *

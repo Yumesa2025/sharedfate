@@ -152,8 +152,7 @@ public class SharedFateClient implements ClientModInitializer {
 		registerPlay(PerkSyncPayload.TYPE,
 				(payload, context) -> context.client().execute(
 						() -> PerkClientState.update(payload.owned(),
-								payload.pendingCount(), payload.chooserName(),
-								payload.ruinCoords())));
+								payload.pendingCount(), payload.chooserName())));
 		// 선택자 뽑기 연출. 서버가 선택창을 보낼 때까지 이 화면이 떠 있는다.
 		registerPlay(PerkDrawPayload.TYPE,
 				(payload, context) -> context.client().execute(

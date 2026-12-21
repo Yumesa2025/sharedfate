@@ -18,8 +18,6 @@ import com.sharedfate.perk.effect.DamageTakenBlockingEffect;
 import com.sharedfate.perk.effect.DamageTakenFromEffect;
 import com.sharedfate.perk.effect.HungerOnDamageEffect;
 import com.sharedfate.perk.effect.CompassTargetEffect;
-import com.sharedfate.perk.effect.CompassToggleEffect;
-import com.sharedfate.perk.effect.RuinSurveyEffect;
 import com.sharedfate.perk.effect.SmeltingSpeedEffect;
 import com.sharedfate.perk.effect.VillagerTradeEffect;
 import com.sharedfate.perk.effect.NoSleepEffect;
@@ -235,9 +233,7 @@ public enum PerkEffectType {
 	SWAP_EXEMPT("swap_exempt", SwapExemptEffect::fromJson),
 	INVENTORY_SLOTS("inventory_slots", InventorySlotsEffect::fromJson),
 	SMELTING_SPEED("smelting_speed", SmeltingSpeedEffect::fromJson),
-	COMPASS_TOGGLE("compass_toggle", CompassToggleEffect::fromJson),
 	VILLAGER_TRADE("villager_trade", VillagerTradeEffect::fromJson),
-	RUIN_SURVEY("ruin_survey", RuinSurveyEffect::fromJson),
 	FOOD_CAPACITY("food_capacity", FoodCapacityEffect::fromJson),
 	/** 「드래곤전 대비」 열두 장의 표시(0.44.0-dev). 종류는 {@code kind} 로 가른다. */
 	DRAGON_PREP("dragon_prep", DragonPrepEffect::fromJson),

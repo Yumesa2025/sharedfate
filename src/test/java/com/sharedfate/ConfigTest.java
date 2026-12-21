@@ -57,7 +57,7 @@ class ConfigTest {
 		assertEquals(70, config.victorySubtitleDelayTicks);
 		// 부제가 뜬 뒤 다음 장까지 5초.
 		assertEquals(100, config.victoryFireworkDelayTicks);
-		assertEquals(1.2, config.experienceMultiplier, 1.0e-9, "경험치는 기본 1.2배로 들어온다");
+		assertEquals(1.5, config.experienceMultiplier, 1.0e-9, "경험치는 기본 1.5배로 들어온다");
 		assertTrue(Files.exists(file), "설정 파일이 생성되어야 한다");
 	}
 
@@ -81,7 +81,7 @@ class ConfigTest {
 		Path file = dir.resolve("sharedfate.json");
 		for (String invalid : new String[] {"0", "-1", "0.05", "11", "1e308"}) {
 			Files.writeString(file, "{\"experienceMultiplier\":" + invalid + "}", StandardCharsets.UTF_8);
-			assertEquals(1.2, SharedFateConfig.loadOrCreate(file).experienceMultiplier, 1.0e-9, invalid);
+			assertEquals(1.5, SharedFateConfig.loadOrCreate(file).experienceMultiplier, 1.0e-9, invalid);
 		}
 
 		Files.writeString(file, "{\"experienceMultiplier\": 10}", StandardCharsets.UTF_8);

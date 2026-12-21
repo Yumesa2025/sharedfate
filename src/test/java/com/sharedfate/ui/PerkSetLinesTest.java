@@ -17,6 +17,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 않을 것.
  */
 class PerkSetLinesTest {
+	@Test
+	void 최고_단계부터_숫자만_프리즘색을_쓴다() {
+		int normal = PerkRarityStyle.GOLD.color();
+		for (int owned : List.of(3, 4, 5)) {
+			var entry = new PerkSetLines.Entry("mining", "채굴", owned, owned < 4 ? 4 : 0, Math.min(owned, 4));
+			var line = PerkSetLines.visible(List.of(entry), 1).getFirst();
+			assertEquals(owned + "/4", line.progress());
+			assertEquals(owned < 4 ? normal : PerkRarityStyle.PRISM.color(), line.progressColor(normal));
+		}
+		var shortSet = new PerkSetLines.Entry("short", "짧은 세트", 3, 0, 3);
+		assertTrue(PerkSetLines.visible(List.of(shortSet), 1).getFirst().maximum());
+	}
+
 
 	private static PerkSetLines.Entry entry(String id, String name, int owned, int next,
 			int tier) {

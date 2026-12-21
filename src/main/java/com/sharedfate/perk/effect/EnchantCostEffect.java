@@ -28,7 +28,7 @@ import com.sharedfate.perk.PerkEffectType;
  *
  * <h2>여러 개를 가졌을 때</h2>
  * <p><b>출처를 가린다.</b> 보유 증강끼리, 세트 단계끼리는 각각 가장 작은 값이 이긴다. 그런데
- * 보유 증강 할인과 세트 할인을 <b>둘 다</b> 가지면 어느 쪽 값도 아닌
+ * 보유 증강 할인과 세트 할인을 <b>둘 다</b> 가지면 항상
  * {@value EnchantmentDiamondCost#DIAMONDS_WITH_BOTH_DISCOUNTS} 개가 된다 — 사람이 그 조합에만
  * 따로 정해 둔 값이다. 표와 이유는 {@link EnchantmentDiamondCost#forState} 에 있다.
  *

@@ -35,10 +35,9 @@ public record PerkSetSyncPayload(List<SetLine> sets, List<TierLine> tiers,
 	/**
 	 * 실을 수 있는 세트 줄의 개수 상한.
 	 *
-	 * <p>유형 개수와 같다. 숫자를 따로 적지 않고 {@link PerkSetType} 에서 세는 이유는, 유형이
-	 * 늘었을 때 여기를 함께 고치는 것을 잊으면 <b>맨 뒤 유형이 조용히 사라지기</b> 때문이다.
+	 * <p>규약 45의 수신 한도 15개를 유지한다. 새 유형이 늘면 전체 유형 수만큼은 보낸다.
 	 */
-	public static final int MAX_SETS = PerkSetType.values().length;
+	public static final int MAX_SETS = Math.max(15, PerkSetType.values().length);
 
 	/**
 	 * 실을 수 있는 이름표의 개수 상한.

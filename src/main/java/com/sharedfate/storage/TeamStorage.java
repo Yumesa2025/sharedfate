@@ -215,6 +215,12 @@ public final class TeamStorage {
 		LAST_SIZE.put(state, state.overflowItems.size());
 	}
 
+	/** 직접 지급은 별도로 알린다. 화면의 54칸을 넘은 물건도 대기열 뒤에서 기다린다. */
+	public static void deposit(TeamState state, ItemStack stack) {
+		state.overflowItems.add(stack);
+		resync(state);
+	}
+
 	private static void announce(MinecraftServer server, ShareTeam team,
 			List<ItemStack> added, int total) {
 		if (added.isEmpty()) {

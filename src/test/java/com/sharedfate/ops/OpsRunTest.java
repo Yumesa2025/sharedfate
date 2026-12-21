@@ -113,6 +113,25 @@ class OpsRunTest {
 		assertEquals(0, run.result.team_level());
 	}
 
+	@Test void 삭제된_증강은_결과에_기존_식별자를_유지한다() {
+		for (String id : List.of("sharedfate:fortress_finder", "sharedfate:village_finder", "sharedfate:ruin_appraiser")) {
+			var perk = OpsServer.resultPerk(run, id);
+			assertEquals(id, perk.id());
+			assertEquals(id, perk.name_ko());
+			assertNull(perk.tier());
+		}
+	}
+
+	@Test void 드래곤_처치_결과에도_개인별_피해가_남는다() {
+		run.start(Map.of(a, "Steve"), 1000);
+		run.damage.put(a, 10.5);
+		run.finish("s", "v", "clear", 3000, null, 7, -42L, List.of());
+		var restored = OpsConfig.JSON.fromJson(OpsConfig.JSON.toJson(run), OpsRun.class);
+		assertEquals(run.result, restored.result);
+		assertTrue(restored.result.dragon_killed());
+		assertEquals(10.5, restored.result.per_player().getFirst().damage_taken());
+	}
+
 	@Test void 판정_뒤_값이_고정되고_복구된다() {
 		run.start(Map.of(a,"Steve"), 1000);
 		run.damage.put(a, 10.5);

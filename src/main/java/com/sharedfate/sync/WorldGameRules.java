@@ -11,9 +11,9 @@ import org.jetbrains.annotations.Nullable;
  * <p><b>게임 규칙은 월드({@code level.dat})에 새겨진다.</b> 이 모드는 팀이 전멸하면 월드를
  * 통째로 지우고 새로 만든다. 사람이 한 번 {@code /gamerule} 로 꺼 두어도 <b>다음 회차의
  * 새 월드에서는 바닐라 기본값으로 되돌아간다.</b> 서버가 뜰 때마다 코드로 맞추므로
- * <b>새로 만든 월드든 이어 하는 월드든 언제나 꺼져 있다.</b>
+ * <b>새 월드와 기존 월드 모두 한 명만 잠들면 밤을 넘긴다.</b>
  *
- * <p>끄는 것 자체는 {@code config/sharedfate.json} 의 {@code silenceAdvancementMessages} 로
+ * <p>발전과제 알림 끄기는 {@code config/sharedfate.json} 의 {@code silenceAdvancementMessages} 로
  * 되돌릴 수 있다. 기본값은 <b>끔(알림을 없앤다)</b> 이다.
  *
  * <h2>26.2 의 규칙 이름</h2>
@@ -23,6 +23,8 @@ import org.jetbrains.annotations.Nullable;
  * 알림을 보내기 직전에 이 값을 본다. 끄면 달성 자체는 그대로이고 채팅 줄만 사라진다.
  */
 public final class WorldGameRules {
+	static final int SLEEP_PERCENTAGE = 0;
+
 	private WorldGameRules() {
 	}
 
@@ -34,12 +36,16 @@ public final class WorldGameRules {
 	 * 바꿀 것이 없을 때 굳이 부르지 않는다.
 	 */
 	public static void onServerStarted(@Nullable MinecraftServer server) {
-		if (server == null || !silenceAdvancementMessages()) {
+		if (server == null) {
 			return;
 		}
 		try {
 			GameRules rules = server.getGameRules();
-			if (!rules.get(GameRules.SHOW_ADVANCEMENT_MESSAGES)) {
+			// 바닐라 SleepStatus는 관전자를 제외하고 최소 한 명을 요구한다.
+			if (rules.get(GameRules.PLAYERS_SLEEPING_PERCENTAGE) != SLEEP_PERCENTAGE) {
+				rules.set(GameRules.PLAYERS_SLEEPING_PERCENTAGE, SLEEP_PERCENTAGE, server);
+			}
+			if (!silenceAdvancementMessages() || !rules.get(GameRules.SHOW_ADVANCEMENT_MESSAGES)) {
 				return;
 			}
 			rules.set(GameRules.SHOW_ADVANCEMENT_MESSAGES, false, server);

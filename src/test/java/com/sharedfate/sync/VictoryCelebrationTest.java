@@ -238,7 +238,7 @@ class VictoryCelebrationTest {
 		List<Card> cards = VictoryCelebration.buildCards(3, "운명공동체",
 				new VictorySummary("플레이어1", 412.5D, "플레이어2", 2, 17));
 
-		assertEquals(List.of("3회차 승리", "받은 피해량", "최다 사망", "고른 증강", "수고하셨습니다"),
+		assertEquals(List.of("승리!", "받은 피해량", "최다 사망", "고른 증강", "수고하셨습니다"),
 				cards.stream().map(Card::title).toList());
 		assertEquals("운명공동체", cards.get(0).subtitle());
 		assertEquals("플레이어1  412.5", cards.get(1).subtitle());
@@ -276,7 +276,7 @@ class VictoryCelebrationTest {
 	void 셀_것이_없으면_그_장은_빠지고_처음과_끝만_남는다() {
 		List<Card> cards = VictoryCelebration.buildCards(1, "혼자서", VictorySummary.EMPTY);
 
-		assertEquals(List.of("1회차 승리", "수고하셨습니다"),
+		assertEquals(List.of("승리!", "수고하셨습니다"),
 				cards.stream().map(Card::title).toList());
 	}
 
@@ -286,7 +286,7 @@ class VictoryCelebrationTest {
 		List<Card> cards = VictoryCelebration.buildCards(0, "", null);
 
 		assertEquals(2, cards.size());
-		assertEquals("1회차 승리", cards.getFirst().title(), "회차는 최소 1로 올린다");
+		assertEquals("승리!", cards.getFirst().title());
 		assertEquals("모험가", cards.getFirst().subtitle(), "팀 이름이 없으면 기본 이름을 쓴다");
 	}
 }

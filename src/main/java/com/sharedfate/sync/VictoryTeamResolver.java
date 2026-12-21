@@ -33,8 +33,8 @@ import java.util.UUID;
  * 승리! '모험가' 팀이 1회차에서 엔더 드래곤을 처치했습니다!
  * [RUN] victory runNumber=1 team=모험가 celebrationPlayers=1
  * </pre>
- * 「모험가」는 처치자도 팀도 못 찾았을 때만 나오는 이름이고, 그 회차는 <b>승리 책도 회차
- * 기록도 통째로 빠진다</b>({@code DamageLedger.noteRunEnd} 와 {@code giveVictoryBooks} 가
+ * 「모험가」는 처치자도 팀도 못 찾았을 때만 나오는 이름이고, 그 회차는 <b>회차
+ * 기록이 통째로 빠진다</b>({@code DamageLedger.noteRunEnd} 와 {@code saveVictoryMembers} 가
  * 둘 다 팀을 받아야 움직인다).
  *
  * <h3>이 판정이 태어난 경로는 침대였다 — ⚠ <b>그 길은 2026-10-04 에 막혔다</b></h3>
@@ -243,7 +243,7 @@ public final class VictoryTeamResolver {
 	/**
 	 * 회차를 시작한 팀이 정확히 하나면 그 팀, 아니면 {@code null}.
 	 *
-	 * <p>둘 이상이면 <b>찍지 않는다.</b> 한 대도 때리지 않은 팀에게 승리 책을 쥐여 주는 것보다
+	 * <p>둘 이상이면 <b>찍지 않는다.</b> 한 대도 때리지 않은 팀을 승자로 적는 것보다
 	 * 승리 팀 없이 끝나는 편이 낫다. 하나도 없으면 애초에 끝날 회차가 없다.
 	 *
 	 * <p>{@code GameStartManager.anyTeamStarted} 와 같은 것을 세지만 여기서는 <b>몇 개인지</b>가

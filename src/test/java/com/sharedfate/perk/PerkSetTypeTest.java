@@ -36,8 +36,8 @@ class PerkSetTypeTest {
 	}
 
 	@Test
-	void 유형은_열다섯_개다() {
-		assertEquals(15, PerkSetType.values().length);
+	void 유형은_열네_개다() {
+		assertEquals(14, PerkSetType.values().length);
 	}
 
 	@Test
@@ -52,7 +52,7 @@ class PerkSetTypeTest {
 		assertEquals(
 				Set.of("weapon", "power", "hunt", "mining", "supply", "defense",
 						"survival", "recovery", "swap", "gamble", "mobility", "blessing", "bond",
-						"pioneer", "shield"),
+						"shield"),
 				EnumSet.allOf(PerkSetType.class).stream().map(PerkSetType::id)
 						.collect(java.util.stream.Collectors.toSet()));
 	}
@@ -81,7 +81,6 @@ class PerkSetTypeTest {
 		assertEquals("기동", PerkSetType.MOBILITY.displayName());
 		assertEquals("가호", PerkSetType.BLESSING.displayName());
 		assertEquals("결속", PerkSetType.BOND.displayName());
-		assertEquals("개척", PerkSetType.PIONEER.displayName());
 	}
 
 	/**

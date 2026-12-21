@@ -57,7 +57,7 @@ public final class EnchantmentDiamondCost {
 	public static final int SLOT_COUNT = 3;
 
 	/** 인챈트 한 번에 드는 다이아몬드 개수. {@code enchant_cost} 가 하나도 없을 때의 값이다. */
-	public static final int DIAMONDS_PER_ENCHANT = 10;
+	public static final int DIAMONDS_PER_ENCHANT = 6;
 
 	/**
 	 * <b>보유 증강 할인과 세트 할인을 둘 다</b> 가진 팀이 내는 개수.
@@ -120,17 +120,12 @@ public final class EnchantmentDiamondCost {
 	 *   <caption>사람이 정한 표</caption>
 	 *   <tr><th>가진 것</th><th>개수</th></tr>
 	 *   <tr><td>아무것도 없음</td><td>{@value #DIAMONDS_PER_ENCHANT}</td></tr>
-	 *   <tr><td>세트만 (채굴 4단계, 5)</td><td>5</td></tr>
-	 *   <tr><td>증강만 (비술 공방, 2)</td><td>2</td></tr>
+	 *   <tr><td>세트만 (채굴 4단계, 1)</td><td>1</td></tr>
+	 *   <tr><td>증강만 (비술 공방, 3)</td><td>3</td></tr>
 	 *   <tr><td><b>둘 다</b></td><td><b>{@value #DIAMONDS_WITH_BOTH_DISCOUNTS}</b></td></tr>
 	 * </table>
 	 *
-	 * <p><b>왜 곱이나 최솟값이 아니라 특별 규칙인가.</b> 이 숫자는 어떤 식에서도 나오지 않는다.
-	 * 최솟값이면 둘 다 가져도 2 이고(세트가 아무 보람도 없다), 곱하거나 나누면 10 이나 2.5 다.
-	 * 「둘 다 모은 팀은 1개」는 사람이 재미를 보고 직접 고른 값이라, 식으로 흉내 내지 않고 이
-	 * 조합을 <b>명시적으로</b> 적는다. 값을 바꾸려면 {@link #DIAMONDS_WITH_BOTH_DISCOUNTS} 하나만
-	 * 고친다.
-	 *
+	 * <p><b>두 출처가 겹치면 언제나 1개다.</b> 세트 단독 가격이 달라져도 이 규칙은 유지한다.
 	 * <p>한쪽만 있으면 그 값 그대로다. 겹쳤을 때만
 	 * {@link #MIN_DIAMONDS_WITH_BOTH_DISCOUNTS} 하한이 걸린다 — 겹쳐서 공짜가 되지는 않는다.
 	 *

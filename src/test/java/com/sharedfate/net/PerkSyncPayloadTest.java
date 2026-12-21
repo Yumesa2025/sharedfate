@@ -1,7 +1,6 @@
 package com.sharedfate.net;
 
 import com.sharedfate.TestBootstrap;
-import com.sharedfate.perk.effect.RuinSurveyEffect;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -16,15 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 보유 증강 동기화가 그대로 왕복하는지 본다. 특히 <b>규약 35 에서 늘린 유적 좌표 칸</b>이다.
- *
- * <p>좌표는 「유적 감별사」가 찾아 둔 값이고, 팀 화면의 증강 목록 <b>오른쪽</b>과 선택 화면의
- * 보유 증강 겹판이 이 칸만 보고 그린다. 예전에는 설명 문자열 뒤에 괄호로 붙여 보냈고 그래서는
- * 오른쪽에 따로 세울 수 없었다 — {@code PerkManager.ruinCoords} 의 머리말에 그 경위가 있다.
- *
- * <p>상한이 {@link RuinSurveyEffect#MAX_STRUCTURES} 와 어긋나면, 정의상 정당한 네 줄짜리
- * 증강이 <b>패킷 인코딩에서 터진다.</b> 그러면 증강 동기화가 통째로 끊겨 목록도 대기 중인
- * 선택권 수도 화면에서 사라진다. 그 어긋남을 여기서 붙들어 둔다.
+ * 보유 증강 동기화가 그대로 왕복하는지 본다. 이전 판의 좌표 칸도 규약 45에서 그대로 읽어야 한다.
  */
 class PerkSyncPayloadTest {
 	@BeforeAll
@@ -73,12 +64,6 @@ class PerkSyncPayloadTest {
 
 		assertTrue(decoded.ruinCoords().isEmpty());
 		assertEquals("운반", decoded.owned().getFirst().setTypes());
-	}
-
-	@Test
-	void 좌표_상한이_정의의_구조물_상한과_같다() {
-		assertEquals(RuinSurveyEffect.MAX_STRUCTURES, PerkSyncPayload.MAX_RUIN_COORDS,
-				"여기가 더 작으면 정의상 정당한 증강이 패킷 인코딩에서 터진다");
 	}
 
 	@Test

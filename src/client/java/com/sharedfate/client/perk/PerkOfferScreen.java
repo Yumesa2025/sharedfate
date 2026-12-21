@@ -995,8 +995,8 @@ public class PerkOfferScreen extends Screen {
 		}
 		for (int index = 0; index < panel.rowCount() && index < panelLines.size(); index++) {
 			PerkSetLines.Line line = panelLines.get(index);
-			graphics.text(this.font, line.text(), panel.contentLeft(), panel.rowY(index),
-					line.active() ? PANEL_ACTIVE : PANEL_IDLE);
+			int color = line.active() ? PANEL_ACTIVE : PANEL_IDLE;
+			graphics.text(this.font, ClientPerkSets.styledLine(line, color), panel.contentLeft(), panel.rowY(index), color);
 		}
 	}
 

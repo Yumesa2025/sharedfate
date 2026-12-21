@@ -101,7 +101,7 @@ public final class RunResetCommand {
 	private static int prompt(CommandContext<CommandSourceStack> context) {
 		ServerPlayer self = context.getSource().getPlayer();
 		if (self != null && com.sharedfate.ops.OpsMode.isObserver(self.getUUID())) {
-			context.getSource().sendFailure(Component.literal("운영 관전자는 회차를 초기화할 수 없습니다."));
+			context.getSource().sendFailure(Component.literal("운영 관전자는 게임을 초기화할 수 없습니다."));
 			return 0;
 		}
 		if (self == null) {
@@ -134,7 +134,7 @@ public final class RunResetCommand {
 	private static int confirm(CommandContext<CommandSourceStack> context) {
 		ServerPlayer self = context.getSource().getPlayer();
 		if (self != null && com.sharedfate.ops.OpsMode.isObserver(self.getUUID())) {
-			context.getSource().sendFailure(Component.literal("운영 관전자는 회차를 초기화할 수 없습니다."));
+			context.getSource().sendFailure(Component.literal("운영 관전자는 게임을 초기화할 수 없습니다."));
 			return 0;
 		}
 		if (self == null) {

@@ -31,7 +31,7 @@ public class SharedFateConfig {
 	 */
 	public static final double MIN_EXPERIENCE_MULTIPLIER = 0.1;
 	public static final double MAX_EXPERIENCE_MULTIPLIER = 10.0;
-	public static final double DEFAULT_EXPERIENCE_MULTIPLIER = 1.2;
+	public static final double DEFAULT_EXPERIENCE_MULTIPLIER = 1.5;
 	/** 세트 모으기 보정 확률(%)의 허용 범위와 기본값. 0 이면 보정을 끈다. */
 	public static final int MIN_SET_FOCUS_PERCENT = 0;
 	public static final int MAX_SET_FOCUS_PERCENT = 100;
@@ -52,7 +52,7 @@ public class SharedFateConfig {
 	public boolean shareExperience = true;
 	public boolean shareStatusEffects = true;
 	/**
-	 * 게임 전체에서 얻는 경험치에 곱하는 배율. 기본 1.2배.
+	 * 게임 전체에서 얻는 경험치에 곱하는 배율. 기본 1.5배.
 	 *
 	 * <p><b>증강이 아니라 상시 규칙이다.</b> 팀이 무엇을 골랐든, 증강을 쓰지 않는 팀이든 똑같이
 	 * 걸린다. 회차가 바뀌어도, 월드를 새로 만들어도 그대로 유지된다.
@@ -135,7 +135,7 @@ public class SharedFateConfig {
 	/**
 	 * 드래곤 처치 후 엔딩의 첫 장이 뜰 때까지의 지연(틱). 200틱 = 10초.
 	 *
-	 * <p>처치 직후에는 승리 채팅과 책 지급이 쏟아지고 드래곤이 아직 떨어지고 있다. 그 위에
+	 * <p>처치 직후에는 승리 채팅이 뜨고 드래곤이 아직 떨어지고 있다. 그 위에
 	 * 정산을 얹으면 아무도 읽지 않는다.
 	 */
 	public int victoryTitleDelayTicks = 200;

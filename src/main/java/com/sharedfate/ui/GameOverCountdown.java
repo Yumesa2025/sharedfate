@@ -106,9 +106,6 @@ public final class GameOverCountdown {
 	/**
 	 * 사망 화면의 제목.
 	 *
-	 * <p>회차를 붙이는 것은 전멸 경로뿐이다. 전멸은 <b>그 회차가 끝난 사건</b>이라 몇 회차였는지가
-	 * 남길 값이지만, 초기화는 회차를 통째로 버리는 일이라 「서버 초기화 · 7회차」라고 적으면
-	 * 7회차가 이어진다는 뜻으로 읽힌다.
 	 *
 	 * <p>초기화 때도 사망 화면에 사람이 앉아 있을 수 있다 — 전멸 뒤 {@code resetWorldOnTeamDeath}
 	 * 가 꺼져 있어 부활을 안 누른 사람, 팀에 속하지 않은 채 죽은 접속자. 그 사람들의 화면이
@@ -116,7 +113,7 @@ public final class GameOverCountdown {
 	 */
 	public static String screenTitle(Reason reason, int runNumber) {
 		return switch (reason) {
-			case TEAM_WIPE -> TITLE + " · " + Math.max(1, runNumber) + "회차";
+			case TEAM_WIPE -> TITLE;
 			case RUN_RESET -> RESET_TITLE;
 		};
 	}

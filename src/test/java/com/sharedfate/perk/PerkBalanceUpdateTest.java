@@ -42,7 +42,7 @@ class PerkBalanceUpdateTest {
 		assertFalse(ban.bans(EquipmentSlot.LEGS)); assertFalse(ban.bans(EquipmentSlot.FEET));
 		// 「운명 공동체」의 강제 집합(gather)은 2026-11-06 에 걷어냈다.
 		assertTrue(perk("shared_fate_bond").effects().stream().noneMatch(GatherEffect.class::isInstance));
-		assertEquals(119, PerkRegistry.all().size());
+		assertEquals(116, PerkRegistry.all().size());
 	}
 
 	@Test void 세트_보상_값이_맞다() {

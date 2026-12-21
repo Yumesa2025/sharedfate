@@ -85,8 +85,8 @@ class ExperienceBonusTest {
 		try {
 			SharedFateConfig config = new SharedFateConfig();
 			SharedFateMod.config = config;
-			assertEquals(1.2, ExperienceBonus.multiplier(), 1.0e-9, "기본값이 곧 1.2배다");
-			assertEquals(6, ExperienceBonus.scale(5));
+			assertEquals(1.5, ExperienceBonus.multiplier(), 1.0e-9, "기본값이 곧 1.5배다");
+			assertEquals(8, ExperienceBonus.scale(5));
 
 			config.experienceMultiplier = 2.0;
 			assertEquals(10, ExperienceBonus.scale(5));

@@ -781,17 +781,13 @@ class DefaultPerkPoolValuesTest {
 	void 기본_풀은_하나도_버려지지_않고_읽힌다(@TempDir Path dir) throws IOException {
 		loadDefaultPool(dir);
 
-		// 0.44.0-dev 에서 「드래곤전 대비」 열두 장이 들어와 98 → 110.
-		assertEquals(119, PerkRegistry.all().size(),
+		assertEquals(116, PerkRegistry.all().size(),
 				"파일에 적힌 수와 읽힌 수가 다르면 효과 타입이 등록되지 않은 것이다");
 
 		long silver = PerkRegistry.all().stream().filter(p -> p.rarity() == PerkRarity.SILVER).count();
 		long gold = PerkRegistry.all().stream().filter(p -> p.rarity() == PerkRarity.GOLD).count();
 		long prism = PerkRegistry.all().stream().filter(p -> p.rarity() == PerkRarity.PRISM).count();
-		// 세트 「개척」이 들어오며 실버 +1(유적 감별사) · 골드 +1(흥정의 달인) 이 됐다.
-		// 그 뒤 「아가미」가 실버 → 골드, 「뿌리내린 발」이 골드 → 프리즘으로 올라갔다.
-		// 「굳은살」이 들어오며 실버 +1. 「먹방」이 들어오며 실버 +1.
-		assertEquals(38, silver, "실버");
+		assertEquals(35, silver, "실버");
 		assertEquals(38, gold, "골드");
 		assertEquals(28, prism, "프리즘");
 		long trial = PerkRegistry.all().stream().filter(p -> p.rarity() == PerkRarity.TRIAL).count();
@@ -802,7 +798,7 @@ class DefaultPerkPoolValuesTest {
 				"sharedfate:diamond_sundial", "sharedfate:final_movement",
 				"sharedfate:rally_shard", "sharedfate:bloodlust",
 				"sharedfate:cushion", "sharedfate:haggling_master",
-				"sharedfate:ruin_appraiser", "sharedfate:callus", "sharedfate:mukbang"}) {
+				"sharedfate:callus", "sharedfate:mukbang"}) {
 			assertTrue(PerkRegistry.byId(id).isPresent(), id + " 가 풀에서 빠졌다");
 		}
 	}

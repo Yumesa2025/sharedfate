@@ -7,7 +7,7 @@ import com.sharedfate.perk.PerkEffectType;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * 주민 거래를 통째로 손보는 효과. 증강 「흥정의 달인」이 이 타입 하나로 만들어진다.
+ * 주민 거래를 통째로 손보는 효과. 「흥정의 달인」의 거래 할인과 재입고에 쓰인다.
  *
  * <pre>{@code
  * { "type": "villager_trade", "price_discount": 0.15,

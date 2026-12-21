@@ -8,7 +8,19 @@ import com.sharedfate.perk.PerkEffectType;
 import com.sharedfate.perk.PerkRegistry;
 import com.sharedfate.perk.PerkSetRegistry;
 import com.sharedfate.perk.effect.EnchantCostEffect;
+import com.sharedfate.team.TeamLookup;
+import com.sharedfate.team.TeamManager;
 import com.sharedfate.team.TeamState;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.dedicated.DedicatedServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Abilities;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.storage.SavedDataStorage;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.DataSlot;
 import org.junit.jupiter.api.AfterEach;
@@ -21,6 +33,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
+
+import static com.sharedfate.enchant.EnchantmentDiamondCostTest.setField;
+import static com.sharedfate.enchant.EnchantmentDiamondCostTest.unsafe;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -39,7 +56,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   <li>증강을 가진 팀만 그 값이 된다</li>
  *   <li><b>세트 단계에 적은 {@code enchant_cost} 도 똑같이 먹힌다.</b> 그리고 증강 할인과 세트
  *       할인을 둘 다 가지면 {@value EnchantmentDiamondCost#DIAMONDS_WITH_BOTH_DISCOUNTS} 개다</li>
- *   <li><b>툴팁에 적히는 숫자도 함께</b> 바뀐다. 10개라고 써 놓고 2개만 걷으면 버그로 보인다</li>
+ *   <li><b>툴팁에 적히는 숫자도 함께</b> 바뀐다. 6개라고 써 놓고 3개만 걷으면 버그로 보인다</li>
  * </ul>
  *
  * <p>실제로 인챈트 탁자에서 걷는 부분은 {@link EnchantmentDiamondCostTest} 가 진짜 메뉴로
@@ -50,7 +67,7 @@ class EnchantCostEffectTest {
 	private static final int DEFAULT_COST = EnchantmentDiamondCost.DIAMONDS_PER_ENCHANT;
 
 	/**
-	 * 실제 기본 풀에 적혀 있는 그대로다 — <b>프리즘</b>, 다이아몬드 <b>2개</b>.
+	 * 실제 기본 풀에 적혀 있는 그대로다 — <b>프리즘</b>, 다이아몬드 <b>3개</b>.
 	 *
 	 * <p>여기를 실물과 다르게 적어 두면 「증강을 가진 팀이 얼마를 내는가」라는 이 시험의
 	 * 물음이 뜻을 잃는다. 개수는 {@code sharedfate-perks-default.json} 의
@@ -58,7 +75,7 @@ class EnchantCostEffectTest {
 	 */
 	private static final String ARCANE_WORKSHOP = """
 			{ "id": "sharedfate:arcane_workshop", "rarity": "prism", "name": "비술 공방",
-			  "effects": [ { "type": "enchant_cost", "diamonds": 2 } ] }
+			  "effects": [ { "type": "enchant_cost", "diamonds": 3 } ] }
 			""";
 
 	@BeforeAll
@@ -120,7 +137,7 @@ class EnchantCostEffectTest {
 
 		assertEquals(DEFAULT_COST, EnchantmentDiamondCost.forState(without),
 				"증강이 없는 팀은 지금과 완전히 같아야 한다");
-		assertEquals(2, EnchantmentDiamondCost.forState(with));
+		assertEquals(3, EnchantmentDiamondCost.forState(with));
 	}
 
 	@Test
@@ -189,32 +206,32 @@ class EnchantCostEffectTest {
 	 *
 	 * <table border="1">
 	 *   <caption>규칙</caption>
-	 *   <tr><td>아무것도 없음</td><td>10</td></tr>
-	 *   <tr><td>세트만 (채굴 4단계, 5)</td><td>5</td></tr>
-	 *   <tr><td>증강만 (비술 공방, 2)</td><td>2</td></tr>
+	 *   <tr><td>아무것도 없음</td><td>6</td></tr>
+	 *   <tr><td>세트만 (채굴 4단계, 1)</td><td>1</td></tr>
+	 *   <tr><td>증강만 (비술 공방, 3)</td><td>3</td></tr>
 	 *   <tr><td>둘 다</td><td>1</td></tr>
 	 * </table>
 	 *
 	 * <p>가운데 두 줄과 마지막 줄은 {@link EnchantmentDiamondCost#forState} 가
 	 * {@code PerkSetEffects.activeEffectsOf} 를 이어 훑어야만 나온다. 그 한 줄을 빼면 세트만 가진
-	 * 팀은 10, 둘 다 가진 팀은 2 가 되어 여기서 잡힌다.
+	 * 팀은 6, 둘 다 가진 팀은 3 가 되어 여기서 잡힌다.
 	 */
 	@Test
 	void 증강과_세트를_둘_다_가지면_1개다(@TempDir Path dir) throws IOException {
 		loadPoolAndSets(dir);
 
 		assertEquals(DEFAULT_COST, EnchantmentDiamondCost.forState(perkTeam()),
-				"아무것도 없으면 10");
-		assertEquals(5, EnchantmentDiamondCost.forState(miningTeam()),
+				"아무것도 없으면 6");
+		assertEquals(1, EnchantmentDiamondCost.forState(miningTeam()),
 				"세트만 가지면 세트가 적은 값 그대로다");
-		assertEquals(2, EnchantmentDiamondCost.forState(arcaneTeam()),
+		assertEquals(3, EnchantmentDiamondCost.forState(arcaneTeam()),
 				"증강만 가지면 증강이 적은 값 그대로다");
 
 		TeamState both = miningTeam();
 		both.ownedPerks.add("sharedfate:arcane_workshop");
 
 		assertEquals(1, EnchantmentDiamondCost.forState(both),
-				"둘 다 가지면 어느 쪽 값도 아닌 1 이다");
+				"둘 다 가지면 1 이다");
 		assertEquals(EnchantmentDiamondCost.DIAMONDS_WITH_BOTH_DISCOUNTS,
 				EnchantmentDiamondCost.forState(both));
 	}
@@ -230,7 +247,7 @@ class EnchantCostEffectTest {
 		state.ownedPerks.add("sharedfate:mining2");
 		state.ownedPerks.add("sharedfate:mining3");
 
-		assertEquals(2, EnchantmentDiamondCost.forState(state),
+		assertEquals(3, EnchantmentDiamondCost.forState(state),
 				"채굴이 셋이면 4단계가 안 켜지므로 겹치지 않는다");
 	}
 
@@ -273,6 +290,41 @@ class EnchantCostEffectTest {
 	}
 
 	// ------------------------------------------------------------------ 화면 쪽 전달
+
+	@Test
+	void 내장_정의의_서버_차감과_화면_가격이_같다(@TempDir Path dir) throws Exception {
+		PerkRegistry.loadBundled();
+		PerkSetRegistry.loadBundled();
+		try (var storage = new SavedDataStorage(dir, null, TestBootstrap.registries())) {
+			var server = (DedicatedServer) unsafe().allocateInstance(DedicatedServer.class);
+			setField(MinecraftServer.class, server, "savedDataStorage", storage);
+			TeamLookup.setServer(server);
+			int[] prices = {6, 1, 3, 1};
+			for (int i = 0; i < prices.length; i++) {
+				TeamState state = perkTeam();
+				if ((i & 1) != 0) {
+					state.ownedPerks.addAll(List.of("sharedfate:greedy_pickaxe", "sharedfate:vein_sense",
+							"sharedfate:practiced_wrist", "sharedfate:lucky_day"));
+				}
+				if ((i & 2) != 0) state.ownedPerks.add("sharedfate:arcane_workshop");
+				var player = (ServerPlayer) unsafe().allocateInstance(ServerPlayer.class);
+				UUID id = UUID.randomUUID();
+				setField(Entity.class, player, "uuid", id);
+				setField(Player.class, player, "abilities", new Abilities());
+				TeamManager.get(server).createTeam("원정대" + i, id, state);
+				new EnchantmentCostDataSlot(null).set(new EnchantmentCostDataSlot(player).get());
+				assertEquals("다이아몬드 " + prices[i] + "개", rewritten("container.enchant.level.one"));
+				for (int slot = 0; slot < 3; slot++) {
+					var diamonds = new SimpleContainer(new ItemStack(Items.DIAMOND, 12));
+					assertEquals(prices[i], EnchantmentDiamondCost.forSlot(slot));
+					assertEquals(prices[i], EnchantmentDiamondCost.consume(player, diamonds, slot));
+					assertEquals(12 - prices[i], diamonds.getItem(0).getCount());
+				}
+			}
+		} finally {
+			TeamLookup.setServer(null);
+		}
+	}
 
 	@Test
 	void 서버가_내려보낸_값을_화면_경로가_그대로_쓴다() {
@@ -367,7 +419,7 @@ class EnchantCostEffectTest {
 	/**
 	 * 비술 공방과 채굴 증강 넷, 그리고 채굴 4단계 세트를 함께 올린다.
 	 *
-	 * <p>개수(증강 2 · 세트 5)는 실물 정의와 맞춰 둔다. 여기를 실물과 다르게 적으면 이 시험의
+	 * <p>개수(증강 3 · 세트 1)는 실물 정의와 맞춰 둔다. 여기를 실물과 다르게 적으면 이 시험의
 	 * 물음이 뜻을 잃는다.
 	 */
 	private static void loadPoolAndSets(Path dir) throws IOException {
@@ -376,7 +428,7 @@ class EnchantCostEffectTest {
 				{ "sets": [
 				  { "type": "mining", "tiers": [
 				      { "count": 4, "name": "채굴 4단계",
-				        "effects": [ { "type": "enchant_cost", "diamonds": 5 } ] }
+				        "effects": [ { "type": "enchant_cost", "diamonds": 1 } ] }
 				  ] }
 				] }
 				""", StandardCharsets.UTF_8);

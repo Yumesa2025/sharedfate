@@ -87,7 +87,7 @@ public final class TeamCreationTooltips {
 
 	public static final String REROLL =
 			"증강을 고를 때 후보를 다시 뽑을 수 있는 횟수입니다. "
-					+ "회차당 이만큼만 쓸 수 있고, 다 쓰면 더 못 뽑습니다.";
+					+ "게임마다 이만큼만 쓸 수 있고, 다 쓰면 더 못 뽑습니다.";
 
 	private TeamCreationTooltips() {
 	}

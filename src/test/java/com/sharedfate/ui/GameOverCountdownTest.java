@@ -132,7 +132,7 @@ class GameOverCountdownTest {
 	 */
 	@Test
 	void 사망_화면_제목은_전멸일_때만_회차를_붙인다() {
-		assertEquals("게임 오버 · 7회차", GameOverCountdown.screenTitle(Reason.TEAM_WIPE, 7));
+		assertEquals("게임 오버", GameOverCountdown.screenTitle(Reason.TEAM_WIPE, 7));
 		assertEquals("서버 초기화", GameOverCountdown.screenTitle(Reason.RUN_RESET, 7));
 	}
 

@@ -1,7 +1,6 @@
 package com.sharedfate.net;
 
 import com.sharedfate.SharedFateMod;
-import com.sharedfate.perk.effect.RuinSurveyEffect;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -17,12 +16,7 @@ import java.util.List;
  * @param owned        보유 증강. 없으면 빈 목록
  * @param pendingCount 아직 고르지 않은 선택권 수
  * @param chooserName  지금 고를 차례인 팀원 이름. 선택자가 없거나 미정이면 빈 문자열
- * @param ruinCoords   「유적 감별사」가 찾아 둔 좌표 줄들. 그 증강이 없으면 빈 목록.
- *                     값은 {@code PerkRuinSurvey.lines} 가 낸 것 그대로다 —
- *                     「고대 도시  -1234, 567」처럼 이름표와 x·z 가 한 줄에 들어 있다.
- *                     <b>보유 증강 하나에 딸린 값이 아니라 팀 하나에 딸린 값이다</b> —
- *                     유적 좌표 효과는 팀 전체에 하나뿐이라({@code PerkRuinSurvey.effectOf})
- *                     {@link Owned} 안에 넣으면 같은 목록이 증강마다 되풀이된다
+ * @param ruinCoords   규약 45 호환용 좌표 목록. 서버는 빈 목록을 보낸다.
  */
 public record PerkSyncPayload(List<Owned> owned, int pendingCount, String chooserName,
 		List<String> ruinCoords) implements CustomPacketPayload {
@@ -60,13 +54,7 @@ public record PerkSyncPayload(List<Owned> owned, int pendingCount, String choose
 	/** 한 패킷에 담을 수 있는 보유 증강 수 상한. */
 	public static final int MAX_OWNED = 64;
 
-	/**
-	 * 한 패킷에 담을 수 있는 유적 좌표 줄 수 상한.
-	 *
-	 * <p>정의가 적을 수 있는 구조물 수와 <b>같은 값이어야 한다</b>. 여기가 더 작으면 정의상
-	 * 정당한 네 줄짜리 증강이 패킷 인코딩에서 터지고, 더 크면 상한이 두 곳에 갈려 남는다.
-	 */
-	public static final int MAX_RUIN_COORDS = RuinSurveyEffect.MAX_STRUCTURES;
+	public static final int MAX_RUIN_COORDS = 4;
 
 	/** 증강이 하나도 없고 대기 중인 선택권도 없는 상태. */
 	public static final PerkSyncPayload EMPTY =

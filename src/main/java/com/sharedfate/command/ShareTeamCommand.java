@@ -459,7 +459,7 @@ public final class ShareTeamCommand {
 		MaxHealthAttribute.apply(self, manager.stateOf(self.getUUID()).maxHealth);
 		// 「게임 시작」을 누르는 것은 1회차 전 한 번뿐이다. 2회차 이상에서 팀을 새로 만들면
 		// 회차는 이미 굴러가는 중이므로 바로 진행 중이어야 한다 — 방금 만든 팀이라 지울 것도
-		// 옮길 것도 없고, syncRunStart 는 어차피 아이템을 건드리지 않는다.
+		// 옮길 것도 없고, syncRunStart 에서 시작 빵을 지급한다.
 		int runNumber = RunProgressManager.runNumber();
 		boolean autoStarted = GameStartManager.syncRunStart(manager, runNumber,
 				GameStartManager.WorldOrigin.ONGOING_WORLD) > 0;
@@ -478,8 +478,8 @@ public final class ShareTeamCommand {
 						+ "\n위의 설정은 모두 팀을 만들 때만 정합니다. 나중에 바꿀 수 없습니다."
 						// 팀을 만들었다고 회차가 시작되지는 않는다 — 1회차라면.
 						+ (autoStarted
-								? "\n이미 " + runNumber + "회차가 진행 중이라 회차도 바로 시작했습니다."
-								: "\n아직 회차는 시작되지 않았습니다. 팀원을 모두 부른 뒤"
+								? "\n이미 게임이 진행 중이라 새 팀도 바로 시작했습니다."
+								: "\n아직 게임은 시작되지 않았습니다. 팀원을 모두 부른 뒤"
 										+ " /shareteam start 로 게임을 시작하세요.")), false);
 		warnLonelySwap(context, settings, manager.teamOf(self.getUUID()));
 		return 1;
@@ -528,7 +528,7 @@ public final class ShareTeamCommand {
 		// 회차가 시작된 뒤에는 아무도 못 부른다. 까닭은 joinTeam 문서에 적어 두었다.
 		if (GameStartManager.started(manager.stateOf(self.getUUID()))) {
 			context.getSource().sendFailure(Component.literal(
-					"회차가 이미 시작되어 더 부를 수 없습니다."
+					"게임이 이미 시작되어 더 부를 수 없습니다."
 							+ "\n팀은 게임을 시작하기 전에 모아야 합니다."
 							+ "\n지금 사람을 바꾸려면 /shareteam disband confirm 으로 해체하고"
 							+ " 다시 만드십시오."));
@@ -692,9 +692,9 @@ public final class ShareTeamCommand {
 		}
 		if (state.runStarted) {
 			context.getSource().sendFailure(Component.literal(
-					"이미 " + RunProgressManager.runNumber() + "회차가 진행 중입니다."
-							+ " 게임 시작은 첫 회차 전에 한 번만 누릅니다."
-							+ " 전멸해서 다음 회차로 넘어가면 새 월드에서 저절로 시작됩니다."));
+					"이미 게임이 진행 중입니다."
+							+ " 게임 시작은 처음에 한 번만 누릅니다."
+							+ " 전멸하면 새 월드에서 저절로 시작됩니다."));
 			return 0;
 		}
 
@@ -709,7 +709,7 @@ public final class ShareTeamCommand {
 						+ (online < team.size()
 								? "\n  접속하지 않은 팀원은 옮길 수 없습니다. 다 모인 뒤에 시작하십시오."
 								: "")
-						+ "\n이 단추는 첫 회차 전에 한 번만 누릅니다. 전멸해서 다음 회차로 넘어가면"
+						+ "\n이 단추는 처음에 한 번만 누릅니다. 전멸하면"
 						+ " 새 월드에서 저절로 시작됩니다."
 						+ "\n시작하려면 /shareteam start confirm 을 입력하세요."), false);
 		return 1;
@@ -733,7 +733,7 @@ public final class ShareTeamCommand {
 			case NOT_LEADER -> context.getSource().sendFailure(Component.literal(
 					"리더만 게임을 시작할 수 있습니다."));
 			case ALREADY_STARTED -> context.getSource().sendFailure(Component.literal(
-					"이미 " + RunProgressManager.runNumber() + "회차가 진행 중입니다."));
+					"이미 게임이 진행 중입니다."));
 		}
 		return 0;
 	}
@@ -795,7 +795,7 @@ public final class ShareTeamCommand {
 				SharedFate 팀 명령
 				/shareteam create <이름> — 기본 설정으로 팀 생성
 				  (증강 켬 · 두 알림 끔 · 난이도 상승 끔 · 드래곤 시련 끔
-				   · 최대 체력은 서버 설정값 · 위치 교환 끔 · 증강 다시 뽑기 회차당 3회)
+				   · 최대 체력은 서버 설정값 · 위치 교환 끔 · 증강 다시 뽑기 3회)
 				/shareteam create [perks on|off] [damagealert on|off] [deathalert on|off]
 				                  [difficulty on|off] [dragontrials on|off]
 				                  [health <20~40>] [swap off|<1~120>] [reroll <0~15>] <이름>
@@ -803,12 +803,12 @@ public final class ShareTeamCommand {
 				  difficulty 를 켜면 30분마다 적대적 몹이 4%p 씩 세집니다 (엔더 드래곤 제외).
 				  dragontrials 를 켜면 드래곤이 인원 비례로 세지고 시련 카드가 뜹니다.
 				  끄면(기본값) 바닐라 엔더 드래곤전입니다 — 체력 200, 카드도 패시브도 없음.
-				  reroll 은 증강 선택창에서 후보 3장을 다시 뽑을 수 있는 회차당 횟수입니다.
-				/shareteam start — 회차를 시작합니다 (리더). 무엇이 사라지는지 먼저 보여 줍니다
+				  reroll 은 증강 선택창에서 후보 3장을 한 게임에서 다시 뽑을 수 있는 횟수입니다.
+				/shareteam start — 게임을 시작합니다 (리더). 무엇이 사라지는지 먼저 보여 줍니다
 				/shareteam start confirm — 실제로 시작합니다. 되돌릴 수 없습니다
 				  모든 아이템이 사라지고, 시각이 1일차 아침이 되고, 팀원이 스폰으로 모입니다.
 				  누르기 전에는 증강 구간·위치 교환·난이도 상승이 돌지 않고 팀원은 죽지 않습니다.
-				  첫 회차 전에 한 번만 누릅니다. 다음 회차부터는 새 월드에서 저절로 시작됩니다.
+				  처음에 한 번만 누릅니다. 전멸하면 새 월드에서 저절로 시작됩니다.
 				/shareteam — 팀 화면을 엽니다 (모드가 있는 클라이언트)
 				/shareteam invite <플레이어> — 상대를 곧바로 팀에 넣습니다 (리더, 시작 전에만)
 				/shareteam status — 지금 정해져 있는 설정을 봅니다
@@ -819,7 +819,7 @@ public final class ShareTeamCommand {
 				/shareteam version — 내 클라이언트와 서버가 같은 판인지 (all 은 운영자 전용)
 				/shareteam perktest — 증강을 시험합니다 (권한 4, perkTestCommands=true 필요)
 				/shareteam reset — 서버를 처음 상태로 되돌립니다 (권한 2 이상)
-				  회차·팀·보유 증강·피해 기록·월드가 전부 사라지고 1회차로 돌아갑니다.
+				  게임 진행 상황·팀·보유 증강·피해 기록·월드가 전부 사라지고 처음부터 다시 시작합니다.
 				  무엇이 지워지는지 먼저 보여 주고, /yes 나 /수락 으로 확정합니다.
 				가입하면 개인 아이템은 드랍되고 개인 경험치는 공유 풀에 합쳐집니다.
 				/shareteam 은 /st 로 줄여 쓸 수 있습니다. 하위 명령은 모두 같습니다.
@@ -843,7 +843,7 @@ public final class ShareTeamCommand {
 		String text = "팀 '" + team.name() + "' — " + online + "/" + team.size() + "명 온라인"
 				// 회차 줄이 맨 위에 있어야 한다. 「시작 대기」인데 아래의 진행 상황부터 읽으면
 				// 이미 회차가 굴러가는 줄 안다.
-				+ "\n회차 — " + runLine(state, self.getUUID().equals(team.leader()))
+				+ "\n게임 — " + runLine(state, self.getUUID().equals(team.leader()))
 				+ "\n체력 " + String.format(java.util.Locale.ROOT, "%.1f/%.1f", state.health, state.maxHealth)
 				// 「먹방」 팀이면 허기 상한이 100 이다.
 				+ ", 허기 " + state.foodLevel + "/" + com.sharedfate.perk.PerkFoodCapacity.capacityOf(state)
@@ -870,9 +870,9 @@ public final class ShareTeamCommand {
 						: "끔 (바닐라 엔더 드래곤전 — 체력 200, 시련 카드·패시브 없음)")
 				// 「회차당 몇 번」은 팀이 정한 값이라 위와 같은 묶음이지만, 「이번 회차에 몇 번
 				// 남았는지」는 회차마다 달라지는 진행 상황이다. 한 줄에 같이 적어야 헷갈리지 않는다.
-				+ "\n증강 다시 뽑기=회차당 " + state.rerollAllowance + "회"
+				+ "\n증강 다시 뽑기=" + state.rerollAllowance + "회"
 				+ (state.rerollAllowance == 0 ? " (쓰지 않는 팀입니다)"
-						: " (이번 회차에 " + state.rerollsRemaining + "회 남았습니다)")
+						: " (" + state.rerollsRemaining + "회 남았습니다)")
 				// 시험 명령을 썼거나 쓸 수 있는 서버라면 그 사실이 여기 남아야 한다.
 				+ PerkTestCommand.statusLine(state);
 		context.getSource().sendSuccess(() -> Component.literal(text), false);
@@ -890,7 +890,7 @@ public final class ShareTeamCommand {
 	 */
 	private static String runLine(TeamState state, boolean leader) {
 		if (state.runStarted) {
-			return RunProgressManager.runNumber() + "회차 진행 중";
+			return "진행 중";
 		}
 		return GameStartButton.waitingChatLine(leader);
 	}

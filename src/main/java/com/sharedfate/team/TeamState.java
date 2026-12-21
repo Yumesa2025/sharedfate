@@ -116,6 +116,8 @@ public class TeamState {
 	public boolean endEntered;
 	/** 이번 회차의 결전 보급을 이미 지급했는가. 재시작·재입장에도 유지한다. */
 	public boolean battleSupplyGranted;
+	/** 네더 첫 입장 때 팀 창고에 요새 나침반을 넣었는가. */
+	public boolean fortressCompassGranted;
 	/**
 	 * 이 회차에서 <b>팀원이 한 명이라도 접속해 있던</b> 시간(틱). 난이도 상승 단계를 이걸로 센다.
 	 *
@@ -338,6 +340,7 @@ public class TeamState {
 		undyingOathSpent = false;
 		endEntered = false;
 		battleSupplyGranted = false;
+		fortressCompassGranted = false;
 		this.maxHealth = sanitizeMaximum(maxHealth, 20.0F);
 		health = this.maxHealth;
 		absorption = 0.0F;
@@ -872,10 +875,12 @@ public class TeamState {
 	public static final Codec<TeamState> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			STORED_CODEC.<TeamState>forGetter(state -> state),
 			Codec.BOOL.optionalFieldOf("endEntered", false).<TeamState>forGetter(state -> state.endEntered),
-			Codec.BOOL.optionalFieldOf("battleSupplyGranted", false).<TeamState>forGetter(state -> state.battleSupplyGranted)
-	).apply(instance, (state, entered, granted) -> {
+			Codec.BOOL.optionalFieldOf("battleSupplyGranted", false).<TeamState>forGetter(state -> state.battleSupplyGranted),
+			Codec.BOOL.optionalFieldOf("fortressCompassGranted", false).<TeamState>forGetter(state -> state.fortressCompassGranted)
+	).apply(instance, (state, entered, granted, compass) -> {
 		state.endEntered = entered;
 		state.battleSupplyGranted = granted;
+		state.fortressCompassGranted = compass;
 		return state;
 	}));
 

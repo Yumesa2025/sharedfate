@@ -36,15 +36,6 @@ public final class GameStartButton {
 	}
 
 	/**
-	 * 시작을 기다리는 동안 보여 줄 회차 번호. <b>언제나 1이다.</b>
-	 *
-	 * <p>{@code GameStartManager.autoStarts} 가 2회차부터는 단추 없이 회차를 켜므로,
-	 * 「아직 시작하지 않았다」는 상태는 1회차에서만 존재한다. 클라이언트는 회차 번호를 받지
-	 * 않는데(어느 동기화 묶음에도 들어 있지 않다) 그래도 번호를 적을 수 있는 것이 이 때문이다.
-	 */
-	public static final int WAITING_RUN_NUMBER = 1;
-
-	/**
 	 * 팀 화면 「현황」 탭에 적을 한 줄.
 	 *
 	 * <p>판 폭이 300px 이라 한 줄에 들어갈 만큼만 적는다. 채팅용 긴 문장은
@@ -52,8 +43,8 @@ public final class GameStartButton {
 	 */
 	public static String waitingNotice(boolean leader) {
 		return leader
-				? WAITING_RUN_NUMBER + "회차 — 「팀」 탭에서 「게임 시작」을 눌러 주세요."
-				: WAITING_RUN_NUMBER + "회차 — 리더가 게임을 시작할 때까지 기다려 주세요.";
+				? "「팀」 탭에서 「게임 시작」을 눌러 주세요."
+				: "리더가 게임을 시작할 때까지 기다려 주세요.";
 	}
 
 	/**
@@ -61,10 +52,10 @@ public final class GameStartButton {
 	 */
 	public static String waitingChatLine(boolean leader) {
 		return leader
-				? WAITING_RUN_NUMBER + "회차 — 아직 시작하지 않았습니다."
+				? "아직 시작하지 않았습니다."
 						+ " /shareteam start confirm 을 입력하거나 팀 화면(/st)의"
 						+ " 「게임 시작」을 눌러 주세요."
-				: WAITING_RUN_NUMBER + "회차 — 아직 시작하지 않았습니다."
+				: "아직 시작하지 않았습니다."
 						+ " 리더가 게임을 시작할 때까지 기다려 주세요.";
 	}
 }

@@ -3,6 +3,7 @@ package com.sharedfate.client.perk;
 import com.sharedfate.net.PerkSetSyncPayload;
 import com.sharedfate.ui.PerkSetLines;
 import com.sharedfate.ui.PerkSetTooltip;
+import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -29,6 +30,13 @@ public final class ClientPerkSets {
 	private static List<PerkSetLines.Entry> sets = List.of();
 	private static List<PerkSetTooltip.TierEntry> tiers = List.of();
 	private static List<PerkSetTooltip.Entry> catalog = List.of();
+
+	/** 마름모·이름·시계는 원래 색으로 두고 최고 단계 숫자만 프리즘색으로 그린다. */
+	public static Component styledLine(PerkSetLines.Line line, int normal) {
+		return Component.literal(line.prefix())
+				.append(Component.literal(line.progress()).withColor(line.progressColor(normal) & 0xFFFFFF))
+				.append(line.clock());
+	}
 
 	private ClientPerkSets() {
 	}

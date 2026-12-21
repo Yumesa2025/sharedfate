@@ -61,9 +61,6 @@ class DefaultPerkSetTypesTest {
 		expected.put(PerkSetType.RECOVERY, 9);
 		expected.put(PerkSetType.BLESSING, 7);
 		expected.put(PerkSetType.BOND, 6);
-		// 개척은 기존 무유형 둘(길잡이 나침반·요새 탐지기)을 데려오고 새 증강 둘
-		// (유적 감별사·흥정의 달인)을 더해 만들어졌다. 그래서 무유형이 13 에서 11 로 줄었다.
-		expected.put(PerkSetType.PIONEER, 4);
 		expected.put(PerkSetType.SHIELD, 8);
 
 		for (PerkSetType type : PerkSetType.values()) {
@@ -82,7 +79,7 @@ class DefaultPerkSetTypesTest {
 		// 「굳은살」(실버, 무유형)이 들어오며 11 → 12. 「가벼운 위장」이 회복으로,
 		// 「숨죽인 걸음」이 기동으로 가며 12 → 10. 「작아진 몸」이 화력으로 가며 10 → 9.
 		// 위 넷(밀어내기·엇박자·타지 않는 살갗·고행자)이 유형으로 가며 9 → 5.
-		assertEquals(5, none, "무유형");
+		assertEquals(6, none, "무유형");
 	}
 
 	/**

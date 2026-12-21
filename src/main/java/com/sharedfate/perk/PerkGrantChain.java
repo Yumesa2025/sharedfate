@@ -100,10 +100,6 @@ final class PerkGrantChain {
 			PerkDiamondSundial.grantOnChoice(server, team, state, current);
 			PerkRallyShard.grantOnChoice(server, team, state, current);
 			PerkFlightCharm.grantOnChoice(server, team, state, current);
-			// 「유적 감별사」는 물건을 주지 않는다. 대신 이 자리에서 구조물을 한 번 찾아 두고
-			// 채팅 한 줄을 띄운다. 탐색이 비싸서 고르는 순간 딱 한 번만 돈다 —
-			// PerkRuinSurvey 의 「언제 찾는가」를 보라. 줄 것이 없으므로 큐에 넣지 않는다.
-			PerkRuinSurvey.surveyOnChoice(server, team, state, current);
 
 			for (Perk granted : PerkGambler.grantOnChoiceDetailed(server, team, state, current, random)) {
 				enqueue(queue, visited, granted);
@@ -159,7 +155,7 @@ final class PerkGrantChain {
 			return;
 		}
 		Component message = Component.literal("[증강] 세트 보상으로 다시 뽑기 " + gained
-				+ "회를 더 얻었습니다. 이번 회차에 " + state.rerollsRemaining + "회 남았습니다.");
+				+ "회를 더 얻었습니다. 앞으로 " + state.rerollsRemaining + "회 남았습니다.");
 		for (UUID member : team.members()) {
 			ServerPlayer online = server.getPlayerList().getPlayer(member);
 			if (online != null) {

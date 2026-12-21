@@ -141,7 +141,14 @@ public final class PerkSetLines {
 	}
 
 	/** 그릴 줄 하나. 색은 화면이 {@link #active()} 를 보고 고른다. */
-	public record Line(String typeId, String text, boolean active) {
+	public record Line(String typeId, String prefix, String progress, String clock, boolean active, boolean maximum) {
+		public String text() {
+			return prefix + progress + clock;
+		}
+
+		public int progressColor(int normal) {
+			return maximum ? PerkRarityStyle.PRISM.color() : normal;
+		}
 	}
 
 	/**
@@ -164,12 +171,18 @@ public final class PerkSetLines {
 	 * @param timer 「04:12」 같은 남은 시간. 비어 있으면 아무것도 붙지 않는다
 	 */
 	public static String label(Entry entry, String timer) {
+		return line(entry, timer).text();
+	}
+
+	private static Line line(Entry entry, String timer) {
 		String clock = timer == null || timer.isEmpty() ? "" : " " + timer;
 		int goal = entry.goal();
 		// 가리킬 단계가 없으면 분수를 안 적는다. 없는 숫자를 지어내느니 개수만 적는 것이 낫다.
 		String progress = goal > 0 ? entry.owned() + "/" + goal : Integer.toString(entry.owned());
-		return (entry.active() ? ACTIVE_MARK : PROGRESS_MARK) + " " + entry.displayName()
-				+ " " + progress + clock;
+		String prefix = (entry.active() ? ACTIVE_MARK : PROGRESS_MARK) + " " + entry.displayName() + " ";
+		// 다음 단계가 없을 때만 지금 켜진 단계가 그 세트의 최종 목표다.
+		boolean maximum = entry.nextThreshold() == 0 && entry.active() && entry.owned() >= goal;
+		return new Line(entry.typeId(), prefix, progress, clock, entry.active(), maximum);
 	}
 
 	/**
@@ -230,7 +243,7 @@ public final class PerkSetLines {
 			String timer = withTimer && entry.hasTimer()
 					? SupplyCountdown.text(gameTime, entry.intervalTicks(), entry.anchorTick())
 					: "";
-			lines.add(new Line(entry.typeId(), label(entry, timer), entry.active()));
+			lines.add(line(entry, timer));
 		}
 		return List.copyOf(lines);
 	}

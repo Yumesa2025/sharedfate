@@ -28,19 +28,18 @@ class RunResetMessagesTest {
 	void 확인_문구는_지워지는_다섯_가지를_모두_적는다() {
 		List<String> lines = RunResetMessages.confirmationLines(3, 1, 30);
 
-		for (String item : new String[] {"· 회차", "· 팀", "· 보유 증강", "· 피해 기록", "· 월드"}) {
+		for (String item : new String[] {"· 게임 진행 상황", "· 팀", "· 보유 증강", "· 피해 기록", "· 월드"}) {
 			assertTrue(lines.stream().anyMatch(line -> line.startsWith(item)),
 					item + " 줄이 있어야 한다");
 		}
 	}
 
-	/** 지금 회차가 1로 돌아간다는 사실을 숫자로 보여 준다. */
+	/** 번호에 상관없이 같은 안내를 보여 준다. */
 	@Test
-	void 회차_줄은_지금_회차와_돌아갈_회차를_함께_적는다() {
+	void 초기화_안내는_번호와_무관하다() {
 		String text = RunResetMessages.confirmation(7, 1, 30);
 
-		assertTrue(text.contains("7회차"), "지금 회차가 보여야 한다");
-		assertTrue(text.contains("1회차"), "돌아갈 회차가 보여야 한다");
+		assertEquals(text, RunResetMessages.confirmation(1, 1, 30));
 	}
 
 	/** 회차 번호가 손상돼 0 이나 음수로 들어와도 「0회차」 같은 글자는 나오지 않는다. */
@@ -138,7 +137,7 @@ class RunResetMessagesTest {
 
 		assertTrue(text.contains("5초"));
 		assertTrue(text.contains("초기화"));
-		assertTrue(text.contains("1회차"));
+		assertFalse(text.contains("회차"));
 	}
 
 	/** 표식을 못 써서 그만둔 경우. <b>아무것도 지우지 않았다</b>는 사실이 가장 중요하다. */

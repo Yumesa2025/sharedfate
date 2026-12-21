@@ -67,6 +67,8 @@ public class SharedFateMod implements ModInitializer {
 		PerkRegistry.loadBundled();
 		PerkSetRegistry.loadBundled();
 		com.sharedfate.perk.DragonPrep.register();
+		net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL
+				.register((player, origin, destination) -> PerkCompassTargets.onArrival(player));
 		com.sharedfate.perk.LegacyDefinitionFiles.noticeIfPresent(
 				FabricLoader.getInstance().getConfigDir());
 		SharedFateNetworking.register();
@@ -162,10 +164,6 @@ public class SharedFateMod implements ModInitializer {
 			PerkWorldRules.reset();
 			com.sharedfate.sync.PreStartRestrictions.reset();
 			PerkCompassTargets.reset();
-			// 나침반 토글과 유적 좌표는 저장하지 않는 파생 상태다. 서버가 멈출 때 비워 두지
-			// 않으면 다음 판에서 「누른 적도 없는데 엔더 요새를 가리키는」 나침반이 나온다.
-			com.sharedfate.perk.PerkCompassToggle.reset();
-			com.sharedfate.perk.PerkRuinSurvey.reset();
 			com.sharedfate.perk.PerkGearManager.reset();
 			PerkLegacyGear.reset();
 			TimedPerkEffects.reset();
@@ -189,9 +187,7 @@ public class SharedFateMod implements ModInitializer {
 		ServerPlayerEvents.JOIN.register(player -> {
 			if (com.sharedfate.ops.OpsMode.isObserver(player.getUUID())) return;
 			com.sharedfate.perk.PerkFlightCharm.onPlayerJoin(player);
-			// 유적 좌표는 저장하지 않으므로 서버를 다시 켜면 비어 있다. 여기서 한 번 채운다.
-			// 이미 있으면 아무 일도 하지 않는다 — 접속할 때마다 구조물을 다시 찾지 않는다.
-			com.sharedfate.perk.PerkRuinSurvey.onPlayerJoin(player);
+			PerkCompassTargets.onArrival(player);
 			TeamManager manager = TeamManager.get(player.level().getServer());
 			if (manager.consumeExperienceClear(player.getUUID())) {
 				StatMirror.setTotalExperience(player, 0);
@@ -310,13 +306,6 @@ public class SharedFateMod implements ModInitializer {
 		// 「비행 부적」을 들고 허공 우클릭했을 때만 발화한다.
 		net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register(
 				com.sharedfate.perk.PerkFlightCharm::onUseItem);
-		// 세트 「개척 2」의 나침반 토글. 나침반을 들고 허공 우클릭했을 때만 발화한다.
-		// 위 넷과 같은 사건에 붙지만 서로 다른 아이템만 받으므로 부딪히지 않는다.
-		//
-		// ⚠ 세트가 없으면 반드시 PASS 를 돌려준다. 여기서 SUCCESS 를 흘리면 바닐라 나침반을
-		// 자철석에 대고 쓰는 길(CompassItem.useOn)이 통째로 막힌다.
-		net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register(
-				com.sharedfate.perk.PerkCompassToggle::onUseItem);
 		com.sharedfate.perk.PerkShieldCombat.register();
 		// 시련 「메마른 세계」가 엔드에서 물·용암·서리눈을 놓지 못하게 하는 지점 둘.
 		//
@@ -402,8 +391,7 @@ public class SharedFateMod implements ModInitializer {
 		ServerTickEvents.END_SERVER_TICK.register(PerkHolderManager::tick);
 		// 시간 고정 증강(time_lock)의 되돌리기 지점. 20틱마다 오버월드 시계만 제자리로 돌린다.
 		ServerTickEvents.END_SERVER_TICK.register(PerkWorldRules::tick);
-		// 나침반 지시 증강(compass_target)의 집행 지점. 증강을 잃은 팀의 나침반을
-		// 되돌리는 길도 여기뿐이다.
+		// 네더 요새의 위치를 갱신한다. 네더에 아무도 없으면 나침반 지시를 걷는다.
 		ServerTickEvents.END_SERVER_TICK.register(PerkCompassTargets::tick);
 		// 방아쇠형 증강이 잠깐 걸어 둔 효과를 시간이 되면 걷어내는 지점.
 		ServerTickEvents.END_SERVER_TICK.register(TimedPerkEffects::tick);

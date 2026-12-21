@@ -237,7 +237,7 @@ public record TeamCreationSettings(boolean perksEnabled, boolean damageAlertEnab
 				// 기본값이 끔이라 「안 적으면 안 켜진다」. 만든 직후 한 줄에 보여 주는 것이
 				// 「왜 시련이 안 뜨지」를 막는 가장 이른 자리다.
 				+ " · 드래곤 시련: " + onOff(dragonTrialsEnabled)
-				+ " · 다시 뽑기: 회차당 " + rerollCount + "회";
+				+ " · 다시 뽑기: " + rerollCount + "회";
 	}
 
 	public static String onOff(boolean value) {

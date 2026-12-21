@@ -77,7 +77,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
  * <p>그래서 출처별 배율은 「누가·무엇에서」를 아직 알고 있는 위쪽 두 자리에서 곱한다 —
  * {@link BlockExperienceSourceMixin} 과 {@link MobExperienceSourceMixin} 이다. 그쪽이 먼저
  * 곱하고 그 결과가 이 자리로 흘러 들어오므로 <b>두 배율은 자연히 곱해진다.</b>
- * 설정 1.2 배에 세트 1.5 배면 1.8 배다.
+ * 설정 1.5 배에 세트 1.5 배면 2.25 배다.
  */
 @Mixin(ExperienceOrb.class)
 public abstract class ExperienceOrbAwardMixin {
