@@ -23,9 +23,19 @@ class PlayJoinTest {
 		assertTrue(ClientModGate.teamLocked());
 	}
 
+	@Test void 악수한_동안만_Jade를_숨긴다() {
+		ClientModGate.resetClient();
+		assertFalse(SharedFateClient.hideJadeOverlay());
+		handshake();
+		assertTrue(SharedFateClient.hideJadeOverlay());
+		SharedFateClient.resetConnection();
+		assertFalse(SharedFateClient.hideJadeOverlay());
+	}
+
 	@Test void 설정을_재사용한_라이브_진입은_선택칸_채널이_없으면_초기화한다() {
 		handshake();
 		SharedFateClient.onPlayJoin(false);
+		assertFalse(SharedFateClient.hideJadeOverlay());
 		assertFalse(ClientModGate.active());
 		assertFalse(ClientModGate.teamLocked());
 	}

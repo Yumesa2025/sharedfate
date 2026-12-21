@@ -321,7 +321,11 @@ public class SharedFateClient implements ClientModInitializer {
 		if (ClientModGate.active() && !canReportSlot) resetConnection();
 	}
 
-	private static void resetConnection() {
+	public static boolean hideJadeOverlay() {
+		return ClientModGate.active();
+	}
+
+	static void resetConnection() {
 		ClientModGate.resetClient();
 		EnchantmentDiamondCost.resetShown();
 		CoordinateHud.clear();
