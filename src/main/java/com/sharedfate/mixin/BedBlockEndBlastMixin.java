@@ -67,7 +67,7 @@ import org.spongepowered.asm.mixin.injection.At;
  *   <li><b>{@code @WrapOperation}</b> — 뽑았다. {@code Operation} 을 부르면 바닐라가 그대로
  *       돌고 안 부르면 사라진다. <b>네더 쪽 갈래가 「원래 것을 부른다」 한 줄</b>이라 손으로
  *       옮겨 적을 인자가 없다. 이 저장소가 이미 쓰는 길이기도 하다
- *       ({@code ExpandedQuickMoveFallbackMixin} · {@code EnchantmentMenuDiamondMixin})</li>
+ *       ({@code ExpandedQuickMoveGuardMixin} · {@code EnchantmentMenuDiamondMixin})</li>
  * </ul>
  *
  * <p>{@code destroyOnUse} 안의 {@code explode} 호출은 <b>하나뿐</b>이라 {@code ordinal} 을

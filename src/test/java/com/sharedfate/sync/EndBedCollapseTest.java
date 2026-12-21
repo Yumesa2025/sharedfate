@@ -264,7 +264,7 @@ class EndBedCollapseTest {
 	 * 드러난다. ⚠ Knot 를 지나지 않는 손수 실행기는 여기서 <b>거짓 초록</b>을 준다.
 	 *
 	 * <p>붙으면 핸들러가 대상 클래스로 <b>병합</b>된다. 이름으로 그것을 확인한다 —
-	 * {@code ExpandedQuickMoveFallbackTest} 와 같은 도구다.
+	 * {@code ExpandedQuickMoveGuardTest} 와 같은 도구다.
 	 */
 	@Test
 	void 대상_클래스를_불러_믹스인이_붙는지_본다() {

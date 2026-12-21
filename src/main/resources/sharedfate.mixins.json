@@ -50,7 +50,7 @@
     "ExpandedMerchantMenuMixin",
     "ExpandedPlaceRecipeMixin",
     "ExpandedStandardMenuMixin",
-    "ExpandedQuickMoveFallbackMixin",
+    "ExpandedQuickMoveGuardMixin",
     "PlayerEnchantmentLevelMixin",
     "PlayerEnderChestAccessor",
     "PlayerEnderChestMixin",

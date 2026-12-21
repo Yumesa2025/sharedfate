@@ -37,19 +37,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 추가 27칸의 쉬프트 클릭을 <b>모든 화면에서</b> 살리는 공통 자리를 본다.
- *
- * <p>공통 자리는 {@code AbstractContainerMenu.doClick} 안에 있고, {@code doClick} 은 맨 첫 줄에서
- * {@code player.getInventory()} 를 부른다 — 살아 있는 플레이어 없이는 지나갈 수 없다.
- *
- * <h2>대상이 그대로인지 못박기</h2>
- *
- * <p>이 저장소는 refmap 을 만들지 않아 {@code @Mixin} 대상이나 {@code @At} 대상이 틀려도
- * <b>빌드가 그냥 통과</b>한다. 그래서 {@code doClick} 과 {@code quickMoveStack} 의 서술자를
- * 반사로 직접 확인하고, 병합된 메서드 이름으로 실제로 붙었는지도 본다.
- */
-class ExpandedQuickMoveFallbackTest {
+/** 추가 칸의 출발 제한과 메뉴별 쉬프트 클릭 경로를 확인한다. */
+class ExpandedQuickMoveGuardTest {
 	private static SharedFateConfig previousConfig;
 
 	@BeforeAll
@@ -79,9 +68,9 @@ class ExpandedQuickMoveFallbackTest {
 		return new Inventory(null, new EntityEquipment());
 	}
 
-	/** Mixin 이 지나는 길을 그대로 지난다 — 바닐라를 먼저 부르고, 안 했으면 우리가 옮긴다. */
+	/** Mixin 이 지나는 길을 그대로 지난다. */
 	private static ItemStack shiftClick(AbstractContainerMenu menu, int index) {
-		return ExpandedQuickMoveFallback.quickMove(menu, null, index, menu::quickMoveStack);
+		return ExpandedQuickMoveGuard.quickMove(menu, null, index, menu::quickMoveStack);
 	}
 
 	private static int extraStart(AbstractContainerMenu menu) {
@@ -104,9 +93,17 @@ class ExpandedQuickMoveFallbackTest {
 		return total;
 	}
 
-	private static Map<String, Function<Inventory, AbstractContainerMenu>> deadEndScreens() {
+	// 연마석은 두 입력 칸이 모두 찼을 때만 핫바 갈래를 탄다.
+	private static GrindstoneMenu fullGrindstone(Inventory inventory) {
+		var menu = new GrindstoneMenu(1, inventory);
+		menu.getSlot(0).set(new ItemStack(Items.IRON_SWORD));
+		menu.getSlot(1).set(new ItemStack(Items.IRON_SWORD));
+		return menu;
+	}
+
+	private static Map<String, Function<Inventory, AbstractContainerMenu>> hotbarScreens() {
 		Map<String, Function<Inventory, AbstractContainerMenu>> screens = new LinkedHashMap<>();
-		screens.put("연마석", inventory -> new GrindstoneMenu(1, inventory));
+		screens.put("연마석", ExpandedQuickMoveGuardTest::fullGrindstone);
 		screens.put("지도 제작대", inventory -> new CartographyTableMenu(1, inventory));
 		return screens;
 	}
@@ -120,7 +117,7 @@ class ExpandedQuickMoveFallbackTest {
 	@Test
 	void 갈_곳이_없으면_빈_스택을_돌려주어_반복문이_끝난다() {
 		Inventory inventory = openInventory();
-		GrindstoneMenu menu = new GrindstoneMenu(1, inventory);
+		GrindstoneMenu menu = fullGrindstone(inventory);
 		int player = playerStart(menu);
 		for (int index = player; index < player + 36; index++) {
 			menu.getSlot(index).set(new ItemStack(Items.COBBLESTONE, 64));
@@ -138,7 +135,7 @@ class ExpandedQuickMoveFallbackTest {
 	@Test
 	void 옮겼을_때만_원본_사본을_돌려준다() {
 		Inventory inventory = openInventory();
-		GrindstoneMenu menu = new GrindstoneMenu(1, inventory);
+		GrindstoneMenu menu = fullGrindstone(inventory);
 		int extra = extraStart(menu);
 		menu.getSlot(extra).set(new ItemStack(Items.DIAMOND, 3));
 
@@ -153,7 +150,7 @@ class ExpandedQuickMoveFallbackTest {
 	@Test
 	void 갈래에_걸리지_않던_화면들도_추가_칸에서_핫바로_보낸다() {
 		for (Map.Entry<String, Function<Inventory, AbstractContainerMenu>> screen
-				: deadEndScreens().entrySet()) {
+				: hotbarScreens().entrySet()) {
 			// 화면마다 새 인벤토리로 열어 앞 화면이 남긴 물건이 섞이지 않게 한다.
 			ExpandedInventoryManager.clearRuntimeState();
 			AbstractContainerMenu menu = screen.getValue().apply(openInventory());
@@ -174,8 +171,8 @@ class ExpandedQuickMoveFallbackTest {
 	}
 
 	@Test
-	void 공통_뒤처리_전에도_위_세_줄과_같은_갈래로_간다() {
-		for (var factory : deadEndScreens().values()) {
+	void 번호를_바꾸면_위_세_줄과_같은_갈래로_간다() {
+		for (var factory : hotbarScreens().values()) {
 			ExpandedInventoryManager.clearRuntimeState();
 			AbstractContainerMenu menu = factory.apply(openInventory());
 			int extra = extraStart(menu);
@@ -318,7 +315,7 @@ class ExpandedQuickMoveFallbackTest {
 	@Test
 	void 공통_자리는_위_세_줄의_같은_아이템보다_빈_핫바로_보낸다() {
 		for (Map.Entry<String, Function<Inventory, AbstractContainerMenu>> screen
-				: deadEndScreens().entrySet()) {
+				: hotbarScreens().entrySet()) {
 			ExpandedInventoryManager.clearRuntimeState();
 			AbstractContainerMenu menu = screen.getValue().apply(openInventory());
 			String name = screen.getKey();
@@ -339,7 +336,7 @@ class ExpandedQuickMoveFallbackTest {
 	@Test
 	void 공통_자리도_핫바가_가득_차면_제자리에_두고_빈_스택을_돌려준다() {
 		for (Map.Entry<String, Function<Inventory, AbstractContainerMenu>> screen
-				: deadEndScreens().entrySet()) {
+				: hotbarScreens().entrySet()) {
 			ExpandedInventoryManager.clearRuntimeState();
 			AbstractContainerMenu menu = screen.getValue().apply(openInventory());
 			String name = screen.getKey();
@@ -408,7 +405,7 @@ class ExpandedQuickMoveFallbackTest {
 
 			assertEquals(ExpandedMenuLayout.NONE, extraStart(menu), "추가 칸이 붙지 않는다");
 			for (int index = 0; index < menu.slots.size(); index++) {
-				assertFalse(ExpandedQuickMoveFallback.fromExtraSlot(menu, index),
+				assertFalse(ExpandedQuickMoveGuard.fromExtraSlot(menu, index),
 						"확장이 꺼져 있으면 어떤 번호도 우리 칸이 아니다");
 			}
 		} finally {
@@ -420,7 +417,7 @@ class ExpandedQuickMoveFallbackTest {
 	void 팀이_없으면_추가_칸에서_아무것도_나가지_않는다() {
 		ExpandedInventoryManager.extraFor(null).setClientActive(false);
 		Inventory inventory = new Inventory(null, new EntityEquipment());
-		GrindstoneMenu menu = new GrindstoneMenu(1, inventory);
+		GrindstoneMenu menu = fullGrindstone(inventory);
 		int extra = extraStart(menu);
 		menu.getSlot(extra).set(new ItemStack(Items.DIAMOND, 3));
 
@@ -436,13 +433,13 @@ class ExpandedQuickMoveFallbackTest {
 		GrindstoneMenu menu = new GrindstoneMenu(1, inventory);
 		int player = playerStart(menu);
 
-		assertFalse(ExpandedQuickMoveFallback.fromExtraSlot(menu, player));
-		assertFalse(ExpandedQuickMoveFallback.fromExtraSlot(menu, 0));
-		assertFalse(ExpandedQuickMoveFallback.fromExtraSlot(menu, player + 35));
-		assertTrue(ExpandedQuickMoveFallback.fromExtraSlot(menu, extraStart(menu)));
-		assertTrue(ExpandedQuickMoveFallback.fromExtraSlot(
+		assertFalse(ExpandedQuickMoveGuard.fromExtraSlot(menu, player));
+		assertFalse(ExpandedQuickMoveGuard.fromExtraSlot(menu, 0));
+		assertFalse(ExpandedQuickMoveGuard.fromExtraSlot(menu, player + 35));
+		assertTrue(ExpandedQuickMoveGuard.fromExtraSlot(menu, extraStart(menu)));
+		assertTrue(ExpandedQuickMoveGuard.fromExtraSlot(
 				menu, extraStart(menu) + ExpandedInventoryManager.EXTRA_SIZE - 1));
-		assertFalse(ExpandedQuickMoveFallback.fromExtraSlot(
+		assertFalse(ExpandedQuickMoveGuard.fromExtraSlot(
 				menu, extraStart(menu) + ExpandedInventoryManager.EXTRA_SIZE));
 	}
 
@@ -453,7 +450,7 @@ class ExpandedQuickMoveFallbackTest {
 	 * 실행 중에 터진다. 여기서 먼저 터지게 한다.
 	 */
 	@Test
-	void 공통_자리의_대상_서술자가_26_2에_그대로_있다() {
+	void 공통_자리의_대상_서술자가_26_4에_그대로_있다() {
 		assertDoesNotThrow(() -> AbstractContainerMenu.class.getDeclaredMethod(
 						"doClick", int.class, int.class, ContainerInput.class, Player.class),
 				"이 메서드가 사라지면 공통 자리를 붙일 곳이 없다");
@@ -473,7 +470,7 @@ class ExpandedQuickMoveFallbackTest {
 				.filter(name -> name.contains("sharedfate"))
 				.collect(Collectors.toSet());
 
-		assertTrue(merged.stream().anyMatch(name -> name.contains("quickMoveFallback")),
-				"공통 쉬프트 클릭 뒤처리가 병합되어야 한다: " + merged);
+		assertTrue(merged.stream().anyMatch(name -> name.contains("quickMoveGuard")),
+				"추가 칸 쉬프트 클릭 검사가 병합되어야 한다: " + merged);
 	}
 }

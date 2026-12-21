@@ -173,7 +173,7 @@ class AnvilMenuTargetTest {
 	 *
 	 * <p><b>연마석은 이 갈래가 아니다.</b> {@code GrindstoneMenu} 는
 	 * {@code AbstractContainerMenu} 를 직접 물려받으므로 애초에 이 주입에 걸리지 않는다 —
-	 * 그쪽은 {@code ExpandedQuickMoveFallbackMixin} 이 맡는다. 26.2 바이트코드로 확인했다.
+	 * 그쪽은 {@code ExpandedQuickMoveSourceMixin} 이 맡는다. 26.2 바이트코드로 확인했다.
 	 */
 	@Test
 	void 가드가_막는_것은_연마석이_아니라_대장장이_작업대다() {
