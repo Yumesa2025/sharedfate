@@ -10,6 +10,8 @@ import com.sharedfate.sync.VictoryTeamResolver;
 import com.sharedfate.team.TeamManager;
 import java.io.IOException;
 import java.lang.classfile.ClassFile;
+import java.lang.classfile.Instruction;
+import java.lang.classfile.Opcode;
 import java.lang.classfile.instruction.InvokeInstruction;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -90,6 +92,29 @@ class OpsTestCommandTest {
 		assertSame(team, resolved.team());
 		assertNull(resolved.killer());
 		assertEquals(VictoryTeamResolver.Outcome.SOLE_STARTED_TEAM, resolved.outcome());
+	}
+
+	@Test void 승리_판정이_실패하면_경고_로그_전에_돌아간다() throws IOException {
+		try (var input = OpsServer.class.getResourceAsStream("OpsServer.class")) {
+			var code = ClassFile.of().parse(input.readAllBytes()).methods().stream()
+					.filter(m -> m.methodName().equalsString("testClear"))
+					.findFirst().orElseThrow().code().orElseThrow();
+			boolean applied = false;
+			boolean failureReturn = false;
+			for (var element : code) {
+				if (element instanceof InvokeInstruction call) {
+					if (call.name().equalsString("applyVictory")) applied = true;
+					if (call.name().equalsString("warn")) {
+						assertTrue(failureReturn);
+						return;
+					}
+				}
+				if (applied && element instanceof Instruction ins && ins.opcode() == Opcode.ARETURN) {
+					failureReturn = true;
+				}
+			}
+			fail("승리 시험 명령의 경고 로그가 없습니다.");
+		}
 	}
 
 	@Test void 실제_처치와_시험이_같은_승리_처리를_호출한다() throws IOException {
