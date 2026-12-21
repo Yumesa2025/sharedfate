@@ -315,6 +315,7 @@ public final class TrialFireball {
 		// 상자로 후보를 추린 뒤 고리로 다시 거른다. inflate 는 정육면체라 표식 밖에서도 걸린다.
 		for (ServerPlayer nearby : end.getEntitiesOfClass(ServerPlayer.class,
 				new AABB(at, at).inflate(risk.radius()))) {
+			if (com.sharedfate.ops.OpsMode.isObserver(nearby.getUUID())) continue;
 			if (!TrialRisks.insideMark(nearby.position(), at, risk.radius())) {
 				continue;
 			}

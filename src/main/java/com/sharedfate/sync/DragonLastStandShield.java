@@ -1,5 +1,6 @@
 package com.sharedfate.sync;
 
+import com.sharedfate.ops.OpsMode;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -577,7 +578,7 @@ public final class DragonLastStandShield {
 			return;
 		}
 		deflectHeardAt = now;
-		TrialWarning.playEach(level, level.players(), SoundEvents.SHIELD_BLOCK, 1.0F, DEFLECT_PITCH);
+		TrialWarning.playEach(level, OpsMode.participants(level.players()), SoundEvents.SHIELD_BLOCK, 1.0F, DEFLECT_PITCH);
 	}
 
 	// ------------------------------------------------------------------ 매 틱

@@ -1,5 +1,6 @@
 package com.sharedfate.perk;
 
+import com.sharedfate.ops.OpsMode;
 import com.sharedfate.SharedFateMod;
 import com.sharedfate.perk.effect.DiamondSundialEffect;
 import com.sharedfate.perk.effect.FlightCharmEffect;
@@ -58,7 +59,7 @@ public final class PerkItemCooldownDisplay {
 			return;
 		}
 		try {
-			for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			for (ServerPlayer player : OpsMode.participants(server.getPlayerList().getPlayers())) {
 				show(player);
 			}
 		} catch (RuntimeException error) {

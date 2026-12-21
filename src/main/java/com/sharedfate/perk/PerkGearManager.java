@@ -1,5 +1,6 @@
 package com.sharedfate.perk;
 
+import com.sharedfate.ops.OpsMode;
 import net.minecraft.util.Prediction;
 import com.sharedfate.SharedFateMod;
 import com.sharedfate.inventory.ExpandedInventoryManager;
@@ -102,7 +103,7 @@ public final class PerkGearManager {
 
 		// 점검하는 틱에만 모은다. 알림 기록을 걸러 낼 때 쓰고, 그 외의 틱에는 쓸 데가 없다.
 		Set<UUID> online = sweep ? new HashSet<>() : null;
-		for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) {
+		for (ServerPlayer player : List.copyOf(OpsMode.participants(server.getPlayerList().getPlayers()))) {
 			if (online != null) {
 				online.add(player.getUUID());
 			}

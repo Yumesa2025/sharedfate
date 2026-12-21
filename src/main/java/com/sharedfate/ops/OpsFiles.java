@@ -164,16 +164,18 @@ final class OpsFiles {
 		if (!json.has("members") || !json.get("members").isJsonArray())
 			throw new Rejection("parse_error", "members는 배열이어야 합니다.");
 		var array = json.getAsJsonArray("members");
-		if (array.isEmpty() || array.size() > Math.min(3, max))
-			throw new Rejection("member_count", "배정 인원이 허용 범위를 벗어났습니다.");
 		Set<UUID> members = new LinkedHashSet<>();
 		for (var entry : array) {
 			String raw = string(entry);
 			if (raw == null || !raw.matches("(?i)[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"))
 				throw new Rejection("bad_member", "배정 명단에 잘못된 UUID가 있습니다.");
-			if (!members.add(UUID.fromString(raw)))
+			UUID member = UUID.fromString(raw);
+			if (config.isObserver(member)) continue;
+			if (!members.add(member))
 				throw new Rejection("bad_member", "배정 명단에 중복된 UUID가 있습니다.");
 		}
+		if (members.isEmpty() || members.size() > Math.min(3, max))
+			throw new Rejection("member_count", "배정 인원이 허용 범위를 벗어났습니다.");
 		TeamCreationSettings options = defaults;
 		if (json.has("options")) {
 			if (!"2".equals(schema.getAsString()) || !json.get("options").isJsonObject())

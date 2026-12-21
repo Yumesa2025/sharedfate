@@ -1,5 +1,6 @@
 package com.sharedfate.sync;
 
+import com.sharedfate.ops.OpsMode;
 import com.sharedfate.SharedFateMod;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -693,7 +694,7 @@ public final class TrialCrystalRevive {
 	 */
 	private static List<Vec3> bystanders(ServerLevel end) {
 		List<Vec3> standing = new ArrayList<>();
-		for (ServerPlayer player : end.players()) {
+		for (ServerPlayer player : OpsMode.participants(end.players())) {
 			if (player.isSpectator()) {
 				continue;
 			}

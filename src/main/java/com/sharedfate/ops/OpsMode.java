@@ -1,5 +1,10 @@
 package com.sharedfate.ops;
 
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import net.minecraft.server.level.ServerPlayer;
+
 /**
  * 운영(대풍) 모드의 전역 상태.
  * ops 설정(config/sharedfate-ops.json)을 읽는 쪽이 서버 시작 때 채우고, 다른 모듈은 읽기만 한다.
@@ -10,6 +15,17 @@ public final class OpsMode {
 	public static volatile boolean enabled = false;
 	/** 클라이언트 판 문자열을 서버와 정확히 비교해 거절할지. */
 	public static volatile boolean requireExactVersion = false;
+
+	static volatile Set<UUID> observers = Set.of();
+
+	public static boolean isObserver(UUID id) {
+		return enabled && id != null && observers.contains(id);
+	}
+
+	public static List<ServerPlayer> participants(List<ServerPlayer> players) {
+		if (!enabled || observers.isEmpty()) return players;
+		return players.stream().filter(player -> !isObserver(player.getUUID())).toList();
+	}
 
 	private OpsMode() {
 	}

@@ -1,5 +1,6 @@
 package com.sharedfate.command;
 
+import com.sharedfate.ops.OpsMode;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.commands.arguments.IntegerArgument;
@@ -68,8 +69,12 @@ public final class ShareTeamCommand {
 		return false;
 	}
 
+	private static final java.util.function.Predicate<CommandSourceStack> MAY_USE =
+			net.fabricmc.fabric.api.permission.v1.PermissionPredicates.custom(
+					context -> !OpsMode.isObserver(context.uuid()), true);
+
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher, SharedFateConfig config) {
-		var builder = Commands.literal("shareteam")
+		var builder = Commands.literal("shareteam").requires(MAY_USE)
 				.executes(ShareTeamCommand::openScreen)
 				.then(Commands.literal("help").executes(ShareTeamCommand::help))
 				.then(createNode(config))
@@ -96,7 +101,7 @@ public final class ShareTeamCommand {
 							OpsServer.abandon(ctx.getSource().getPlayerOrException(), AbandonAction.CONFIRM)))
 					.then(Commands.literal("yes").executes(yes))
 					.then(Commands.literal("no").executes(no)));
-			dispatcher.register(Commands.literal("포기").executes(ask)
+			dispatcher.register(Commands.literal("포기").requires(MAY_USE).executes(ask)
 					.then(Commands.literal("찬성").executes(yes))
 					.then(Commands.literal("반대").executes(no)));
 		}
@@ -173,7 +178,7 @@ public final class ShareTeamCommand {
 	 * 영어 자판으로 바꿔 치게 하면 안 쓰게 된다.
 	 */
 	private static void registerStorageAlias(CommandDispatcher<CommandSourceStack> dispatcher) {
-		dispatcher.register(Commands.literal("창고").executes(ShareTeamCommand::openStorage));
+		dispatcher.register(Commands.literal("창고").requires(MAY_USE).executes(ShareTeamCommand::openStorage));
 	}
 
 	/** 인벤토리가 꽉 차 못 받은 물건이 쌓이는 팀 창고를 연다. */
@@ -196,7 +201,7 @@ public final class ShareTeamCommand {
 	 */
 	private static void registerAlias(CommandDispatcher<CommandSourceStack> dispatcher,
 			LiteralCommandNode<CommandSourceStack> root) {
-		dispatcher.register(Commands.literal(ALIAS)
+		dispatcher.register(Commands.literal(ALIAS).requires(MAY_USE)
 				.executes(root.getCommand())
 				.redirect(root));
 	}
@@ -505,6 +510,10 @@ public final class ShareTeamCommand {
 		if (!canManage(context.getSource())) return 0;
 		ServerPlayer self = context.getSource().getPlayerOrException();
 		ServerPlayer target = EntityArgument.getPlayer(context, "target");
+		if (OpsMode.isObserver(target.getUUID())) {
+			context.getSource().sendFailure(Component.literal("운영 관전자는 팀에 초대할 수 없습니다."));
+			return 0;
+		}
 		TeamManager manager = manager(context);
 		ShareTeam team = manager.teamOf(self.getUUID());
 
@@ -974,7 +983,7 @@ public final class ShareTeamCommand {
 	 */
 	private static int versionAll(CommandContext<CommandSourceStack> context) {
 		MinecraftServer server = context.getSource().getServer();
-		List<VersionLines.Entry> entries = server.getPlayerList().getPlayers().stream()
+		List<VersionLines.Entry> entries = OpsMode.participants(server.getPlayerList().getPlayers()).stream()
 				.map(player -> new VersionLines.Entry(player.getPlainTextName(),
 						ClientVersionRegistry.versionOf(player.getUUID())))
 				.toList();

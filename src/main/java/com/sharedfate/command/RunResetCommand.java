@@ -100,6 +100,10 @@ public final class RunResetCommand {
 	 */
 	private static int prompt(CommandContext<CommandSourceStack> context) {
 		ServerPlayer self = context.getSource().getPlayer();
+		if (self != null && com.sharedfate.ops.OpsMode.isObserver(self.getUUID())) {
+			context.getSource().sendFailure(Component.literal("운영 관전자는 회차를 초기화할 수 없습니다."));
+			return 0;
+		}
 		if (self == null) {
 			context.getSource().sendFailure(Component.literal(RunResetMessages.playerOnly()));
 			return 0;
@@ -129,6 +133,10 @@ public final class RunResetCommand {
 	/** {@code /yes} · {@code /수락} — 실제로 지운다. 되돌릴 수 없다. */
 	private static int confirm(CommandContext<CommandSourceStack> context) {
 		ServerPlayer self = context.getSource().getPlayer();
+		if (self != null && com.sharedfate.ops.OpsMode.isObserver(self.getUUID())) {
+			context.getSource().sendFailure(Component.literal("운영 관전자는 회차를 초기화할 수 없습니다."));
+			return 0;
+		}
 		if (self == null) {
 			context.getSource().sendFailure(Component.literal(RunResetMessages.playerOnly()));
 			return 0;

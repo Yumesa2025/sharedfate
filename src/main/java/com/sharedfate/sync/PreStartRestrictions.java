@@ -1,5 +1,6 @@
 package com.sharedfate.sync;
 
+import com.sharedfate.ops.OpsMode;
 import com.sharedfate.SharedFateMod;
 import com.sharedfate.perk.PerkWorldRules;
 import com.sharedfate.team.ShareTeam;
@@ -418,7 +419,7 @@ public final class PreStartRestrictions {
 		//
 		// 팀에 든 사람은 ① 이 이미 처리했다. 여기서 또 건드리면 공유 값과 개인 값을 서로 다른
 		// 자리에서 쓰게 되어 어느 쪽이 이겼는지 알 수 없어진다 — 그래서 팀이 있으면 건너뛴다.
-		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+		for (ServerPlayer player : OpsMode.participants(server.getPlayerList().getPlayers())) {
 			if (TeamLookup.stateOf(player.getUUID()) != null) {
 				continue;
 			}

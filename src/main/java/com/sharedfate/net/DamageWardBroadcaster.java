@@ -1,5 +1,6 @@
 package com.sharedfate.net;
 
+import com.sharedfate.ops.OpsMode;
 import com.sharedfate.perk.DamageWardTracker;
 import com.sharedfate.perk.Perk;
 import com.sharedfate.perk.PerkBlessingSet;
@@ -59,7 +60,7 @@ public final class DamageWardBroadcaster {
 		scanCooldown = 0;
 
 		Set<UUID> online = new HashSet<>();
-		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+		for (ServerPlayer player : OpsMode.participants(server.getPlayerList().getPlayers())) {
 			online.add(player.getUUID());
 			send(player, statusOf(player));
 		}

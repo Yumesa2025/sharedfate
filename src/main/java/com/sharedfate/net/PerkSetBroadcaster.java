@@ -1,5 +1,6 @@
 package com.sharedfate.net;
 
+import com.sharedfate.ops.OpsMode;
 import com.sharedfate.perk.Perk;
 import com.sharedfate.perk.PerkRegistry;
 import com.sharedfate.perk.PerkSetEffects;
@@ -74,7 +75,7 @@ public final class PerkSetBroadcaster {
 		scanCooldown = 0;
 
 		Set<UUID> online = new HashSet<>();
-		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+		for (ServerPlayer player : OpsMode.participants(server.getPlayerList().getPlayers())) {
 			UUID playerId = player.getUUID();
 			online.add(playerId);
 			PerkSetSyncPayload now = of(player);

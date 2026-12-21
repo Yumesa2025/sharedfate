@@ -80,6 +80,7 @@ public final class OpsServer {
 			throw new IllegalStateException("운영 설정을 읽을 수 없습니다.", e);
 		}
 		OpsMode.requireExactVersion = config.enabled && config.requireExactVersion;
+		OpsMode.observers = config.observerIds;
 		OpsMode.enabled = config.enabled;
 		if (!config.enabled) return;
 		if (config.testCommands) {
@@ -103,6 +104,9 @@ public final class OpsServer {
 		ServerPlayerEvents.JOIN.register(player -> {
 			if (active != null) active.join(player);
 		});
+		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, player, alive) -> {
+			if (active != null && OpsMode.isObserver(player.getUUID())) player.setGameMode(GameType.SPECTATOR);
+		});
 		ServerPlayerEvents.LEAVE.register(player -> {
 			if (active != null) active.leave(player);
 		});
@@ -116,6 +120,7 @@ public final class OpsServer {
 		});
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			OpsMode.enabled = false;
+			OpsMode.observers = Set.of();
 			OpsMode.requireExactVersion = false;
 		});
 	}
@@ -202,7 +207,7 @@ public final class OpsServer {
 			}
 		}
 		if (run.result != null && !run.waitForCelebration(VictoryCelebration.isRunning(),
-				server.getPlayerList().getPlayers().isEmpty())) finish(now);
+				OpsMode.participants(server.getPlayerList().getPlayers()).isEmpty())) finish(now);
 		if (!halted && run != null && now >= nextSave) save();
 		if (run != null && run.result == null && !warned && now >= nextPoll) {
 			if (files.hasPending()) {
@@ -394,7 +399,27 @@ public final class OpsServer {
 		ServerPlayNetworking.send(player, new AbandonPayload(running() && run.started.contains(player.getUUID())));
 	}
 
+	private void spectate(ServerPlayer player) {
+		player.setGameMode(GameType.SPECTATOR);
+		if (sent) {
+			ServerPlayNetworking.send(player, new ConnectPayload(config.liveServerName));
+			return;
+		}
+		if (running()) {
+			for (UUID id : run.started) {
+				ServerPlayer target = server.getPlayerList().getPlayer(id);
+				if (target != null && player.teleportTo(target.level(), target.getX() + 1, target.getY(),
+						target.getZ(), Set.of(), target.getYRot(), target.getXRot(), true)) return;
+			}
+		}
+		SpawnReturn.send(server, player, "운영자 관전");
+	}
+
 	private void join(ServerPlayer player) {
+		if (OpsMode.isObserver(player.getUUID())) {
+			spectate(player);
+			return;
+		}
 		sendParticipant(player);
 		UUID id = player.getUUID();
 		if (!initialized || run == null || ending || !run.assignment.members().contains(id)) {
@@ -633,7 +658,8 @@ public final class OpsServer {
 			publishStatus(now);
 			return;
 		}
-		if (run.result.returnPlayers()) {
+		if (sent || run.result.returnPlayers(server.getPlayerList().getPlayers().stream()
+				.anyMatch(player -> OpsMode.isObserver(player.getUUID())))) {
 			if (!sent) {
 				returnPlayers();
 				timers.sent();

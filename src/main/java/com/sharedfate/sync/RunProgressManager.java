@@ -1,5 +1,6 @@
 package com.sharedfate.sync;
 
+import com.sharedfate.ops.OpsMode;
 import com.sharedfate.SharedFateMod;
 import com.sharedfate.ops.OpsServer;
 import com.sharedfate.team.ShareTeam;
@@ -206,7 +207,7 @@ public final class RunProgressManager {
 		} else if (killer != null) {
 			audience.add(killer.getUUID());
 		} else {
-			for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			for (ServerPlayer player : OpsMode.participants(server.getPlayerList().getPlayers())) {
 				audience.add(player.getUUID());
 			}
 		}

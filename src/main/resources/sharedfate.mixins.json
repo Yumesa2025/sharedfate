@@ -101,6 +101,7 @@
     "ShovelSwordAnvilMixin",
     "ShovelSwordSweepMixin"
   ],
+  "server": ["OpsWhitelistMixin"],
   "injectors": {
     "defaultRequire": 1
   }

@@ -1,5 +1,6 @@
 package com.sharedfate.perk;
 
+import com.sharedfate.ops.OpsMode;
 import com.sharedfate.perk.effect.*;
 import com.sharedfate.recipe.ShieldRecipes;
 import com.sharedfate.team.TeamLookup;
@@ -72,7 +73,7 @@ public final class PerkShieldCombat {
 			// 1초에 한 번 접속한 사람의 가방을 훑어 고친다. 고친 칸은 바닐라 슬롯 동기화가 다음
 			// 틱에 클라이언트로 보내고, 들고 막는 중이어도 LocalPlayer 가 새 물건으로 갈아 쥔다.
 			if (now % LEGACY_SHIELD_SCAN_TICKS == 0) {
-				for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+				for (ServerPlayer player : OpsMode.participants(server.getPlayerList().getPlayers())) {
 					fixLegacyDiamondShields(player);
 				}
 			}
