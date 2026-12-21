@@ -18,7 +18,7 @@ public final class ExpandedInventoryManager {
 	 * 추가 칸이 <b>가질 수 있는 최대</b> 개수. 메뉴에 실제로 만들어지는 칸 수이기도 하다.
 	 *
 	 * <p>이 값은 팀마다 달라지지 않는다. 달라지는 것은 {@link #unlockedFor 해금된 개수}이고,
-	 * 잠긴 칸은 지우는 것이 아니라 화면 밖({@link #HIDDEN_Y})으로 치우고 물건을 못 넣게 막는다.
+	 * 잠긴 칸은 지우는 것이 아니라 비활성화하고 물건을 못 넣게 막는다.
 	 * 메뉴의 칸 수 자체가 팀마다 다르면 바닐라의 칸 동기화가 어긋나기 때문이다.
 	 */
 	public static final int EXTRA_SIZE = 27;
@@ -76,9 +76,6 @@ public final class ExpandedInventoryManager {
 	public static int hotbarOffsetFor(int unlocked) {
 		return HOTBAR_OFFSET + panelHeightFor(unlocked);
 	}
-
-	/** 숨긴 칸을 치워 두는 y. 화면 밖이라 그려지지도, 눌리지도 않는다. */
-	public static final int HIDDEN_Y = -1000;
 
 	private static final Map<Player, ExpandedInventoryContainer> PLAYER_CONTAINERS =
 			Collections.synchronizedMap(new IdentityHashMap<>());
@@ -204,7 +201,7 @@ public final class ExpandedInventoryManager {
 	 * <p>추가 칸은 인벤토리 세 줄 <b>바로 아래</b>로 들어가고 핫바가 그만큼 내려간다.
 	 * 그래서 여섯 줄이 끊김 없이 이어져 보이고, 창 안쪽이라 바닐라 칸과 똑같이 눌린다.
 	 *
-	 * <p>팀에 속하지 않으면 추가 칸을 화면 밖({@link #HIDDEN_Y})으로 치우고 핫바를
+	 * <p>팀에 속하지 않으면 추가 칸을 비활성화하고 핫바를
 	 * 바닐라 자리로 되돌린다.
 	 */
 	public static void updateMenuLayout(AbstractContainerMenu menu, boolean expandedActive,
@@ -227,13 +224,13 @@ public final class ExpandedInventoryManager {
 			((SlotAccessor) (Object) menu.getSlot(playerStart + EXTRA_SIZE + column))
 					.sharedfate$setY(hotbarY);
 		}
+		// 26.4는 비활성 칸까지 묶음 경계에 넣는다. 창 위로 치우면 단추 클릭을 가로챈다.
+		// 잠긴 줄은 마지막 열린 줄에 포갠다. 같은 높이에서 해금 수가 바뀌어도
+		// 위젯 좌표는 그대로이고 SlotWidget이 매번 isActive로 표시 여부를 판정한다.
+		int rows = rowsFor(open);
 		for (int extraIndex = 0; extraIndex < EXTRA_SIZE; extraIndex++) {
-			// 잠긴 칸은 화면 밖으로 치운다. 지우는 것이 아니라 숨기는 것이라 메뉴의 칸 수는
-			// 언제나 같다 — 팀마다 칸 수가 다르면 바닐라의 칸 동기화가 어긋난다.
-			int y = extraIndex < open
-					? inventoryTop + EXTRA_TOP_OFFSET_FIXED
-							+ (extraIndex / EXTRA_COLUMNS) * SLOT_PITCH
-					: HIDDEN_Y;
+			int y = rows == 0 ? inventoryTop : inventoryTop + EXTRA_TOP_OFFSET_FIXED
+					+ Math.min(extraIndex / EXTRA_COLUMNS, rows - 1) * SLOT_PITCH;
 			((SlotAccessor) (Object) menu.getSlot(extraStart + extraIndex)).sharedfate$setY(y);
 		}
 	}

@@ -4,6 +4,16 @@ import com.sharedfate.SharedFateMod;
 import com.sharedfate.TestBootstrap;
 import com.sharedfate.config.SharedFateConfig;
 import com.sharedfate.inventory.ExpandedInventoryManager;
+import com.sharedfate.inventory.ExpandedMenuLayout;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.crafting.RecipeManager;
+import net.minecraft.world.inventory.AnvilMenu;
+import net.minecraft.world.inventory.BeaconMenu;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.inventory.FurnaceMenu;
+import net.minecraft.world.inventory.InventoryMenu;
+import java.awt.Rectangle;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityEquipment;
@@ -396,6 +406,86 @@ class EnchantmentDiamondCostTest {
 	}
 
 	// --------------------------------------------------------------- 도구
+
+	private static final class MenuLevel extends ServerLevel {
+		RecipeManager recipes;
+
+		private MenuLevel() {
+			super(null, null, null, null, null, null, null, false);
+		}
+
+		@Override
+		public RecipeManager recipeAccess() {
+			return recipes;
+		}
+	}
+
+	@Test
+	void 팀_밖_칸_경계() throws Exception { checkBounds(false, 0); }
+
+	@Test
+	void 해금_0칸_경계() throws Exception { checkBounds(true, 0); }
+
+	@Test
+	void 해금_18칸_경계() throws Exception { checkBounds(true, 18); }
+
+	@Test
+	void 해금_27칸_경계() throws Exception { checkBounds(true, 27); }
+
+	private static void checkBounds(boolean active, int open) throws Exception {
+		Player player = hollowPlayer(false);
+		MenuLevel level = (MenuLevel) unsafe().allocateInstance(MenuLevel.class);
+		level.recipes = (RecipeManager) unsafe().allocateInstance(RecipeManager.class);
+		setField(RecipeManager.class, level.recipes, "propertySets", java.util.Map.of());
+		setField(Entity.class, player, "level", level);
+		Inventory inv = player.getInventory();
+		ExpandedInventoryManager.extraFor(player).setClientActive(active);
+		ExpandedInventoryManager.setClientUnlockedSlots(open);
+		for (var menu : List.<AbstractContainerMenu>of(new EnchantmentMenu(1, inv),
+				new AnvilMenu(2, inv), new CraftingMenu(3, inv), new FurnaceMenu(4, inv),
+				ChestMenu.threeRows(5, inv), new InventoryMenu(inv, true, player), new BeaconMenu(6, inv))) {
+			ExpandedInventoryManager.updateMenuLayout(menu, active, open);
+			var layout = (ExpandedMenuLayout) menu;
+			String name = menu.getClass().getSimpleName();
+			// 위젯 테두리는 칸 그림보다 한 픽셀 위에서 시작한다.
+			int top = layout.sharedfate$inventoryTopY() - 1;
+			for (boolean activeOnly : new boolean[]{true, false}) {
+				var bounds = menu.slots.stream().filter(s -> !activeOnly || s.isActive())
+						.collect(Collectors.toMap(Slot::getSection,
+								s -> new Rectangle(s.x - 1, s.y - 1, 18, 18), Rectangle::union));
+				Rectangle inventory = bounds.get(Slot.Section.INVENTORY);
+				if (menu instanceof EnchantmentMenu) {
+					assertFalse(inventory.intersects(60, 14, 108, 19 * 3), inventory.toString());
+				}
+				assertEquals(top, inventory.y, name);
+			}
+			for (int i = 0; i < 27; i++) {
+				Slot slot = menu.getSlot(layout.sharedfate$extraSlotStart() + i);
+				assertEquals(i < open, slot.isActive(), name);
+				assertEquals(i < open, slot.mayPlace(new ItemStack(Items.DIAMOND)), name);
+			}
+		}
+	}
+
+	@Test
+	void 해금_18칸에서_핫바_검과_재료를_쉬프트_클릭한다() throws Exception {
+		Player player = hollowPlayer(false);
+		ExpandedInventoryManager.extraFor(player).setClientActive(true);
+		ExpandedInventoryManager.setClientUnlockedSlots(18);
+		var menu = new EnchantmentMenu(1, player.getInventory());
+		ExpandedInventoryManager.updateMenuLayout(menu, true, 18);
+		menu.getSlot(29).set(new ItemStack(Items.IRON_SWORD));
+		menu.getSlot(30).set(new ItemStack(Items.LAPIS_LAZULI, 3));
+		menu.getSlot(31).set(new ItemStack(Items.DIAMOND, 10));
+		for (int i = 29; i <= 31; i++) {
+			menu.quickMoveStack(player, i);
+			assertFalse(menu.getSlot(i).hasItem());
+		}
+		assertTrue(menu.getSlot(0).getItem().is(Items.IRON_SWORD));
+		assertEquals(3, menu.getSlot(1).getItem().getCount());
+		assertEquals(10, EnchantmentDiamondCost.countIn(menu));
+		for (int i = 56; i < 65; i++) assertFalse(menu.getSlot(i).hasItem());
+	}
 
 	private static EnchantmentMenu readyMenu(Player player, int lapis) {
 		EnchantmentMenu menu = new EnchantmentMenu(1, player.getInventory());
