@@ -138,6 +138,19 @@ public final class ExpandedInventoryManager {
 		return clientUnlockedSlots;
 	}
 
+	/**
+	 * 부활·차원 이동으로 로컬 플레이어가 교체되면 새 가방에는 아직 팀 표시가 없다.
+	 * 다음 팀 패킷이나 창 열기 전까지 같은 사람의 마지막 팀 표시만 참조한다.
+	 * 탄약 자체는 반드시 새 가방에서 찾는다.
+	 */
+	public static boolean activeForProjectiles(Player player) {
+		if (!(player instanceof ServerPlayer) && clientPlayer != null
+				&& clientPlayer.getUUID().equals(player.getUUID())) {
+			return extraFor(clientPlayer).active();
+		}
+		return extraFor(player).active();
+	}
+
 	public static ExpandedInventoryContainer extraFor(Player player) {
 		return PLAYER_CONTAINERS.computeIfAbsent(player, ExpandedInventoryContainer::new);
 	}
