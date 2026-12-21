@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <h2>왜 중요한가</h2>
  *
  * <p>추가 27칸은 언제나 만들어져 있고 팀이 연 만큼만(기본 18칸) 화면에 보인다. 잠긴 칸은
- * 화면 밖({@link ExpandedInventoryManager#HIDDEN_Y})에 있어 <b>물건이 들어가면 사라진 것처럼
+ * 비활성 상태라 <b>물건이 들어가면 사라진 것처럼
  * 보이고 꺼낼 수도 없다.</b>
  *
  * <p>추가 칸에 물건을 넣는 길이 넷인데 <b>한도가 서로 달랐다.</b>

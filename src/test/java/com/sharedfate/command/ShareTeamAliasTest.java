@@ -9,6 +9,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
 import net.minecraft.network.chat.Component;
 import net.minecraft.commands.CommandSource;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
@@ -45,6 +46,33 @@ class ShareTeamAliasTest {
 	void setUp() {
 		dispatcher = new CommandDispatcher<>();
 		ShareTeamCommand.register(dispatcher, new SharedFateConfig());
+	}
+
+	@Test
+	void 일반과_운영_모두_초기화와_증강_시험은_권한_2부터_파싱한다() {
+		boolean previous = OpsMode.enabled;
+		try {
+			for (boolean ops : new boolean[]{false, true}) {
+				OpsMode.enabled = ops;
+				setUp();
+				for (var level : new LevelBasedPermissionSet[]{LevelBasedPermissionSet.ALL,
+						LevelBasedPermissionSet.MODERATOR, LevelBasedPermissionSet.GAMEMASTER}) {
+					var source = new CommandSourceStack(CommandSource.NULL, Vec3.ZERO, Vec2.ZERO,
+							null, level, Component.literal("시험"), null);
+					boolean allowed = level == LevelBasedPermissionSet.GAMEMASTER;
+					for (String node : new String[]{"reset", "perktest", "yes", "수락"}) {
+						assertEquals(allowed, dispatcher.getRoot().getChild("shareteam")
+								.getChild(node).canUse(source), node);
+					}
+					for (String command : new String[]{"shareteam reset", "shareteam perktest clear confirm",
+							"st perktest status", "yes", "수락"}) {
+						assertEquals(allowed, !dispatcher.parse(command, source).getReader().canRead(), command);
+					}
+				}
+			}
+		} finally {
+			OpsMode.enabled = previous;
+		}
 	}
 
 	@Test

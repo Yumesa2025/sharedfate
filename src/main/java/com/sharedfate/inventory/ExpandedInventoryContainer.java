@@ -117,7 +117,7 @@ public final class ExpandedInventoryContainer implements Container, StackedConte
 	 * 조합법 책과 자동 채우기가 「무엇을 얼마나 가졌는가」를 셀 때 지나는 자리.
 	 *
 	 * <h2>열린 칸까지만 센다</h2>
-	 * <p>잠긴 칸은 화면 밖({@link ExpandedInventoryManager#HIDDEN_Y})이라 꺼낼 수 없고,
+	 * <p>잠긴 칸은 비활성 상태라 꺼낼 수 없고,
 	 * 꺼내는 쪽({@link ExpandedRecipeFill#findIngredient})도 열린 칸까지만 본다. 세는 범위가
 	 * 더 넓으면 <b>조합법이 흰색으로 떠 있는데 눌러도 안 채워진다.</b>
 	 *
@@ -159,8 +159,8 @@ public final class ExpandedInventoryContainer implements Container, StackedConte
 	 * 지금 물건을 <b>받을 수 있는</b> 칸의 개수.
 	 *
 	 * <p>칸은 언제나 {@link ExpandedInventoryManager#EXTRA_SIZE} 개가 만들어져 있고 팀이 연
-	 * 만큼만 화면에 보인다. 잠긴 칸은 화면 밖({@link ExpandedInventoryManager#HIDDEN_Y})에
-	 * 있으므로 <b>물건이 들어가면 사라진 것처럼 보인다.</b>
+	 * 만큼만 화면에 보인다. 잠긴 칸은 보이지 않으므로
+	 * <b>물건이 들어가면 사라진 것처럼 보인다.</b>
 	 *
 	 * <h2>{@code Slot.mayPlace} 만으로는 모자란다</h2>
 	 * <p>{@link ExpandedInventorySlot#mayPlace} 가 막는 것은 창에서 손으로 옮기는 길뿐이다. 바닥의

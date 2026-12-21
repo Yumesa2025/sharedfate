@@ -9,8 +9,8 @@ import net.minecraft.world.item.ItemStack;
  *
  * <h2>⚠ 잠긴 칸 판정을 이 클래스가 들고 있어야 한다</h2>
  *
- * <p>추가 칸은 언제나 27개가 만들어져 있고 팀이 연 만큼만 보인다. 잠긴 칸은 화면
- * 밖({@link ExpandedInventoryManager#HIDDEN_Y})으로 치우는데, <b>쉬프트 클릭은 좌표를 보지 않고
+ * <p>추가 칸은 언제나 27개가 만들어져 있고 팀이 연 만큼만 보인다. 잠긴 칸은
+ * 비활성화한다. <b>쉬프트 클릭은 좌표를 보지 않고
  * 목적지를 고르므로</b> 숨기는 것만으로는 물건이 들어가는 것을 막지 못한다.
  *
  * <p>그 막이가 예전에는 {@code Slot.mayPlace} 에 주입하는 믹스인이었는데, <b>이 클래스가
@@ -37,7 +37,7 @@ public final class ExpandedInventorySlot extends Slot implements SelfPaintedSlot
 
 	@Override
 	public boolean mayPlace(ItemStack stack) {
-		return extra.active() && !locked();
+		return isActive();
 	}
 
 	/** 이 칸이 아직 안 열렸는가. 열린 칸 수는 팀의 증강과 「물건이 든 마지막 칸」이 정한다. */
@@ -52,6 +52,6 @@ public final class ExpandedInventorySlot extends Slot implements SelfPaintedSlot
 
 	@Override
 	public boolean isActive() {
-		return extra.active();
+		return extra.active() && !locked();
 	}
 }

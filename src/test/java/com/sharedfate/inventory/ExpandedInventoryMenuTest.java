@@ -612,7 +612,7 @@ class ExpandedInventoryMenuTest {
 		for (int extraIndex = 0; extraIndex < ExpandedInventoryManager.EXTRA_SIZE; extraIndex++) {
 			Slot slot = menu.getSlot(63 + extraIndex);
 			assertFalse(slot.isActive(), "팀이 없으면 추가 칸은 꺼져 있어야 한다");
-			assertEquals(ExpandedInventoryManager.HIDDEN_Y, slot.y);
+			assertEquals(inventoryTop, slot.y);
 		}
 	}
 
