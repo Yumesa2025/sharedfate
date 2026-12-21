@@ -34,55 +34,59 @@ class OpsFilesTest {
 
 	@Test void observerRequiresOpsModeAndListedId() {
 		var saved = OpsMode.observers;
+		var assigned = OpsMode.assigned;
 		boolean enabled = OpsMode.enabled;
 		try {
 			OpsMode.observers = Set.of(A);
+			OpsMode.assigned = Set.of();
 			OpsMode.enabled = false;
 			assertFalse(OpsMode.isObserver(A));
 			OpsMode.enabled = true;
 			assertTrue(OpsMode.isObserver(A));
 			assertFalse(OpsMode.isObserver(B));
+			OpsMode.assigned = Set.of(A);
+			assertFalse(OpsMode.isObserver(A));
 		} finally {
 			OpsMode.observers = saved;
+			OpsMode.assigned = assigned;
 			OpsMode.enabled = enabled;
 		}
 	}
 
 	@Test void observerConfig() throws IOException {
-		assertFalse(OpsConfig.load(root).isObserver(A));
+		assertFalse(OpsConfig.load(root).observerIds.contains(A));
 		var path = root.resolve("config/sharedfate-ops.json");
 		Files.writeString(path, """
 				{"enabled":true,"observers":[]}
 				""");
-		assertFalse(OpsConfig.load(root).isObserver(A));
+		assertFalse(OpsConfig.load(root).observerIds.contains(A));
 		Files.writeString(path, """
 				{"enabled":true,"observers":["bad","1-2-3-4-5","%s",null,123]}
 				""".formatted(A));
 		var config = OpsConfig.load(root);
-		assertTrue(config.isObserver(A));
-		assertFalse(config.isObserver(B));
-		config.enabled = false;
-		assertFalse(config.isObserver(A));
+		assertTrue(config.observerIds.contains(A));
+		assertFalse(config.observerIds.contains(B));
 	}
 
-	@Test void observerExcludedFromAssignmentVoteAndResult() throws IOException {
+	@Test void assignedObserverParticipatesInVoteAndResult() throws IOException {
 		Files.writeString(root.resolve("config/sharedfate-ops.json"), """
 				{"enabled":true,"observers":["%s"]}
 				""".formatted(A));
 		files = new OpsFiles(root, OpsConfig.load(root), 28);
 		Files.writeString(files.inbox.resolve("a.json"), valid("a", 0).toString());
-		var assignment = files.poll(NOW, 1, true);
-		assertEquals(List.of(B), assignment.members());
+		var assignment = files.poll(NOW, 2, true);
+		assertEquals(List.of(A, B), assignment.members());
 		var run = files.newRun(assignment, 1, NOW);
 		run.start(Map.of(A, "Observer", B, "Player"), NOW);
-		assertEquals(List.of(B), run.started);
-		assertFalse(OpsServer.canAbandon(run, A));
+		assertEquals(List.of(A, B), run.started);
+		assertTrue(OpsServer.canAbandon(run, A));
 		assertTrue(OpsServer.canAbandon(run, B));
 		var status = OpsRun.status(run, false, "s", "v", NOW, true, files.runOptions);
-		assertEquals(List.of(B), status.members());
+		assertEquals(List.of(A, B), status.members());
+		run.depart(A, NOW);
 		run.depart(B, NOW);
 		run.finish("s", "v", "abandoned", NOW, null, 0, null, List.of());
-		assertFalse(OpsConfig.JSON.toJson(run.result).contains(A.toString()));
+		assertTrue(OpsConfig.JSON.toJson(run.result).contains(A.toString()));
 		assertFalse(run.result.returnPlayers());
 		assertTrue(run.result.returnPlayers(true));
 	}

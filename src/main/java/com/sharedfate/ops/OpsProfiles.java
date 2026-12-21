@@ -12,9 +12,9 @@ import java.util.*;
 /** 라이브가 교체하는 파일을 읽기만 한다. 빈 결과는 바닐라 표시를 뜻한다. */
 final class OpsProfiles {
 	private final Path path;
-	private final Set<String> warnings = new HashSet<>();
+	private final Set<String> warnings = java.util.concurrent.ConcurrentHashMap.newKeySet();
 	private FileTime modified;
-	private JsonObject players;
+	private volatile Map<String, Profile> players;
 
 	OpsProfiles(Path path) {
 		this.path = path;
@@ -28,18 +28,26 @@ final class OpsProfiles {
 		try {
 			FileTime time = Files.getLastModifiedTime(path);
 			if (!force && time.equals(modified)) return;
-			modified = time;
-			players = null;
-			var root = OpsConfig.JSON.fromJson(Files.readString(path), JsonObject.class);
-			if (root == null || !root.has("schema_version") || !"1".equals(root.get("schema_version").toString())) {
+			var root = Objects.requireNonNull(OpsConfig.JSON.fromJson(Files.readString(path), JsonObject.class));
+			if (!"1".equals(Objects.requireNonNull(root.get("schema_version")).toString())) {
+				players = null;
+				modified = time;
 				warn("지원하지 않는 schema_version");
 				return;
 			}
-			players = Objects.requireNonNull(root.getAsJsonObject("players"));
-		} catch (IOException | RuntimeException e) {
+			var next = new HashMap<String, Profile>();
+			for (var entry : root.getAsJsonObject("players").entrySet()) {
+				next.put(entry.getKey(), Profile.parse(entry.getValue().getAsJsonObject()));
+			}
+			players = Map.copyOf(next);
+			modified = time;
+		} catch (NoSuchFileException e) {
 			players = null;
 			modified = null;
-			warn(e instanceof NoSuchFileException ? "파일 없음" : "읽기 실패: " + e.getClass().getSimpleName());
+			warn("파일 없음");
+		} catch (IOException | RuntimeException e) {
+			modified = null;
+			warn("읽기 실패: " + e.getClass().getSimpleName());
 		}
 	}
 
@@ -51,28 +59,38 @@ final class OpsProfiles {
 		return text.isBlank() ? fallback : text;
 	}
 
-	Component display(UUID id, String vanilla) {
-		if (players == null) return null;
-		try {
-			JsonObject entry = players.getAsJsonObject(id.toString());
-			if (entry == null) {
-				warn("항목 없음: " + id);
-				return null;
-			}
-			String name = string(entry, "nickname", string(entry, "name", vanilla));
+	private static int color(JsonObject object, String key) {
+		var value = object.get(key);
+		String hex = value != null && value.isJsonPrimitive() ? value.getAsString() : "";
+		return hex.matches("#[0-9a-fA-F]{6}") ? Integer.parseInt(hex.substring(1), 16) : 0xFFFFFF;
+	}
+
+	record Profile(String nickname, String title, int titleColor, int chatColor) {
+		static Profile parse(JsonObject entry) {
+			String name = string(entry, "nickname", string(entry, "name", ""));
 			var title = entry.get("title");
-			if (title == null || title.isJsonNull()) return Component.literal(name).withColor(0xFFFFFF);
-			var object = title.getAsJsonObject();
-			String text = string(object, "text", "");
-			if (text.isEmpty()) return Component.literal(name).withColor(0xFFFFFF);
-			var color = object.get("color");
-			String hex = color != null && color.isJsonPrimitive() ? color.getAsString() : "";
-			int rgb = hex.matches("#[0-9a-fA-F]{6}") ? Integer.parseInt(hex.substring(1), 16) : 0xFFFFFF;
-			return Component.literal("<" + text + ">").withColor(rgb)
-					.append(Component.literal(" " + name).withColor(0xFFFFFF));
-		} catch (RuntimeException e) {
-			warn("잘못된 항목: " + id);
-			return null;
+			var object = title == null || title.isJsonNull() ? new JsonObject() : title.getAsJsonObject();
+			return new Profile(name, string(object, "text", ""), color(object, "color"), color(entry, "chat_color"));
 		}
+
+		Component name(String vanilla, boolean withTitle, int rgb) {
+			String text = nickname.isEmpty() ? vanilla : nickname;
+			if (!withTitle || title.isEmpty()) return Component.literal(text).withColor(rgb);
+			return Component.literal("<" + title + ">").withColor(titleColor)
+					.append(Component.literal(" " + text).withColor(rgb));
+		}
+	}
+
+	Profile lookup(UUID id) {
+		var snapshot = players;
+		if (snapshot == null) return null;
+		var profile = snapshot.get(id.toString());
+		if (profile == null) warn("항목 없음: " + id);
+		return profile;
+	}
+
+	Component display(UUID id, String vanilla) {
+		var profile = lookup(id);
+		return profile == null ? null : profile.name(vanilla, true, 0xFFFFFF);
 	}
 }

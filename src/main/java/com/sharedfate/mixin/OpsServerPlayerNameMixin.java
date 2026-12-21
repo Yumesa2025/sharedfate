@@ -13,7 +13,7 @@ public abstract class OpsServerPlayerNameMixin {
 	@Inject(method = "getTabListDisplayName", at = @At("HEAD"), cancellable = true)
 	private void sharedfate$tabName(CallbackInfoReturnable<Component> info) {
 		if ((Object) this instanceof ServerPlayer player) {
-			Component name = OpsNameTags.display(player);
+			Component name = OpsNameTags.tab(player);
 			if (name != null) info.setReturnValue(name);
 		}
 	}

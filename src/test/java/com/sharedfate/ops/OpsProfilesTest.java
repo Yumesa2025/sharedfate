@@ -1,6 +1,10 @@
 package com.sharedfate.ops;
 
 import com.sharedfate.TestBootstrap;
+import net.minecraft.core.Holder;
+import net.minecraft.network.chat.*;
+import net.minecraft.world.phys.Vec3;
+import java.util.Optional;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -45,13 +49,55 @@ class OpsProfilesTest {
 		assertNull(profiles.display(id, "Steve"));
 	}
 
-	@Test void invalidReplacementsClearOldName() throws Exception {
-		for (String bad : new String[]{"{", "{\"schema_version\":2,\"players\":{}}", "null"}) {
-			write("{\"nickname\":\"대굴\"}");
+	@Test void brokenReplacementKeepsPreviousName() throws Exception {
+		write("{\"nickname\":\"대굴\"}");
+		for (String bad : new String[]{"{", "null", "{}", "{\"schema_version\":1,\"players\":[]}",
+				"{\"schema_version\":1,\"players\":{\"bad\":{\"nickname\":42}}}"}) {
 			Files.writeString(file, bad);
 			profiles.reload(true);
-			assertNull(profiles.display(id, "Steve"));
+			assertEquals("대굴", profiles.display(id, "Steve").getString());
 		}
+	}
+
+	@Test void unsupportedSchemaClearsName() throws Exception {
+		write("{\"nickname\":\"대굴\"}");
+		Files.writeString(file, "{\"schema_version\":2,\"players\":{}}");
+		profiles.reload(true);
+		assertNull(profiles.display(id, "Steve"));
+	}
+
+	@Test void chatBindingAndTab() throws Exception {
+		write("""
+				{"nickname":"대굴","title":{"text":"대풍","color":"#8FE1BB"},"chat_color":"#123ABC"}
+				""");
+		var format = ChatTypeDecoration.withSender("<%s> %s");
+		var original = new ChatType.Bound(Holder.direct(new ChatType(format, format)),
+				Component.literal("Steve"), Optional.of(Component.literal("target")));
+		assertSame(original, OpsNameTags.bind(null, "Steve", original));
+		var profile = profiles.lookup(id);
+		var tab = profile.name("Steve", false, 0xFFFFFF);
+		assertEquals("대굴", tab.getString());
+		assertEquals(0xFFFFFF, tab.getStyle().getColor().getValue());
+		var bound = OpsNameTags.bind(profile, "Steve", original);
+		assertEquals("<대풍> 대굴: 안녕", bound.decorate(Component.literal("안녕")).getString());
+		assertEquals(0x8FE1BB, bound.name().getStyle().getColor().getValue());
+		assertEquals(0x123ABC, bound.name().getSiblings().getFirst().getStyle().getColor().getValue());
+		assertEquals(0xBCC6CD, bound.name().getSiblings().getLast().getStyle().getColor().getValue());
+		assertEquals(original.targetName(), bound.targetName());
+		assertSame(format, bound.chatType().value().narration());
+		for (String entry : new String[]{"{}", "{\"chat_color\":\"bad\"}"}) {
+			write(entry);
+			assertEquals(0xFFFFFF, profiles.lookup(id).chatColor());
+		}
+	}
+
+	@Test void tagMovementIncludesHeight() {
+		var pos = new Vec3(1, 2, 3);
+		assertTrue(OpsNameTags.moved(null, pos));
+		assertFalse(OpsNameTags.moved(pos, pos));
+		assertFalse(OpsNameTags.moved(pos, pos.add(0.001, 0, 0)));
+		assertTrue(OpsNameTags.moved(pos, pos.add(0.02, 0, 0)));
+		assertTrue(OpsNameTags.moved(pos, pos.add(0, -0.3, 0)));
 	}
 
 	@Test void missingPlayer() throws Exception {
