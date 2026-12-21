@@ -85,6 +85,7 @@ public final class OpsServer {
 		if (config.testCommands) {
 			SharedFateMod.LOGGER.warn("[OPS] 운영 시험 명령이 켜져 있습니다. 실제 운영에서는 끄십시오");
 		}
+		OpsNameTags.register(loader.getGameDir(), config.profilesFile);
 		ConnectPayload.register();
 		registerCombat();
 		ServerLifecycleEvents.SERVER_STARTING.register(server -> active = new OpsServer(server, config));
@@ -371,7 +372,7 @@ public final class OpsServer {
 		}
 		var online = ops.run.started.stream().filter(member -> !ops.run.left.containsKey(member)
 				&& ops.server.getPlayerList().getPlayer(member) != null).toList();
-		var change = ops.vote.command(id, player.getPlainTextName(), action, online, ops.elapsed(), ops::sendVote);
+		var change = ops.vote.command(id, OpsNameTags.plain(player), action, online, ops.elapsed(), ops::sendVote);
 		if (change == OpsAbandonVote.Change.PASSED)
 			ops.decide("abandoned", ops.clock.millis(), new OpsRun.End(ops.vote.proposer(), null),
 					false, ops.vote.result());

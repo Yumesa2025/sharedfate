@@ -1,5 +1,7 @@
 package com.sharedfate.perk;
 
+import com.sharedfate.ops.OpsNameTags;
+
 import com.sharedfate.SharedFateMod;
 import com.sharedfate.ops.OpsMode;
 import com.sharedfate.ops.OpsServer;
@@ -519,11 +521,11 @@ public final class PerkManager {
 
 		RandomSource random = server.overworld().getRandom();
 		commit(server, manager, team, state, perk,
-				player.getGameProfile().name() + "님이 " + gradeAndName(perk) + " 을(를) 골랐습니다.",
+				OpsNameTags.plain(player) + "님이 " + gradeAndName(perk) + " 을(를) 골랐습니다.",
 				player.getUUID(), random);
 		// 선택이 끝났으니 시간을 다시 흐르게 하고 팀 전원의 창을 닫는다.
 		PerkChoiceSession.onChoiceApplied(server, team.teamId(), milestone,
-				perk.id(), player.getGameProfile().name());
+				perk.id(), OpsNameTags.plain(player));
 	}
 
 	/**
@@ -628,7 +630,7 @@ public final class PerkManager {
 		PerkChoiceSession.onRerolled(server, team.teamId(), milestone);
 		broadcastSync(server, team, state);
 		broadcast(server, team, Component.literal(
-				"[증강] " + player.getGameProfile().name() + "님이 후보를 다시 뽑았습니다. 남은 횟수 "
+				"[증강] " + OpsNameTags.plain(player) + "님이 후보를 다시 뽑았습니다. 남은 횟수 "
 						+ state.rerollsRemaining + "회."));
 	}
 
@@ -1212,7 +1214,7 @@ public final class PerkManager {
 			return;
 		}
 		ServerPlayer picked = server.getPlayerList().getPlayer(chooser);
-		String name = picked == null ? "팀원" : picked.getGameProfile().name();
+		String name = picked == null ? "팀원" : OpsNameTags.plain(picked);
 		broadcast(server, team, Component.literal(
 				"[증강] " + offer.milestone() + "렙 " + offerGradeLabel(offer) + " 선택권이 "
 						+ name + "님에게 넘어갔습니다."));
@@ -1267,7 +1269,7 @@ public final class PerkManager {
 			if (chooser.isPresent()) {
 				ServerPlayer picked = server.getPlayerList().getPlayer(chooser.get());
 				if (picked != null) {
-					chooserName = picked.getGameProfile().name();
+					chooserName = OpsNameTags.plain(picked);
 				}
 			}
 		}

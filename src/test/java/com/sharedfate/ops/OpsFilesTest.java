@@ -72,7 +72,8 @@ class OpsFilesTest {
 		OpsConfig.load(root);
 		assertFalse(OpsConfig.voiceGroupsEnabled());
 		assertFalse(config.testCommands);
-		assertEquals(15, OpsConfig.JSON.toJsonTree(config).getAsJsonObject().size());
+		assertNull(config.profilesFile);
+		assertEquals(16, OpsConfig.JSON.toJsonTree(config).getAsJsonObject().size());
 		assertEquals(root.resolve("daepoong/assign"), files.inbox);
 		assertEquals(root.resolve("daepoong/results"), files.results);
 		assertEquals(root.resolve("daepoong/status.json"), files.status);
