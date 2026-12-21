@@ -115,14 +115,18 @@ class ExpandedProjectileTest {
 		SharedFateMod.config = previous;
 	}
 
+	private boolean loadCrossbow(ItemStack weapon) throws Exception {
+		var load = CrossbowItem.class.getDeclaredMethod("tryLoadProjectiles", LivingEntity.class, ItemStack.class);
+		load.setAccessible(true);
+		return (boolean) load.invoke(null, player, weapon);
+	}
+
 	private void fire(ItemStack weapon, Item item, int remaining) throws Exception {
 		var ammo = new ItemStack(item, 2);
 		state.extraItems.set(17, ammo);
 		assertSame(ammo, player.getProjectile(weapon));
 		if (weapon.is(Items.CROSSBOW)) {
-			var load = CrossbowItem.class.getDeclaredMethod("tryLoadProjectiles", LivingEntity.class, ItemStack.class);
-			load.setAccessible(true);
-			assertEquals(true, load.invoke(null, player, weapon));
+			assertTrue(loadCrossbow(weapon));
 		} else {
 			var draw = ProjectileWeaponItem.class.getDeclaredMethod("draw", ItemStack.class, ItemStack.class, LivingEntity.class);
 			draw.setAccessible(true);
@@ -143,10 +147,8 @@ class ExpandedProjectileTest {
 		});
 		state.extraItems.set(17, new ItemStack(Items.SPECTRAL_ARROW, 2));
 		menu.broadcastChanges();
-		var load = CrossbowItem.class.getDeclaredMethod("tryLoadProjectiles", LivingEntity.class, ItemStack.class);
-		load.setAccessible(true);
 		for (int i = 0; i < 2; i++) {
-			assertEquals(true, load.invoke(null, player, new ItemStack(Items.CROSSBOW)));
+			assertTrue(loadCrossbow(new ItemStack(Items.CROSSBOW)));
 			menu.broadcastChanges();
 		}
 		assertEquals(List.of(2, 1, 0), counts);
@@ -161,9 +163,24 @@ class ExpandedProjectileTest {
 		}
 	}
 
-	@Test void 폭죽은_석궁만_쓴다() throws Exception {
-		fire(new ItemStack(Items.CROSSBOW), Items.FIREWORK_ROCKET, 1);
-		assertTrue(player.getProjectile(new ItemStack(Items.BOW)).isEmpty());
+	@Test void 석궁은_기본_칸과_추가_칸의_폭죽을_장전하지_않는다() throws Exception {
+		var rockets = new ItemStack(Items.FIREWORK_ROCKET, 2);
+		player.getInventory().setItem(35, rockets);
+		assertFalse(loadCrossbow(new ItemStack(Items.CROSSBOW)));
+		player.getInventory().setItem(35, ItemStack.EMPTY);
+		state.extraItems.set(17, rockets);
+		assertFalse(loadCrossbow(new ItemStack(Items.CROSSBOW)));
+		assertEquals(2, rockets.getCount());
+	}
+
+	@Test void 석궁은_주손과_보조손의_폭죽을_장전한다() throws Exception {
+		for (int slot : List.of(0, 40)) {
+			var rockets = new ItemStack(Items.FIREWORK_ROCKET, 2);
+			player.getInventory().setItem(slot, rockets);
+			assertTrue(loadCrossbow(new ItemStack(Items.CROSSBOW)));
+			assertEquals(1, rockets.getCount());
+			player.getInventory().setItem(slot, ItemStack.EMPTY);
+		}
 	}
 
 	@Test void 창작은_추가_칸의_분광_화살을_보존한다() throws Exception {

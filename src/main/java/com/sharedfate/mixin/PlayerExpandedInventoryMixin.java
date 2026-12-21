@@ -31,8 +31,8 @@ public abstract class PlayerExpandedInventoryMixin {
 			return;
 		}
 
-		// 석궁의 일반 가방 조건은 화살만 허용한다. 손의 조건에는 폭죽도 들어 있다.
-		Predicate<ItemStack> predicate = projectileWeapon.getSupportedHeldProjectiles();
+		// 추가 칸도 기본 가방과 같다. 석궁 폭죽은 손에 들었을 때만 장전한다.
+		Predicate<ItemStack> predicate = projectileWeapon.getAllSupportedProjectiles();
 		ExpandedInventoryContainer extra = ExpandedInventoryManager.extraFor(player);
 		int open = ExpandedInventoryManager.unlockedFor(player);
 		for (int slot = 0; slot < open; slot++) {
