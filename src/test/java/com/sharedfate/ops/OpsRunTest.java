@@ -96,7 +96,7 @@ class OpsRunTest {
 	@Test void 취소_결과는_명시적으로_빈값을_쓴다() {
 		run.finish("s", "v", "cancelled", 90000, null, 0, null, List.of());
 		JsonObject json = OpsConfig.JSON.toJsonTree(run.result).getAsJsonObject();
-		assertEquals(22, json.size());
+		assertEquals(23, json.size());
 		assertFalse(run.result.counted());
 		for (String key : List.of("sharedfate_run_number", "started_at", "ended_by", "world_seed", "duration_ms"))
 			assertTrue(json.get(key).isJsonNull());
@@ -156,6 +156,9 @@ class OpsRunTest {
 					if (started) attempt.start(Map.of(a, "Steve"), 1000);
 					attempt.finish("s", "v", outcome, 3000, null, 1, 42L, List.of());
 					assertEquals(counted, attempt.result.counted(), outcome);
+					var test = OpsConfig.JSON.toJsonTree(attempt.result).getAsJsonObject().get("test");
+					assertTrue(test.getAsJsonPrimitive().isBoolean(), outcome);
+					assertFalse(test.getAsBoolean(), outcome);
 					assertEquals(started, attempt.result.resetWorld(), outcome);
 					assertEquals(started ? 12 : null, attempt.result.sharedfate_run_number(), outcome);
 				});
@@ -178,6 +181,8 @@ class OpsRunTest {
 		run.start(Map.of(a, "Steve"), 1000);
 		run.finish("s", "v", "clear", 2000, new OpsRun.End(a, null), 7, 42L, List.of());
 		run.left.put(a, 12000L);
+		assertFalse(run.result.test());
+		assertTrue(run.result.counted());
 		assertTrue(run.result.dragon_killed());
 		assertNull(run.result.ended_by().cause());
 		assertFalse(run.waitForCelebration(true, true));

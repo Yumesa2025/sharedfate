@@ -458,14 +458,14 @@ public final class OpsServer {
 		String error = testClearError(active == null ? null : active.run, RunProgressManager.isVictory(), killer);
 		if (error != null) return error;
 		var resolved = resolveTestClear(TeamManager.get(server), killer);
-		if (!RunProgressManager.applyVictory(server, resolved)) return "아직 시작하지 않은 팀입니다.";
+		if (!RunProgressManager.applyVictory(server, resolved, true)) return "아직 시작하지 않은 팀입니다.";
 		SharedFateMod.LOGGER.warn("[OPS] 시험 명령으로 clear 판정 run={} killer={}", active.run.id(), killer);
 		return null;
 	}
 
-	public static void clear(UUID killer) {
+	public static void clear(UUID killer, boolean test) {
 		if (active != null && active.running())
-			active.decide("clear", active.clock.millis(), new OpsRun.End(killer, null));
+			active.decide("clear", active.clock.millis(), new OpsRun.End(killer, null), test);
 	}
 
 	/** 전원 이탈이나 재시작에 대비해 마지막 배정을 즉시 저장한다. */
@@ -486,6 +486,10 @@ public final class OpsServer {
 	}
 
 	private void decide(String outcome, long end, OpsRun.End by) {
+		decide(outcome, end, by, false);
+	}
+
+	private void decide(String outcome, long end, OpsRun.End by, boolean test) {
 		observe();
 		TeamState state = state();
 		List<OpsRun.Perk> perks = new ArrayList<>();
@@ -493,7 +497,7 @@ public final class OpsServer {
 			perks.add(resultPerk(run, id));
 		}
 		run.finish(config.instance, version, outcome, end, by, state == null ? 0 : state.xpLevel,
-				server.overworld().getSeed(), perks);
+				server.overworld().getSeed(), perks, test);
 		persist();
 	}
 

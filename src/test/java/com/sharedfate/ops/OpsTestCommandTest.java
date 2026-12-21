@@ -74,14 +74,34 @@ class OpsTestCommandTest {
 		assertTrue(OpsServer.testClearError(run, true, player).contains("이미"));
 	}
 
-	@Test void 지정한_처치자가_집계되는_승리_결과에_남는다() {
+	@Test void 시험_승리는_처치자를_기록하고_집계하지_않는다() {
 		run.start(Map.of(player, "A"), 1);
 		assertNull(OpsServer.testClearError(run, false, player));
 		var resolved = OpsServer.resolveTestClear(new TeamManager(), player);
-		run.finish("s", "v", "clear", 2, new OpsRun.End(resolved.killer(), null), 0, 1L, List.of());
+		run.finish("s", "v", "clear", 2, new OpsRun.End(resolved.killer(), null), 0, 1L, List.of(), true);
 		assertEquals("clear", run.result.outcome());
-		assertTrue(run.result.counted());
+		assertTrue(run.result.test());
+		assertFalse(run.result.counted());
+		assertTrue(run.result.dragon_killed());
+		assertTrue(run.waitForCelebration(true, false));
+		assertTrue(run.result.resetWorld());
 		assertEquals(new OpsRun.End(player, null), run.result.ended_by());
+	}
+
+	@Test void 결과_발행_전_재시작해도_시험_승리는_집계하지_않는다(@TempDir Path root) throws IOException {
+		run.start(Map.of(player, "A"), 1);
+		run.finish("s", "v", "clear", 2, new OpsRun.End(null, null), 0, 1L, List.of(), true);
+		Path checkpoint = root.resolve("sharedfate-ops-state.json");
+		OpsFiles.write(checkpoint, run, false);
+		var restored = OpsConfig.JSON.fromJson(Files.readString(checkpoint), OpsRun.class);
+		assertEquals(run.result, restored.result);
+		Path result = root.resolve(restored.id() + ".json");
+		OpsFiles.write(result, restored.result, true);
+		var json = com.google.gson.JsonParser.parseString(Files.readString(result)).getAsJsonObject();
+		assertTrue(json.get("test").getAsBoolean());
+		assertFalse(json.get("counted").getAsBoolean());
+		assertEquals("clear", json.get("outcome").getAsString());
+		assertTrue(json.get("dragon_killed").getAsBoolean());
 	}
 
 	@Test void 처치자를_생략하면_시작한_한_팀만_고른다() {
