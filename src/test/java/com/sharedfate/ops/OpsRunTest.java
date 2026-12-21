@@ -96,7 +96,8 @@ class OpsRunTest {
 	@Test void 취소_결과는_명시적으로_빈값을_쓴다() {
 		run.finish("s", "v", "cancelled", 90000, null, 0, null, List.of());
 		JsonObject json = OpsConfig.JSON.toJsonTree(run.result).getAsJsonObject();
-		assertEquals(23, json.size());
+		assertEquals(24, json.size());
+		assertTrue(json.get("abandon").isJsonNull());
 		assertFalse(run.result.counted());
 		for (String key : List.of("sharedfate_run_number", "started_at", "ended_by", "world_seed", "duration_ms"))
 			assertTrue(json.get(key).isJsonNull());

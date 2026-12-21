@@ -2,6 +2,7 @@ package com.sharedfate.ops;
 
 import com.sharedfate.SharedFateMod;
 import com.sharedfate.net.ClientVersionRegistry;
+import com.sharedfate.net.AbandonPayload;
 import com.sharedfate.perk.PerkRegistry;
 import com.sharedfate.perk.effect.HolderEffect;
 import com.sharedfate.sync.*;
@@ -40,6 +41,7 @@ public final class OpsServer {
 			Thread.ofPlatform().daemon().name("SharedFate-ops").factory());
 	private OpsTimers timers;
 	private OpsRun run;
+	private final OpsAbandonVote vote = new OpsAbandonVote();
 	private OpsPregenerator pregenerator;
 	private final long origin = System.nanoTime();
 	private final OpsRetry retry = new OpsRetry();
@@ -121,6 +123,7 @@ public final class OpsServer {
 		long now = elapsed();
 		if (halted) return;
 		try {
+			if (vote.active()) updateVote(vote.expire(now));
 			if (retry.blocked(now)) {
 				if (initialized && !statusPending && now >= nextStatus) publishStatus(now);
 				return;
@@ -297,6 +300,7 @@ public final class OpsServer {
 			if (!ops.run.started.contains(id)) TeamManager.get(ops.server).removeMember(id);
 		}
 		ops.observe();
+		ops.syncVote(false);
 		ops.numberPending = true;
 		OpsEvents.fireRunStarted(ops.server, ops.run.id(), ops.run.started);
 		try {
@@ -319,7 +323,49 @@ public final class OpsServer {
 		numberPending = false;
 	}
 
+	public static void abandon(ServerPlayer player, AbandonPayload.Request request) {
+		OpsServer ops = active;
+		UUID id = player.getUUID();
+		if (ops == null || !ops.running() || !ops.run.started.contains(id)
+				|| ops.run.left.containsKey(id) || ops.server.getPlayerList().getPlayer(id) != player) return;
+		long now = ops.elapsed();
+		ops.updateVote(ops.vote.expire(now));
+		if (request.id() == 0) {
+			var online = ops.run.started.stream().filter(member -> !ops.run.left.containsKey(member)
+					&& ops.server.getPlayerList().getPlayer(member) != null).toList();
+			ops.updateVote(ops.vote.propose(id, online, now));
+		} else ops.updateVote(ops.vote.cast(id, request.id(), request.support(), now));
+	}
+
+	private void updateVote(OpsAbandonVote.Change change) {
+		switch (change) {
+			case IGNORED -> {}
+			case UPDATED -> syncVote(false);
+			case REJECTED -> syncVote(true);
+			case PASSED -> decide("abandoned", clock.millis(), new OpsRun.End(vote.proposer(), null),
+					false, vote.result());
+		}
+	}
+
+	private void syncVote(boolean rejected) {
+		for (UUID id : run.started) {
+			ServerPlayer player = server.getPlayerList().getPlayer(id);
+			if (player == null || run.left.containsKey(id)) continue;
+			sendVote(player);
+			if (rejected) player.sendSystemMessage(Component.literal("도전 포기 투표가 부결되었습니다."));
+		}
+	}
+
+	private void sendVote(ServerPlayer player) {
+		boolean member = running() && run.started.contains(player.getUUID());
+		boolean open = member && vote.active();
+		ServerPlayNetworking.send(player, new AbandonPayload(member, open ? vote.id() : 0,
+				open ? run.names.get(vote.proposer()) : "", open ? vote.remaining(elapsed()) : 0,
+				open ? vote.count() : 0, open ? vote.needed() : 0, open && vote.canVote(player.getUUID())));
+	}
+
 	private void join(ServerPlayer player) {
+		sendVote(player);
 		UUID id = player.getUUID();
 		if (!initialized || run == null || ending || !run.assignment.members().contains(id)) {
 			if (server.getPlayerList().isOp(new NameAndId(player.getGameProfile())))
@@ -350,6 +396,10 @@ public final class OpsServer {
 	private void leave(ServerPlayer player) {
 		if (!running() || !run.started.contains(player.getUUID())) return;
 		run.depart(player.getUUID(), clock.millis());
+		if (vote.active()) {
+			vote.leave(player.getUUID());
+			syncVote(false);
+		}
 		if (run.left.keySet().containsAll(run.started)) timers.empty();
 		persist();
 	}
@@ -500,6 +550,10 @@ public final class OpsServer {
 	}
 
 	private void decide(String outcome, long end, OpsRun.End by, boolean test) {
+		decide(outcome, end, by, test, null);
+	}
+
+	private void decide(String outcome, long end, OpsRun.End by, boolean test, OpsRun.Abandon abandon) {
 		observe();
 		TeamState state = state();
 		List<OpsRun.Perk> perks = new ArrayList<>();
@@ -507,8 +561,10 @@ public final class OpsServer {
 			perks.add(resultPerk(run, id));
 		}
 		run.finish(config.instance, version, outcome, end, by, state == null ? 0 : state.xpLevel,
-				server.overworld().getSeed(), perks, test);
+				server.overworld().getSeed(), perks, test, abandon);
 		persist();
+		vote.close();
+		syncVote(false);
 	}
 
 	private Path resultPath() {
@@ -535,7 +591,7 @@ public final class OpsServer {
 			publishStatus(now);
 			return;
 		}
-		if (!run.result.outcome().equals("abandoned")) {
+		if (run.result.returnPlayers()) {
 			if (!sent) {
 				returnPlayers();
 				timers.sent();

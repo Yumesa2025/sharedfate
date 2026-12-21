@@ -334,7 +334,8 @@ public final class SharedFateNetworking {
 	//     싶지 않다」고 해서 옛 클라이언트는 접속 단계에서 막는다.
 	//     ⚠ 서버와 클라이언트 jar 을 **둘 다** 바꿔야 한다.
 	// 43 — 설정 단계에서 판을 주고받고 팀 잠금 여부를 따로 보낸다.
-	public static final int PROTOCOL_VERSION = 43;
+	// 44 — 운영 회차 참가 여부와 도전 포기 투표를 주고받는다.
+	public static final int PROTOCOL_VERSION = 44;
 
 	private SharedFateNetworking() {
 	}
@@ -398,6 +399,11 @@ public final class SharedFateNetworking {
 				ClientVersionPayload.TYPE, ClientVersionPayload.CODEC);
 		PayloadTypeRegistry.clientboundConfiguration().register(HandshakePayload.TYPE, HandshakePayload.CODEC);
 		PayloadTypeRegistry.clientboundConfiguration().register(TeamLockPayload.TYPE, TeamLockPayload.CODEC);
+
+		PayloadTypeRegistry.clientboundPlay().register(AbandonPayload.TYPE, AbandonPayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(AbandonPayload.Request.TYPE, AbandonPayload.Request.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(AbandonPayload.Request.TYPE,
+				(payload, context) -> com.sharedfate.ops.OpsServer.abandon(context.player(), payload));
 
 		ServerPlayNetworking.registerGlobalReceiver(SelectedSlotC2SPayload.TYPE,
 				(payload, context) -> TeamBroadcaster.reportSelectedSlot(
