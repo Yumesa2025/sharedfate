@@ -17,7 +17,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.NameAndId;
@@ -57,7 +56,7 @@ public final class OpsServer {
 		return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - origin);
 	}
 
-	private boolean initialized, ending, published, sent, halted;
+	private boolean initialized, ending, published, halted;
 	private record Hit(long order, String cause) {}
 	private long hitOrder, confirmedOrder;
 	private final Map<UUID, Hit> pendingSources = new HashMap<>();
@@ -115,7 +114,14 @@ public final class OpsServer {
 			if (active != null) {
 				active.heartbeat.shutdownNow();
 				if (active.pregenerator != null) active.pregenerator.stop();
-				active.persist();
+				// 이미 정지 중이면 Connect와 두 대기를 생략하고 halt를 다시 부르지 않는다.
+				if (frozen() && !active.halted) {
+					try {
+						active.complete(true);
+					} catch (IOException | RuntimeException e) {
+						SharedFateMod.LOGGER.error("정지 중 회차 종료 처리 실패", e);
+					}
+				} else active.persist();
 				active = null;
 			}
 		});
@@ -414,7 +420,7 @@ public final class OpsServer {
 
 	private void spectate(ServerPlayer player) {
 		player.setGameMode(GameType.SPECTATOR);
-		if (sent) {
+		if (timers != null && timers.connected()) {
 			ServerPlayNetworking.send(player, new ConnectPayload(config.liveServerName));
 			return;
 		}
@@ -429,6 +435,10 @@ public final class OpsServer {
 	}
 
 	private void join(ServerPlayer player) {
+		if (frozen()) {
+			player.connection.disconnect(Component.literal("이미 끝난 게임입니다."));
+			return;
+		}
 		if (OpsMode.isObserver(player.getUUID())) {
 			spectate(player);
 			return;
@@ -485,6 +495,11 @@ public final class OpsServer {
 		OpsRun run = active == null ? null : active.run;
 		return run != null && run.result != null && run.result.dragon_killed()
 				? run.result.duration_ms() : null;
+	}
+
+	public static boolean frozen() {
+		return active != null && active.published && active.run != null && active.run.result != null
+				&& active.run.result.grace() && active.config.endGraceSeconds > 0;
 	}
 
 	public static boolean decided() {
@@ -671,33 +686,67 @@ public final class OpsServer {
 			publishStatus(now);
 			return;
 		}
-		if (sent || run.result.returnPlayers(server.getPlayerList().getPlayers().stream()
-				.anyMatch(player -> OpsMode.isObserver(player.getUUID())))) {
-			if (!sent) {
-				returnPlayers();
-				timers.sent();
-				sent = true;
-			}
-			if (!timers.canStop(server.getPlayerList().getPlayers().isEmpty())) return;
-		}
-		files.done(run.id());
-		WorldResetCoordinator.finishOps(server, run.id());
+		complete(false);
+	}
+
+	private void complete(boolean stopping) throws IOException {
+		var players = server.getPlayerList().getPlayers();
+		if (!finishPublished(files, run.result, timers, server.getServerDirectory(), server.getWorldPath(LevelResource.ROOT),
+				stopping, players.stream().anyMatch(player -> OpsMode.isObserver(player.getUUID())),
+				players.isEmpty(), this::countdown, this::returnPlayers)) return;
+		if (!stopping) WorldResetCoordinator.haltOps(server);
 		halted = true;
+	}
+
+	static boolean finishPublished(OpsFiles files, OpsRun.Result result, OpsTimers timers, Path root, Path world,
+			boolean stopping, boolean observer, boolean empty, java.util.function.IntConsumer countdown,
+			Runnable connect) throws IOException {
+		if (!stopping && !timers.readyToFinish(result, observer, empty, countdown, connect)) return false;
+		files.done(result.run_id());
+		WorldResetCoordinator.writeOpsMarker(root, world, result.run_id());
+		return true;
+	}
+
+	private ServerPlayer revive(ServerPlayer player) {
+		if (!player.isDeadOrDying()) return player;
+		var connection = player.connection;
+		connection.player = server.getPlayerList().respawn(player, false, Entity.RemovalReason.KILLED);
+		connection.resetPosition();
+		return connection.player;
+	}
+
+	private void countdown(int seconds) {
+		if (seconds == config.endGraceSeconds) {
+			com.sharedfate.perk.PerkChoiceSession.tick(server);
+			RunProgressManager.hideBossBar();
+			for (var player : List.copyOf(server.getPlayerList().getPlayers())) {
+				if (!run.started.contains(player.getUUID())) continue;
+				var level = player.level();
+				var pos = player.position();
+				float yaw = player.getYRot(), pitch = player.getXRot();
+				var spectator = revive(player);
+				spectator.setGameMode(GameType.SPECTATOR);
+				if (spectator != player)
+					spectator.teleportTo(level, pos.x, pos.y, pos.z, Set.of(), yaw, pitch, true);
+			}
+		}
+		var title = Component.literal(run.result.dragon_killed() ? "승리!" : "게임 오버");
+		var remaining = Component.literal(seconds + "초 뒤 라이브로 돌아갑니다");
+		for (var player : server.getPlayerList().getPlayers()) {
+			if (!run.started.contains(player.getUUID())) continue;
+			TitleMessenger.showTitle(player, title, remaining, 0, 30, 0);
+			TitleMessenger.showActionBar(player, remaining);
+		}
 	}
 
 	private void returnPlayers() {
 		var list = server.getPlayerList();
-		for (var player : List.copyOf(list.getPlayers())) {
-			if (player.isDeadOrDying()) {
-				var connection = player.connection;
-				connection.player = list.respawn(player, false, Entity.RemovalReason.KILLED);
-				connection.resetPosition();
+		for (var player : List.copyOf(list.getPlayers())) revive(player);
+		TitleMessenger.showTitle(list.getPlayers(), Component.literal("라이브로 돌아갑니다"), null, 0, 60, 10);
+		for (var player : list.getPlayers()) {
+			if (timers.inGrace() && run.started.contains(player.getUUID())) {
+				TitleMessenger.showActionBar(player, Component.empty());
 			}
-		}
-		for (var player : list.getPlayers()) {
-			player.connection.send(new ClientboundSetTitleTextPacket(Component.literal("라이브로 돌아갑니다")));
-		}
-		for (var player : list.getPlayers()) {
 			ServerPlayNetworking.send(player, new ConnectPayload(config.liveServerName));
 		}
 	}

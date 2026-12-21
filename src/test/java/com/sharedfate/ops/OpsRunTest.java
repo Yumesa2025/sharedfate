@@ -50,6 +50,18 @@ class OpsRunTest {
 		assertTrue(timers.canStop(false));
 	}
 
+	@Test void 유예_중_모두_나가면_유예만_마치고_복귀_대기는_생략한다() {
+		long[] time = {0};
+		var timers = new OpsTimers(() -> time[0], new OpsConfig());
+		run.start(Map.of(a, "Steve"), 1000);
+		run.finish("s", "v", "wipe", 3000, null, 0, null, List.of());
+		assertFalse(timers.readyToFinish(run.result, false, false, n -> assertEquals(10, n), () -> fail()));
+		time[0] = 9_999_999_999L;
+		assertFalse(timers.readyToFinish(run.result, false, true, n -> assertEquals(1, n), () -> fail()));
+		time[0]++;
+		assertTrue(timers.readyToFinish(run.result, false, true, n -> fail(), () -> {}));
+	}
+
 	@Test void 상태별_화이트리스트() {
 		for (boolean ready : List.of(true, false)) {
 			var empty = OpsRun.status(null, false, "s", "v", 0, ready, table);

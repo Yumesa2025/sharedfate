@@ -58,6 +58,13 @@ public class SharedFateMod implements ModInitializer {
 		return Identifier.fromNamespaceAndPath(MOD_ID, path);
 	}
 
+	// 운영 회차가 끝나면 게임 틱만 멈춘다. 복귀·종료를 맡는 OpsServer는 계속 돈다.
+	private static void runTick(ServerTickEvents.EndTick tick) {
+		ServerTickEvents.END_SERVER_TICK.register(server -> {
+			if (!com.sharedfate.ops.OpsServer.frozen()) tick.onEndTick(server);
+		});
+	}
+
 	@Override
 	public void onInitialize() {
 		config = SharedFateConfig.loadOrCreate(
@@ -122,9 +129,9 @@ public class SharedFateMod implements ModInitializer {
 		ServerLifecycleEvents.SERVER_STOPPING.register(
 				com.sharedfate.sync.TrialNightHost::onServerStopping);
 		ServerEntityEvents.ENTITY_LOAD.register(com.sharedfate.sync.TrialNightHost::onEntityLoad);
-		ServerTickEvents.END_SERVER_TICK.register(com.sharedfate.sync.TrialNightHost::sweepStrays);
+		runTick(com.sharedfate.sync.TrialNightHost::sweepStrays);
 		// 무기 세트 3단계 「한 번 더」 — 0.2초 뒤의 두 번째 타격.
-		ServerTickEvents.END_SERVER_TICK.register(com.sharedfate.perk.PerkFollowUpStrike::tick);
+		runTick(com.sharedfate.perk.PerkFollowUpStrike::tick);
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			com.sharedfate.perk.PerkFollowUpStrike.clear();
 			TeamLookup.setServer(null);
@@ -176,16 +183,16 @@ public class SharedFateMod implements ModInitializer {
 			EffectSync.reset();
 			com.sharedfate.storage.TeamStorage.reset();
 		});
-		ServerTickEvents.END_SERVER_TICK.register(server -> TeamManager.get(server).markDirtyIfActive());
+		runTick(server -> TeamManager.get(server).markDirtyIfActive());
 		// 창고에 새로 들어온 것이 있으면 팀 전원에게 알린다. 물건이 창고로 가는 길이 열 곳이
 		// 넘는데 모두 「넣고 되돌려 보고 남는다」 모양이라, 부르는 곳마다 달지 않고 늘어난
 		// 것을 여기 한 곳에서 본다.
-		ServerTickEvents.END_SERVER_TICK.register(com.sharedfate.storage.TeamStorage::tick);
+		runTick(com.sharedfate.storage.TeamStorage::tick);
 		// 엔드 전투. 엔드에 사람이 없으면 첫 줄에서 빠져나가므로 평소에는 비용이 없다.
-		ServerTickEvents.END_SERVER_TICK.register(
+		runTick(
 				com.sharedfate.sync.DragonTrialManager::tick);
 		ServerPlayerEvents.JOIN.register(player -> {
-			if (com.sharedfate.ops.OpsMode.isObserver(player.getUUID())) return;
+			if (com.sharedfate.ops.OpsServer.frozen() || com.sharedfate.ops.OpsMode.isObserver(player.getUUID())) return;
 			com.sharedfate.perk.PerkFlightCharm.onPlayerJoin(player);
 			PerkCompassTargets.onArrival(player);
 			TeamManager manager = TeamManager.get(player.level().getServer());
@@ -216,7 +223,7 @@ public class SharedFateMod implements ModInitializer {
 			com.sharedfate.command.PerkTestCommand.warnOnJoin(player);
 		});
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
-			if (com.sharedfate.ops.OpsMode.isObserver(newPlayer.getUUID())) return;
+			if (com.sharedfate.ops.OpsServer.frozen() || com.sharedfate.ops.OpsMode.isObserver(newPlayer.getUUID())) return;
 			com.sharedfate.perk.PerkFlightCharm.onRespawn(oldPlayer, newPlayer);
 			StatMirror.forget(oldPlayer.getUUID());
 			MaxHealthAttribute.refresh(newPlayer, config.sharedMaxHealth);
@@ -232,7 +239,7 @@ public class SharedFateMod implements ModInitializer {
 			PerkManager.refreshPlayer(newPlayer);
 		});
 		ServerPlayerEvents.LEAVE.register(player -> {
-			if (com.sharedfate.ops.OpsMode.isObserver(player.getUUID())) return;
+			if (com.sharedfate.ops.OpsServer.frozen() || com.sharedfate.ops.OpsMode.isObserver(player.getUUID())) return;
 			// 저장되기 전에 비행 허가를 걷어내야 영구 비행이 안 남는다.
 			com.sharedfate.perk.PerkFlightCharm.onPlayerLeave(player);
 			var state = TeamLookup.stateOf(player.getUUID());
@@ -322,88 +329,88 @@ public class SharedFateMod implements ModInitializer {
 		net.fabricmc.fabric.api.event.player.ItemEvents.USE_ON.register(
 				com.sharedfate.sync.TrialDryWorld::onUseItemOn);
 		EffectSync.register();
-		ServerTickEvents.END_SERVER_TICK.register(EffectSync::tick);
-		ServerTickEvents.END_SERVER_TICK.register(StatMirror::tick);
+		runTick(EffectSync::tick);
+		runTick(StatMirror::tick);
 		// 회차 시작 전에만 걸리는 제한들. 허기 되돌리기는 반드시 StatMirror 다음이어야 한다 —
 		// 자연 소모로 줄어든 값을 StatMirror 가 팀 상태에 적어 넣은 뒤에 되돌려야 같은 틱 안에서
 		// 맞춰진다. 앞에 두면 한 틱 늦게 따라가며 허기 막대가 미세하게 떨린다.
-		ServerTickEvents.END_SERVER_TICK.register(
+		runTick(
 				com.sharedfate.sync.PreStartRestrictions::freezeHunger);
-		ServerTickEvents.END_SERVER_TICK.register(
+		runTick(
 				com.sharedfate.sync.PreStartRestrictions::applySpawnBorder);
-		ServerTickEvents.END_SERVER_TICK.register(
+		runTick(
 				com.sharedfate.sync.PreStartRestrictions::applyMorningLock);
-		ServerTickEvents.END_SERVER_TICK.register(WorldResetCoordinator::tick);
+		runTick(WorldResetCoordinator::tick);
 		// 서버 초기화 되묻기의 30초를 세는 자리. 시간이 지나면 요청한 사람에게만 알린다.
-		ServerTickEvents.END_SERVER_TICK.register(com.sharedfate.command.RunResetCommand::tick);
-		ServerTickEvents.END_SERVER_TICK.register(RunProgressManager::tick);
-		ServerTickEvents.END_SERVER_TICK.register(PositionSwapManager::tick);
-		ServerTickEvents.END_SERVER_TICK.register(com.sharedfate.sync.RallyPointManager::tick);
+		runTick(com.sharedfate.command.RunResetCommand::tick);
+		runTick(RunProgressManager::tick);
+		runTick(PositionSwapManager::tick);
+		runTick(com.sharedfate.sync.RallyPointManager::tick);
 		// 「소집의 조각」이 굳힌 팀원을 소환자에게 끌어오는 지점.
-		ServerTickEvents.END_SERVER_TICK.register(com.sharedfate.sync.RallyShardManager::tick);
+		runTick(com.sharedfate.sync.RallyShardManager::tick);
 		// 소집의 조각 쿨타임은 사람이 아니라 팀이 쓴다. 그 하나를 여기서 줄인다.
-		ServerTickEvents.END_SERVER_TICK.register(com.sharedfate.sync.RallyShardCooldown::tick);
+		runTick(com.sharedfate.sync.RallyShardCooldown::tick);
 		// 비행 시간을 세고 핫바 1번 칸의 부적을 지킨다.
-		ServerTickEvents.END_SERVER_TICK.register(com.sharedfate.perk.PerkFlightCharm::tick);
+		runTick(com.sharedfate.perk.PerkFlightCharm::tick);
 		// 「엑스레이」가 보여 주는 시간을 세고, 주기마다 다시 훑어 광석 표시를 갱신한다.
 		// 이 줄이 없으면 우클릭이 한 번 반짝이고 판이 영영 끝나지 않는다 — 쿨타임을 거는 것도
 		// 끝나는 자리라 쿨타임까지 함께 안 걸린다. 빌드도 로그도 조용하다.
-		ServerTickEvents.END_SERVER_TICK.register(com.sharedfate.perk.PerkDiamondSundial::tick);
+		runTick(com.sharedfate.perk.PerkDiamondSundial::tick);
 		// 「완충」이 미뤄 둔 피해를 1초에 한 몫씩 넣는 지점.
-		ServerTickEvents.END_SERVER_TICK.register(com.sharedfate.sync.SpreadDamageManager::tick);
+		runTick(com.sharedfate.sync.SpreadDamageManager::tick);
 		// 쿨타임이 있는 증강 아이템을 들고 있을 때 남은 시간을 액션바에 적는 지점.
-		ServerTickEvents.END_SERVER_TICK.register(
+		runTick(
 				com.sharedfate.perk.PerkItemCooldownDisplay::tick);
 		// 폭발 교환이 0.5초 미뤄 둔 폭발을 실제로 터뜨리는 지점.
-		ServerTickEvents.END_SERVER_TICK.register(com.sharedfate.sync.SwapExplosionScheduler::tick);
+		runTick(com.sharedfate.sync.SwapExplosionScheduler::tick);
 		// 흩어진 팀을 한곳으로 모으는 증강(gather)의 판정 지점. 1초에 한 번만 실제로 잰다.
-		ServerTickEvents.END_SERVER_TICK.register(TeamGathering::tick);
+		runTick(TeamGathering::tick);
 		// 「결속」 증강들이 함께 쓰는 「지금 얼마나 벌어져 있나」를 1초마다 한 번만 잰다.
-		ServerTickEvents.END_SERVER_TICK.register(com.sharedfate.sync.TeamProximity::tick);
+		runTick(com.sharedfate.sync.TeamProximity::tick);
 		// 아래 셋은 그 값을 읽는다. 반드시 TeamProximity 뒤여야 같은 틱에 갓 잰 값을 본다.
 		// 골드 「방패벽」 — 뭉쳐 있으면 날아오는 적대적 투사체를 지운다.
-		ServerTickEvents.END_SERVER_TICK.register(com.sharedfate.sync.ProjectileWardManager::tick);
+		runTick(com.sharedfate.sync.ProjectileWardManager::tick);
 		// 골드 「파문」 — 뭉쳐 있으면 주기마다 팀당 한 번 충격파가 퍼진다.
-		ServerTickEvents.END_SERVER_TICK.register(com.sharedfate.sync.ShockwaveManager::tick);
+		runTick(com.sharedfate.sync.ShockwaveManager::tick);
 		// 프리즘 「성역」 — 뭉쳐 있으면 근처 몹의 틱을 건너뛰어 모든 행동을 늦춘다.
-		ServerTickEvents.END_SERVER_TICK.register(com.sharedfate.sync.SanctuaryManager::tick);
+		runTick(com.sharedfate.sync.SanctuaryManager::tick);
 		// 프리즘 「살기」(aura_damage)의 판정 지점. 1초에 한 번, 팀원 주위의 적대적 몹을
 		// 겹친 인원만큼 한 번에 벤다.
-		ServerTickEvents.END_SERVER_TICK.register(com.sharedfate.sync.AuraDamageManager::tick);
-		ServerTickEvents.END_SERVER_TICK.register(PerkManager::tick);
+		runTick(com.sharedfate.sync.AuraDamageManager::tick);
+		runTick(PerkManager::tick);
 		// 최대 체력 고정 증강(max_health_lock)이 명령이나 다른 증강에 밀리지 않게 지키는 지점.
 		// StatMirror 보다 뒤에 등록해야 공유 체력 계산이 끝난 뒤에 상한을 되돌린다.
-		ServerTickEvents.END_SERVER_TICK.register(PerkHealthRules::tick);
+		runTick(PerkHealthRules::tick);
 		// 팀 상태에 따라 갈리는 증강(conditional)의 주기 평가 지점.
-		ServerTickEvents.END_SERVER_TICK.register(ConditionalPerkManager::tick);
+		runTick(ConditionalPerkManager::tick);
 		// 주기로 켜졌다 꺼지는 증강(periodic)의 주기 평가 지점.
-		ServerTickEvents.END_SERVER_TICK.register(PeriodicPerkManager::tick);
+		runTick(PeriodicPerkManager::tick);
 		// 주기마다 꽉 차는 흡수 보호막(absorption_recharge)의 충전 지점.
 		// 반드시 StatMirror 보다 뒤여야 한다 — 앞에 두면 StatMirror 가 우리가 올려 둔 흡수량을
 		// 「이번 틱에 새로 얻은 보호막」으로 보고 공유 풀에 한 번 더 더한다. 뒤에서 채운 뒤
 		// syncPlayerNow 로 직전 스냅샷까지 갱신해야 다음 틱 변화량이 0 이 된다.
-		ServerTickEvents.END_SERVER_TICK.register(
+		runTick(
 				com.sharedfate.sync.AbsorptionRechargeManager::tick);
 		// 「보급」 세트가 주기마다 팀에게 무작위 아이템을 내려 주는 지점. 단계가 여럿 켜져도
 		// PerkSupplyDrops 가 그중 하나만 고르므로 보급은 한 회에 한 번만 온다.
-		ServerTickEvents.END_SERVER_TICK.register(com.sharedfate.perk.PerkSupplyDrops::tick);
+		runTick(com.sharedfate.perk.PerkSupplyDrops::tick);
 		// 한 명만 효과를 받는 증강(holder)의 보유자 순환 지점.
-		ServerTickEvents.END_SERVER_TICK.register(PerkHolderManager::tick);
+		runTick(PerkHolderManager::tick);
 		// 시간 고정 증강(time_lock)의 되돌리기 지점. 20틱마다 오버월드 시계만 제자리로 돌린다.
-		ServerTickEvents.END_SERVER_TICK.register(PerkWorldRules::tick);
+		runTick(PerkWorldRules::tick);
 		// 네더 요새의 위치를 갱신한다. 네더에 아무도 없으면 나침반 지시를 걷는다.
-		ServerTickEvents.END_SERVER_TICK.register(PerkCompassTargets::tick);
+		runTick(PerkCompassTargets::tick);
 		// 방아쇠형 증강이 잠깐 걸어 둔 효과를 시간이 되면 걷어내는 지점.
-		ServerTickEvents.END_SERVER_TICK.register(TimedPerkEffects::tick);
+		runTick(TimedPerkEffects::tick);
 		// 장비 제한 증강(equip_ban / item_ban / offhand_lock / weapon_damage)의 집행 지점.
 		// 증강을 잃은 사람에게 남아 있던 공격력 수정자를 걷어내는 길도 여기뿐이다.
-		ServerTickEvents.END_SERVER_TICK.register(com.sharedfate.perk.PerkGearManager::tick);
+		runTick(com.sharedfate.perk.PerkGearManager::tick);
 		// 몹에게 걸리는 증강(mob_health / mob_damage)의 등록 지점.
-		ServerTickEvents.END_SERVER_TICK.register(MobPerkModifiers::tick);
+		runTick(MobPerkModifiers::tick);
 		ServerEntityEvents.ENTITY_LOAD.register(MobPerkModifiers::onEntityLoad);
 		// 시간이 흐를수록 적대적 몹이 세지는 「난이도 상승」의 등록 지점. 증강의 몹 배율과는
 		// 다른 속성 수정자를 쓰므로 둘이 서로 덮어쓰지 않고 곱해진다.
-		ServerTickEvents.END_SERVER_TICK.register(com.sharedfate.sync.DifficultyEscalation::tick);
+		runTick(com.sharedfate.sync.DifficultyEscalation::tick);
 		ServerEntityEvents.ENTITY_LOAD.register(com.sharedfate.sync.DifficultyEscalation::onEntityLoad);
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) ->
 				ShareTeamCommand.register(dispatcher, config));

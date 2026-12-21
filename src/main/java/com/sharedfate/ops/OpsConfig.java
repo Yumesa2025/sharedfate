@@ -62,6 +62,7 @@ public final class OpsConfig {
 	int arrivalWaitSeconds = 90;
 	int noShowCancelSeconds = 90;
 	int abandonSeconds = 300;
+	int endGraceSeconds = 10;
 	int leaveToLiveWaitSeconds = 10;
 	int assignMaxAgeSeconds = 600;
 	boolean requireExactVersion = true;
@@ -79,6 +80,7 @@ public final class OpsConfig {
 				|| config.liveServerName == null || config.liveServerName.isBlank()
 				|| config.arrivalWaitSeconds < 0 || config.noShowCancelSeconds < 0
 				|| config.abandonSeconds < 0 || config.leaveToLiveWaitSeconds < 0
+				|| config.endGraceSeconds < 0 || config.endGraceSeconds > 60
 				|| config.assignMaxAgeSeconds < 0 || config.pregenerateRadiusChunks < 0) {
 			throw new IOException("운영 모드 설정값 오류: " + path);
 		}

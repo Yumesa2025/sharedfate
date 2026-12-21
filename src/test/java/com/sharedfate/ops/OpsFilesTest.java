@@ -141,6 +141,90 @@ class OpsFilesTest {
 		assertEquals("idle", OpsRun.status(null, false, "s", "v", NOW, availability.ready, files.runOptions).state());
 	}
 
+	@Test void 종료_유예_기본값과_범위() throws Exception {
+		var path = root.resolve("config/sharedfate-ops.json");
+		Files.writeString(path, "{}");
+		assertEquals(10, OpsConfig.load(root).endGraceSeconds);
+		for (int seconds : new int[]{-1, 0, 10, 60, 61}) {
+			Files.writeString(path, "{\"endGraceSeconds\":" + seconds + "}");
+			if (seconds < 0 || seconds > 60) assertThrows(IOException.class, () -> OpsConfig.load(root));
+			else assertEquals(seconds, OpsConfig.load(root).endGraceSeconds);
+		}
+	}
+
+	@Test void 전멸_처치_투표는_결과_유예_복귀_표식_순서로_끝난다() throws Exception {
+		for (String outcome : List.of("wipe", "clear", "vote")) 종료확인(outcome, 10, false);
+	}
+
+	@Test void 오프라인과_유예_비활성화는_즉시_처리한다() throws Exception {
+		종료확인("offline", 10, false);
+		종료확인("wipe", 0, false);
+	}
+
+	@Test void 유예_중_정지하면_남은_시간과_복귀를_건너뛴다() throws Exception {
+		종료확인("wipe", 60, true);
+	}
+
+	private void 종료확인(String reason, int seconds, boolean stop) throws Exception {
+		var config = new OpsConfig();
+		config.endGraceSeconds = seconds;
+		long[] now = {0};
+		var timers = new OpsTimers(() -> now[0], config);
+		var server = Files.createDirectory(root.resolve(reason));
+		var world = Files.createDirectory(server.resolve("world"));
+		var marker = com.sharedfate.sync.WorldResetCoordinator.markerFile(server);
+		var run = new OpsRun(new OpsFiles.Assignment(reason, 0, List.of(A), OpsOptions.defaults(20)), 1, 0);
+		run.start(Map.of(A, "Steve"), 1000);
+		run.combat(A, 3, true);
+		boolean offline = reason.equals("offline");
+		var vote = reason.equals("vote") ? new OpsRun.Abandon("vote", A, List.of(A), List.of(), 1, 1) : null;
+		run.finish("s", "v", offline || vote != null ? "abandoned" : reason, 2000, null, 0, null, List.of(), false, vote);
+		var claimed = files.inbox.resolve("claimed/" + reason + ".json");
+		Files.writeString(claimed, "{}");
+		var result = files.results.resolve(reason + ".json");
+		OpsFiles.write(result, run.result, true);
+		String saved = Files.readString(result);
+		var events = new ArrayList<Integer>();
+		java.util.function.IntConsumer countdown = left -> {
+			assertTrue(Files.exists(result) && Files.exists(claimed) && Files.notExists(marker));
+			events.add(left);
+		};
+		Runnable connect = () -> {
+			assertTrue(Files.exists(claimed) && Files.notExists(marker));
+			events.add(0);
+		};
+		if (!offline && seconds > 0) {
+			for (int i = 0; i < (stop ? 1 : seconds); i++) {
+				for (int j = 0; j < 2; j++) {
+					assertFalse(OpsServer.finishPublished(files, run.result, timers, server, world,
+							false, false, false, countdown, connect));
+					now[0] += 500_000_000L;
+				}
+				assertEquals(i + 1, events.size());
+				assertEquals(seconds - i, events.getLast());
+				run.combat(A, 20, true);
+				assertEquals(3.0, run.dealt.get(A));
+				assertEquals(1, run.kills.get(A));
+			}
+		}
+		if (!stop && !offline) {
+			assertFalse(OpsServer.finishPublished(files, run.result, timers, server, world,
+					false, false, false, countdown, connect));
+			assertEquals(0, events.getLast());
+			assertTrue(Files.notExists(marker));
+			now[0] += 10_000_000_000L;
+		}
+		assertTrue(OpsServer.finishPublished(files, run.result, timers, server, world,
+				stop, false, false, countdown, connect));
+		assertEquals(stop || offline ? 0 : 1, Collections.frequency(events, 0));
+		assertTrue(Files.notExists(claimed) && Files.exists(files.inbox.resolve("done/" + reason + ".json")));
+		assertEquals(List.of("sharedfate-world-reset-v2", world.toString(), reason), Files.readAllLines(marker));
+		assertEquals(saved, Files.readString(result));
+		try (var results = Files.list(files.results)) {
+			assertEquals(1, results.filter(path -> path.getFileName().toString().startsWith(reason)).count());
+		}
+	}
+
 	@Test void 기본값과_상대경로() throws IOException {
 		var config = OpsConfig.load(root);
 		assertFalse(config.enabled);
@@ -154,7 +238,8 @@ class OpsFilesTest {
 		assertNull(config.profilesFile);
 		var defaults = OpsConfig.JSON.toJsonTree(config).getAsJsonObject();
 		assertTrue(defaults.getAsJsonArray("observers").isEmpty());
-		assertEquals(17, defaults.size());
+		assertEquals(18, defaults.size());
+		assertEquals(10, defaults.get("endGraceSeconds").getAsInt());
 		assertEquals(root.resolve("daepoong/assign"), files.inbox);
 		assertEquals(root.resolve("daepoong/results"), files.results);
 		assertEquals(root.resolve("daepoong/status.json"), files.status);
