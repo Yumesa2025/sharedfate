@@ -335,7 +335,8 @@ public final class SharedFateNetworking {
 	//     ⚠ 서버와 클라이언트 jar 을 **둘 다** 바꿔야 한다.
 	// 43 — 설정 단계에서 판을 주고받고 팀 잠금 여부를 따로 보낸다.
 	// 44 — 운영 회차 참가 여부와 도전 포기 투표를 주고받는다.
-	public static final int PROTOCOL_VERSION = 44;
+	// 45 — 참가 여부만 보내고 포기 투표는 명령과 채팅으로 처리한다.
+	public static final int PROTOCOL_VERSION = 45;
 
 	private SharedFateNetworking() {
 	}
@@ -401,9 +402,6 @@ public final class SharedFateNetworking {
 		PayloadTypeRegistry.clientboundConfiguration().register(TeamLockPayload.TYPE, TeamLockPayload.CODEC);
 
 		PayloadTypeRegistry.clientboundPlay().register(AbandonPayload.TYPE, AbandonPayload.CODEC);
-		PayloadTypeRegistry.serverboundPlay().register(AbandonPayload.Request.TYPE, AbandonPayload.Request.CODEC);
-		ServerPlayNetworking.registerGlobalReceiver(AbandonPayload.Request.TYPE,
-				(payload, context) -> com.sharedfate.ops.OpsServer.abandon(context.player(), payload));
 
 		ServerPlayNetworking.registerGlobalReceiver(SelectedSlotC2SPayload.TYPE,
 				(payload, context) -> TeamBroadcaster.reportSelectedSlot(

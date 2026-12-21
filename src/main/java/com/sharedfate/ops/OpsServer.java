@@ -153,7 +153,7 @@ public final class OpsServer {
 		long now = elapsed();
 		if (halted) return;
 		try {
-			if (vote.active()) updateVote(vote.expire(now));
+			if (vote.active()) vote.tick(now, this::sendVote);
 			if (retry.blocked(now)) {
 				if (initialized && !statusPending && now >= nextStatus) publishStatus(now);
 				return;
@@ -332,7 +332,7 @@ public final class OpsServer {
 			if (!ops.run.started.contains(id)) TeamManager.get(ops.server).removeMember(id);
 		}
 		ops.observe();
-		ops.syncVote(false);
+		ops.syncParticipants();
 		ops.numberPending = true;
 		OpsEvents.fireRunStarted(ops.server, ops.run.id(), ops.run.started);
 		try {
@@ -355,49 +355,47 @@ public final class OpsServer {
 		numberPending = false;
 	}
 
-	public static void abandon(ServerPlayer player, AbandonPayload.Request request) {
+	public enum AbandonAction { ASK, CONFIRM, YES, NO }
+
+	static boolean canAbandon(OpsRun run, UUID id) {
+		return running(run) && run.started.contains(id) && !run.left.containsKey(id);
+	}
+
+	public static int abandon(ServerPlayer player, AbandonAction action) {
 		OpsServer ops = active;
 		UUID id = player.getUUID();
-		if (ops == null || !ops.running() || !ops.run.started.contains(id)
-				|| ops.run.left.containsKey(id) || ops.server.getPlayerList().getPlayer(id) != player) return;
-		long now = ops.elapsed();
-		ops.updateVote(ops.vote.expire(now));
-		if (request.id() == 0) {
-			var online = ops.run.started.stream().filter(member -> !ops.run.left.containsKey(member)
-					&& ops.server.getPlayerList().getPlayer(member) != null).toList();
-			ops.updateVote(ops.vote.propose(id, online, now));
-		} else ops.updateVote(ops.vote.cast(id, request.id(), request.support(), now));
-	}
-
-	private void updateVote(OpsAbandonVote.Change change) {
-		switch (change) {
-			case IGNORED -> {}
-			case UPDATED -> syncVote(false);
-			case REJECTED -> syncVote(true);
-			case PASSED -> decide("abandoned", clock.millis(), new OpsRun.End(vote.proposer(), null),
-					false, vote.result());
+		if (!OpsMode.enabled || ops == null || !canAbandon(ops.run, id)
+				|| ops.server.getPlayerList().getPlayer(id) != player) {
+			player.sendSystemMessage(Component.literal("진행 중인 회차의 시작 인원만 투표할 수 있습니다."));
+			return 0;
 		}
+		var online = ops.run.started.stream().filter(member -> !ops.run.left.containsKey(member)
+				&& ops.server.getPlayerList().getPlayer(member) != null).toList();
+		var change = ops.vote.command(id, player.getPlainTextName(), action, online, ops.elapsed(), ops::sendVote);
+		if (change == OpsAbandonVote.Change.PASSED)
+			ops.decide("abandoned", ops.clock.millis(), new OpsRun.End(ops.vote.proposer(), null),
+					false, ops.vote.result());
+		return change == OpsAbandonVote.Change.IGNORED ? 0 : 1;
 	}
 
-	private void syncVote(boolean rejected) {
+	private void sendVote(UUID id, Component message) {
+		ServerPlayer player = server.getPlayerList().getPlayer(id);
+		if (player != null && !run.left.containsKey(id)) player.sendSystemMessage(message);
+	}
+
+	private void syncParticipants() {
 		for (UUID id : run.started) {
 			ServerPlayer player = server.getPlayerList().getPlayer(id);
-			if (player == null || run.left.containsKey(id)) continue;
-			sendVote(player);
-			if (rejected) player.sendSystemMessage(Component.literal("도전 포기 투표가 부결되었습니다."));
+			if (player != null && !run.left.containsKey(id)) sendParticipant(player);
 		}
 	}
 
-	private void sendVote(ServerPlayer player) {
-		boolean member = running() && run.started.contains(player.getUUID());
-		boolean open = member && vote.active();
-		ServerPlayNetworking.send(player, new AbandonPayload(member, open ? vote.id() : 0,
-				open ? run.names.get(vote.proposer()) : "", open ? vote.remaining(elapsed()) : 0,
-				open ? vote.count() : 0, open ? vote.needed() : 0, open && vote.canVote(player.getUUID())));
+	private void sendParticipant(ServerPlayer player) {
+		ServerPlayNetworking.send(player, new AbandonPayload(running() && run.started.contains(player.getUUID())));
 	}
 
 	private void join(ServerPlayer player) {
-		sendVote(player);
+		sendParticipant(player);
 		UUID id = player.getUUID();
 		if (!initialized || run == null || ending || !run.assignment.members().contains(id)) {
 			if (server.getPlayerList().isOp(new NameAndId(player.getGameProfile())))
@@ -415,6 +413,7 @@ public final class OpsServer {
 			timers.arrive();
 			if (run.result == null) {
 				run.left.remove(id);
+				vote.rejoin(id, elapsed(), this::sendVote);
 				run.names.put(id, player.getPlainTextName());
 				persist();
 				OpsEvents.firePlayerRejoined(player, run.id());
@@ -428,10 +427,7 @@ public final class OpsServer {
 	private void leave(ServerPlayer player) {
 		if (!running() || !run.started.contains(player.getUUID())) return;
 		run.depart(player.getUUID(), clock.millis());
-		if (vote.active()) {
-			vote.leave(player.getUUID());
-			syncVote(false);
-		}
+		vote.leave(player.getUUID());
 		if (run.left.keySet().containsAll(run.started)) timers.empty();
 		persist();
 	}
@@ -610,7 +606,7 @@ public final class OpsServer {
 				server.overworld().getSeed(), perks, test, abandon);
 		persist();
 		vote.close();
-		syncVote(false);
+		syncParticipants();
 	}
 
 	private Path resultPath() {

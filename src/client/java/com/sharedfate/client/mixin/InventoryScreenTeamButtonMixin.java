@@ -4,7 +4,6 @@ import com.sharedfate.net.ClientModGate;
 import com.sharedfate.client.ClientStatRows;
 import com.sharedfate.client.ClientTeamState;
 import com.sharedfate.client.team.TeamScreen;
-import com.sharedfate.client.team.AbandonVoteScreen;
 import com.sharedfate.ui.InventoryStatPanel;
 import com.sharedfate.ui.InventoryTeamButton;
 import com.sharedfate.ui.PanelRow;
@@ -170,7 +169,7 @@ public abstract class InventoryScreenTeamButtonMixin {
 		int available = InventoryTeamButton.available(
 				self.width, window.sharedfate$getImageWidth(), window.sharedfate$getLeftPos());
 		boolean inTeam = ClientTeamState.inTeam();
-		boolean locked = ClientModGate.teamLocked() && !(inTeam && AbandonVoteScreen.participant());
+		boolean locked = ClientModGate.teamLocked() && !(inTeam && ClientModGate.participant());
 
 		// 맨 앞에 서는 단추의 글자는 팀이 있느냐에 따라 다르고, 폭은 그 글자를 재서 잡는다.
 		String leadLabel = inTeam ? InventoryTeamButton.LABEL : InventoryTeamButton.CREATE_LABEL;

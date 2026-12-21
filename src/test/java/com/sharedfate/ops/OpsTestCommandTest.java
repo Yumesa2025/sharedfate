@@ -48,6 +48,13 @@ class OpsTestCommandTest {
 					if (ops) assertNull(command);
 					else assertNotNull(command.getCommand());
 				}
+				assertEquals(ops, dispatcher.getRoot().getChild("포기") != null);
+				var abandon = dispatcher.getRoot().getChild("shareteam").getChild("abandon");
+				if (ops) {
+					assertNotNull(abandon.getCommand());
+					for (String action : List.of("confirm", "yes", "no"))
+						assertNotNull(abandon.getChild(action).getCommand());
+				} else assertNull(abandon);
 				var node = dispatcher.getRoot().getChild("shareteam").getChild("opstest");
 				if (ops && test) {
 					assertNotNull(node.getChild("clear").getCommand());

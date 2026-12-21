@@ -342,14 +342,14 @@ public class TeamScreen extends Screen {
 	 * 창을 닫으면 <b>반드시 풀린다</b> — 확인 단계로 둔 채 다른 일을 하다 돌아와서 무심코 누르는
 	 * 것이 이 장치가 막으려던 바로 그 사고다.
 	 */
-	private boolean startConfirming, abandonConfirming;
+	private boolean startConfirming;
 
 	enum TeamAction {
 		MANAGE, LOCKED, ABANDON;
 
 		static TeamAction current() {
 			if (!com.sharedfate.net.ClientModGate.teamLocked()) return MANAGE;
-			return AbandonVoteScreen.participant() ? ABANDON : LOCKED;
+			return com.sharedfate.net.ClientModGate.participant() ? ABANDON : LOCKED;
 		}
 	}
 
@@ -420,7 +420,6 @@ public class TeamScreen extends Screen {
 			perkScroll = 0;
 			// 확인 단계는 탭을 벗어나는 순간 풀린다.
 			startConfirming = false;
-			abandonConfirming = false;
 		}
 		tab = next;
 		rebuild();
@@ -545,28 +544,13 @@ public class TeamScreen extends Screen {
 					.bounds(left, this.height - 78, PANEL_WIDTH, BUTTON_HEIGHT).build());
 		}
 
-		var ops = AbandonVoteScreen.state();
 		TeamAction action = TeamAction.current();
 		if (action == TeamAction.LOCKED) return;
 		if (action == TeamAction.ABANDON) {
-			boolean voting = ops.id() != 0;
-			if (voting) abandonConfirming = false;
-			String label = voting ? "투표하기(찬성 " + ops.yes() + "/필요 " + ops.needed() + ")"
-					: abandonConfirming ? "정말 도전을 포기하시겠습니까?" : "도전 포기";
-			Button abandon = Button.builder(Component.literal(label).withStyle(ChatFormatting.RED), button -> {
-				if (!ops.equals(AbandonVoteScreen.state())) return;
-				if (voting) AbandonVoteScreen.open(this.minecraft);
-				else if (abandonConfirming) {
-					abandonConfirming = false;
-					AbandonVoteScreen.send(0, true);
-					rebuild();
-				} else {
-					abandonConfirming = true;
-					rebuild();
-				}
-			}).bounds(left, this.height - 54, PANEL_WIDTH, BUTTON_HEIGHT).build();
-			abandon.active = !voting || ops.canVote();
-			addRenderableWidget(abandon);
+			addRenderableWidget(Button.builder(Component.literal("도전 포기").withStyle(ChatFormatting.RED), button -> {
+				onClose();
+				run("abandon");
+			}).bounds(left, this.height - 54, PANEL_WIDTH, BUTTON_HEIGHT).build());
 			return;
 		}
 		addRenderableWidget(Button.builder(Component.literal("팀 나가기"), button -> run("leave"))
@@ -1476,7 +1460,6 @@ public class TeamScreen extends Screen {
 			perkScroll = 0;
 			// 새로 그려질 단추가 확인 단계로 시작하면 한 번만 눌러도 회차가 시작된다.
 			startConfirming = false;
-			abandonConfirming = false;
 			rebuild();
 			return;
 		}
@@ -1491,7 +1474,7 @@ public class TeamScreen extends Screen {
 		return tab + "|" + ClientTeamState.inTeam() + "|" + ClientTeamState.isLeader()
 				// 시작하면 단추가 사라져야 하고, 확인 단계가 바뀌면 글자와 색이 바뀐다.
 				+ "|" + ClientTeamState.runStarted() + startConfirming
-				+ "|" + AbandonVoteScreen.state() + abandonConfirming
+				+ "|" + TeamAction.current()
 				+ "|" + ClientTeamState.memberIds().size() + "|" + ClientTeamState.swapEnabled()
 				+ "|" + ClientTeamState.swapIntervalMinutes() + "|" + ClientTeamState.perksEnabled()
 				+ "|" + ClientTeamState.maxHealth() + "|" + PerkClientState.hasPending()
