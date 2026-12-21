@@ -97,9 +97,13 @@ final class OpsRun {
 		if (killed) kills.merge(player, 1, Integer::sum);
 	}
 
-	void choice(TeamState state, String id, UUID chooser, int level, long now) {
-		// 환골탈태로 사라진 선택은 지운다. 덤으로 받은 증강의 임의 주인은 선택자가 아니다.
-		choices.keySet().retainAll(state.perkOwners.keySet());
+	void choice(TeamState state, String id, UUID chooser, int level, long now, String rerollId) {
+		// 환골탈태 직후 같은 ID가 다시 뽑혀도 새 증강이다. 연쇄 지급으로 받은 환골탈태에는 선택자가 없다.
+		if (rerollId != null) {
+			choices.clear();
+			if (!rerollId.equals(id)) return;
+		}
+		choices.keySet().retainAll(state.ownedPerks);
 		if (chooser != null) choices.put(id, new Choice(chooser, timestamp(now), level));
 		else choices.remove(id);
 	}

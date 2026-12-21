@@ -101,8 +101,9 @@ class PerkGrantChainTest {
 		TeamState state = TeamState.fresh(20.0F);
 		state.ownedPerks.add(loopy.id());
 
-		assertTimeoutPreemptively(Duration.ofSeconds(5), () ->
+		String reroll = assertTimeoutPreemptively(Duration.ofSeconds(5), () ->
 				PerkGrantChain.run(null, null, state, loopy, RandomSource.create(7L)));
+		assertEquals(loopy.id(), reroll);
 
 		assertTrue(state.ownedPerks.stream().allMatch(id -> id.equals(loopy.id())),
 				"자기 자신 말고 다른 id 가 섞일 수 없다(풀에 하나뿐이므로)");

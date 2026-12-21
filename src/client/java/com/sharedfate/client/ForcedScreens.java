@@ -1,6 +1,11 @@
 package com.sharedfate.client;
 
+import com.sharedfate.client.perk.DragonPrepVoteScreen;
+import com.sharedfate.client.perk.PerkDrawScreen;
+import com.sharedfate.client.perk.PerkOfferScreen;
+import com.sharedfate.client.trial.TrialRouletteScreen;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 
@@ -39,6 +44,13 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 public final class ForcedScreens {
 
 	private ForcedScreens() {
+	}
+
+	/** 투표 창을 자동으로 열 수 없을 때는 팀 화면에서 직접 연다. */
+	public static boolean allowsAbandonVote(Screen current) {
+		return !(current instanceof DeathScreen || current instanceof PerkOfferScreen
+				|| current instanceof PerkDrawScreen || current instanceof TrialRouletteScreen
+				|| current instanceof DragonPrepVoteScreen);
 	}
 
 	/** 열린 메뉴를 바닐라처럼 닫고 {@code next} 를 연다. */

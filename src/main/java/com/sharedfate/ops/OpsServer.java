@@ -66,7 +66,7 @@ public final class OpsServer {
 	private OpsServer(MinecraftServer server, OpsConfig config) {
 		this.server = server;
 		this.config = config;
-		files = new OpsFiles(server.getServerDirectory().toAbsolutePath(), config, (float) SharedFateMod.config.sharedMaxHealth);
+		files = new OpsFiles(server.getServerDirectory().toAbsolutePath(), config, SharedFateMod.config.sharedMaxHealth);
 		checkpoint = server.getWorldPath(LevelResource.ROOT).resolve("sharedfate-ops-state.json");
 	}
 
@@ -576,9 +576,9 @@ public final class OpsServer {
 		active.persist();
 	}
 
-	public static void perkChosen(TeamState state, String id, UUID chooser, int milestone) {
+	public static void perkChosen(TeamState state, String id, UUID chooser, int milestone, String rerollId) {
 		if (active == null || !active.running() || state != active.state()) return;
-		active.run.choice(state, id, chooser, milestone, active.clock.millis());
+		active.run.choice(state, id, chooser, milestone, active.clock.millis(), rerollId);
 		active.persist();
 	}
 

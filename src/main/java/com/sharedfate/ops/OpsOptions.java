@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import com.google.gson.annotations.SerializedName;
+import com.sharedfate.SharedFateMod;
 import com.sharedfate.team.TeamCreationSettings;
 import com.sharedfate.team.TeamState;
 
@@ -12,24 +13,26 @@ import java.util.List;
 /** 라이브에 알리는 설정 표를 배정 검사와 결과 작성에도 쓴다. */
 record OpsOptions(String key, String type, @SerializedName("default") JsonPrimitive initial,
 		Integer min, Integer max, List<Integer> choices, String label_ko, String desc_ko) {
-	static TeamCreationSettings defaults(float health) {
-		return TeamCreationSettings.defaults(health).withDragonTrials(true);
+	static TeamCreationSettings defaults(double health) {
+		// 0.5는 올린 뒤 배정에서 허용하는 정수 범위로 접는다.
+		int normalized = Math.clamp(Math.round(health), TeamCreationSettings.MIN_MAX_HEALTH, TeamCreationSettings.MAX_MAX_HEALTH);
+		if (normalized != health)
+			SharedFateMod.LOGGER.warn("[OPS] sharedMaxHealth {}을 회차 기본 최대 체력 {}으로 조정했습니다.", health, normalized);
+		return TeamCreationSettings.defaults(normalized).withDragonTrials(true);
 	}
 
 	private static OpsOptions flag(String key, boolean value, String label, String description) {
 		return new OpsOptions(key, "bool", new JsonPrimitive(value), null, null, null, label, description);
 	}
 
-	private static OpsOptions number(String key, Number value, int min, int max, String label, String description) {
+	private static OpsOptions number(String key, int value, int min, int max, String label, String description) {
 		return new OpsOptions(key, "int", new JsonPrimitive(value), min, max, null, label, description);
 	}
 
 	static List<OpsOptions> table(TeamCreationSettings s) {
-		Number health = (int) s.maxHealth();
-		if (health.floatValue() != s.maxHealth()) health = s.maxHealth();
 		return List.of(
 				flag("perks", s.perksEnabled(), "증강", "레벨이 오르면 팀 증강을 고릅니다."),
-				number("max_health", health, TeamCreationSettings.MIN_MAX_HEALTH, TeamCreationSettings.MAX_MAX_HEALTH,
+				number("max_health", (int) s.maxHealth(), TeamCreationSettings.MIN_MAX_HEALTH, TeamCreationSettings.MAX_MAX_HEALTH,
 						"공유 최대 체력", "하트 한 칸은 체력 2입니다."),
 				flag("dragon_trials", s.dragonTrialsEnabled(), "드래곤 시련", "끄면 일반 드래곤과 싸웁니다."),
 				flag("difficulty_escalation", s.difficultyEscalationEnabled(), "난이도 상승", "시간이 지날수록 적이 강해집니다."),

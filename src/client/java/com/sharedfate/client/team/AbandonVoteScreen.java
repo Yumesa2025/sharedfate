@@ -32,7 +32,7 @@ public final class AbandonVoteScreen extends Screen {
 		boolean fresh = update(next);
 		if (!next.canVote() && client.gui.screen() instanceof AbandonVoteScreen screen) screen.onClose();
 		// ESC로 닫은 창은 개표 상황이 바뀌어도 다시 띄우지 않는다.
-		if (fresh && next.canVote()) open(client);
+		if (fresh && next.canVote() && ForcedScreens.allowsAbandonVote(client.gui.screen())) open(client);
 	}
 
 	static void open(Minecraft client) {
