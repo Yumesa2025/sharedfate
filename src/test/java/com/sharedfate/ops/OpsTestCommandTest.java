@@ -42,6 +42,12 @@ class OpsTestCommandTest {
 				OpsMode.enabled = OpsConfig.load(root).enabled;
 				var dispatcher = new CommandDispatcher<CommandSourceStack>();
 				ShareTeamCommand.register(dispatcher, SharedFateMod.config);
+				for (String name : List.of("leave", "disband")) {
+					var command = dispatcher.getRoot().getChild("shareteam").getChild(name);
+					// 명령 출처의 권한을 보지 않으므로 OP도 같은 결과다.
+					if (ops) assertNull(command);
+					else assertNotNull(command.getCommand());
+				}
 				var node = dispatcher.getRoot().getChild("shareteam").getChild("opstest");
 				if (ops && test) {
 					assertNotNull(node.getChild("clear").getCommand());
