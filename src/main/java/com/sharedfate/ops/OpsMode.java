@@ -18,8 +18,10 @@ public final class OpsMode {
 
 	static volatile Set<UUID> observers = Set.of();
 
+	static volatile Set<UUID> assigned = Set.of();
+
 	public static boolean isObserver(UUID id) {
-		return enabled && id != null && observers.contains(id);
+		return enabled && id != null && observers.contains(id) && !assigned.contains(id);
 	}
 
 	public static List<ServerPlayer> participants(List<ServerPlayer> players) {

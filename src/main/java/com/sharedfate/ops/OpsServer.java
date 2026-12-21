@@ -122,6 +122,7 @@ public final class OpsServer {
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			OpsMode.enabled = false;
 			OpsMode.observers = Set.of();
+			OpsMode.assigned = Set.of();
 			OpsMode.requireExactVersion = false;
 		});
 	}
@@ -242,7 +243,7 @@ public final class OpsServer {
 				? OpsConfig.JSON.fromJson(Files.readString(checkpoint), OpsRun.class) : null;
 		timers = new OpsTimers(System::nanoTime, config);
 		if (saved != null && saved.result != null && (claimed == null || claimed.id().equals(saved.id()))) {
-			run = saved;
+			setRun(saved);
 			ending = true;
 			publishStatus(now);
 			if (run.startedAt != null) commitNumber();
@@ -257,7 +258,7 @@ public final class OpsServer {
 			if (Files.exists(files.results.resolve(claimed.id() + ".json")))
 				throw new IOException("처리 중인 배정의 결과가 이미 있습니다: " + claimed.id());
 			if (saved != null && saved.matches(claimed)) {
-				run = saved;
+				setRun(saved);
 				run.upgrade(claimed);
 				if (run.startedAt == null) {
 					if (run.resultNumber == 0) run.resultNumber = files.nextNumber();
@@ -276,15 +277,21 @@ public final class OpsServer {
 				}
 			} else accept(claimed, now);
 		} else {
-			run = null;
+			setRun(null);
 			replaceTeam(List.of());
 		}
 		publishStatus(now);
 		initialized = true;
 	}
 
+	private void setRun(OpsRun next) {
+		run = next;
+		// 설정 단계에서도 같은 배정 명단으로 관전 권한을 판단한다.
+		OpsMode.assigned = next == null ? Set.of() : Set.copyOf(next.assignment.members());
+	}
+
 	private void accept(OpsFiles.Assignment assignment, long now) throws IOException {
-		run = files.newRun(assignment, RunProgressManager.runNumber(), clock.millis());
+		setRun(files.newRun(assignment, RunProgressManager.runNumber(), clock.millis()));
 		// 후보 번호는 시작 신호 때만 확정한다.
 		save();
 		warned = false;
@@ -654,7 +661,7 @@ public final class OpsServer {
 			files.done(run.id());
 			replaceTeam(List.of());
 			Files.deleteIfExists(checkpoint);
-			run = null;
+			setRun(null);
 			ending = published = false;
 			publishStatus(now);
 			return;

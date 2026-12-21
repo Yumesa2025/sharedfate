@@ -170,7 +170,6 @@ final class OpsFiles {
 			if (raw == null || !raw.matches("(?i)[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"))
 				throw new Rejection("bad_member", "배정 명단에 잘못된 UUID가 있습니다.");
 			UUID member = UUID.fromString(raw);
-			if (config.isObserver(member)) continue;
 			if (!members.add(member))
 				throw new Rejection("bad_member", "배정 명단에 중복된 UUID가 있습니다.");
 		}

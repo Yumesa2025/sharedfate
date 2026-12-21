@@ -26,10 +26,6 @@ public final class OpsConfig {
 	private com.google.gson.JsonArray observers = new com.google.gson.JsonArray();
 	transient Set<UUID> observerIds = Set.of();
 
-	boolean isObserver(UUID id) {
-		return enabled && observerIds.contains(id);
-	}
-
 	private void readObservers() {
 		if (observers == null) return;
 		Set<UUID> ids = new HashSet<>();

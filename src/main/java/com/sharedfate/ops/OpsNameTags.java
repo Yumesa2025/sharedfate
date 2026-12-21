@@ -7,7 +7,8 @@ import com.sharedfate.mixin.OpsTextDisplayInvoker;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.minecraft.network.chat.Component;
+import net.minecraft.core.Holder;
+import net.minecraft.network.chat.*;
 import net.minecraft.network.protocol.game.*;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -21,7 +22,7 @@ import java.util.*;
 
 /** 팀과 표시 엔티티는 패킷으로만 보낸다. 실제 점수판과 월드 저장에는 넣지 않는다. */
 public final class OpsNameTags {
-	private static volatile Map<UUID, Component> names = Map.of();
+	private static volatile OpsProfiles active;
 	private final OpsProfiles profiles;
 	private final Map<UUID, Tag> tags = new HashMap<>();
 	private int ticks;
@@ -30,8 +31,41 @@ public final class OpsNameTags {
 		profiles = new OpsProfiles(path);
 	}
 
+	private static OpsProfiles profilesFor(ServerPlayer player) {
+		return OpsMode.enabled && !OpsMode.isObserver(player.getUUID()) ? active : null;
+	}
+
+	public static void beforeJoin(ServerPlayer player) {
+		var profiles = profilesFor(player);
+		if (profiles != null) profiles.reload(true);
+	}
+
 	public static Component display(ServerPlayer player) {
-		return names.isEmpty() ? null : names.get(player.getUUID());
+		var profiles = profilesFor(player);
+		return profiles == null ? null : profiles.display(player.getUUID(), player.getPlainTextName());
+	}
+
+	private static OpsProfiles.Profile profile(ServerPlayer player) {
+		var profiles = profilesFor(player);
+		return profiles == null ? null : profiles.lookup(player.getUUID());
+	}
+
+	public static Component tab(ServerPlayer player) {
+		var profile = profile(player);
+		return profile == null ? null : profile.name(player.getPlainTextName(), false, 0xFFFFFF);
+	}
+
+	public static ChatType.Bound chat(ServerPlayer player, ChatType.Bound original) {
+		return bind(profile(player), player.getPlainTextName(), original);
+	}
+
+	static ChatType.Bound bind(OpsProfiles.Profile profile, String vanilla, ChatType.Bound original) {
+		if (profile == null) return original;
+		var sender = profile.name(vanilla, true, profile.chatColor()).copy()
+				.append(Component.literal(": ").withColor(0xBCC6CD));
+		// 서명된 본문은 그대로 두고 보낸 이와 본문 사이의 바닐라 서식만 바꾼다.
+		var type = new ChatType(ChatTypeDecoration.withSender("%s%s"), original.chatType().value().narration());
+		return new ChatType.Bound(Holder.direct(type), sender, original.targetName());
 	}
 
 	public static String plain(ServerPlayer player) {
@@ -48,6 +82,7 @@ public final class OpsNameTags {
 			SharedFateMod.LOGGER.warn("[OPS] 잘못된 profilesFile 경로: {}", file);
 			return;
 		}
+		ServerLifecycleEvents.SERVER_STARTING.register(server -> active = manager.profiles);
 		ServerPlayerEvents.JOIN.register(player -> {
 			if (!OpsMode.isObserver(player.getUUID())) manager.refresh(player.level().getServer(), true);
 		});
@@ -67,7 +102,7 @@ public final class OpsNameTags {
 		});
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			manager.tags.clear();
-			names = Map.of();
+			active = null;
 		});
 	}
 
@@ -75,28 +110,23 @@ public final class OpsNameTags {
 		Tag old = tags.remove(id);
 		if (old == null) return;
 		old.clear(server);
-		var remaining = new HashMap<>(names);
-		remaining.remove(id);
-		names = Map.copyOf(remaining);
 	}
 
 	private void refresh(MinecraftServer server, boolean join) {
-		profiles.reload(join);
+		if (!join) profiles.reload(false);
 		var list = server.getPlayerList();
-		Map<UUID, Component> next = new HashMap<>();
 		List<ServerPlayer> changed = new ArrayList<>();
 		var participants = OpsMode.participants(list.getPlayers());
 		for (var player : participants) {
 			UUID id = player.getUUID();
 			var name = profiles.display(id, player.getPlainTextName());
-			if (name != null) next.put(id, name);
-			if (Objects.equals(names.get(id), name)) continue;
+			Tag current = tags.get(id);
+			if (Objects.equals(current == null ? null : current.name, name)) continue;
 			changed.add(player);
 			Tag old = tags.remove(id);
 			if (old != null) old.clear(server);
 			if (name != null) tags.put(id, new Tag(player, name));
 		}
-		names = Map.copyOf(next);
 		if (changed.isEmpty()) return;
 		participants.forEach(TeamBroadcaster::sendTo);
 		// 일반 탭 목록 갱신은 관전자도 받을 수 있는 바닐라 패킷이다.
@@ -104,15 +134,22 @@ public final class OpsNameTags {
 				EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME), changed));
 	}
 
+	static boolean moved(Vec3 last, Vec3 next) {
+		return last == null || last.distanceToSqr(next) > 0.0001;
+	}
+
 	private record View(ServerPlayer player, ServerLevel level) {}
 
 	private static final class Tag {
+		private final Component name;
+		private Vec3 lastPosition;
 		private final PlayerTeam team;
 		private final Display.TextDisplay display;
 		private final Set<UUID> hidden = new HashSet<>();
 		private final Map<UUID, View> shown = new HashMap<>();
 
 		Tag(ServerPlayer owner, Component name) {
+			this.name = name;
 			team = new PlayerTeam(new Scoreboard(), "sfnt_" + owner.getUUID().toString().replace("-", "").substring(0, 11));
 			team.setNameTagVisibility(Team.Visibility.NEVER);
 			team.getPlayers().add(owner.getScoreboardName());
@@ -147,7 +184,8 @@ public final class OpsNameTags {
 			boolean visible = owner.isAlive() && !owner.isSpectator() && !owner.isInvisible()
 					&& !owner.isCrouching() && !owner.isShiftKeyDown();
 			Vec3 pos = owner.position().add(0, owner.getBbHeight() + 0.5, 0);
-			var move = new PositionMoveRotation(pos, Vec3.ZERO, 0, 0);
+			boolean moved = moved(lastPosition, pos);
+			if (moved) lastPosition = pos;
 			for (var viewer : viewers) {
 				if (viewer == owner) continue;
 				UUID id = viewer.getUUID();
@@ -162,7 +200,8 @@ public final class OpsNameTags {
 							pos.x, pos.y, pos.z, 0, 0, EntityTypes.TEXT_DISPLAY, 0, Vec3.ZERO, 0));
 					viewer.connection.send(new ClientboundSetEntityDataPacket(display.getId(), display.getEntityData().getNonDefaultValues()));
 					shown.put(id, new View(viewer, viewer.level()));
-				} else {
+				} else if (moved) {
+					var move = new PositionMoveRotation(pos, Vec3.ZERO, 0, 0);
 					viewer.connection.send(ClientboundTeleportEntityPacket.teleport(display.getId(), move, Set.of(), false));
 				}
 			}
