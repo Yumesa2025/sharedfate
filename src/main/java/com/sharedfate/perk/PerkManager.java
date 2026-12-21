@@ -812,8 +812,8 @@ public final class PerkManager {
 		// PerkGrantChain 이 한 곳에서 처리한다. 무작위로 받은 증강이 또 즉시 지급 효과를
 		// 가지고 있으면(예: 「숨은 재능」이 뽑은 골드가 하필 「하늘의 은총」인 경우) 그것도
 		// 마저 처리해야 실제로 손에 들어온 증강이 전부 발동한다.
-		PerkGrantChain.run(server, team, state, perk, random);
-		if (OpsMode.enabled) OpsServer.perkChosen(state, perk.id(), chooser, milestone);
+		String rerollId = PerkGrantChain.run(server, team, state, perk, random);
+		if (OpsMode.enabled) OpsServer.perkChosen(state, perk.id(), chooser, milestone, rerollId);
 		// 대기열에 아직 안 보여 준 선택권이 남아 있을 수 있다. 방금 얻은 것 때문에 그 후보가
 		// 틀려졌을 수 있으므로 여기서 다시 본다.
 		revalidatePendingOffers(server, state, random);

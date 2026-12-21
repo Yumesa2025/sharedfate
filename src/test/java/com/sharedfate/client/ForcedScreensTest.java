@@ -1,12 +1,14 @@
 package com.sharedfate.client;
 
 import com.sharedfate.TestBootstrap;
+import com.sharedfate.client.perk.DragonPrepVoteScreen;
 import com.sharedfate.client.perk.PerkDrawScreen;
 import com.sharedfate.client.perk.PerkOfferScreen;
 import com.sharedfate.client.trial.TrialEntranceScreen;
 import com.sharedfate.client.trial.TrialRouletteScreen;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CraftingScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -96,5 +98,16 @@ class ForcedScreensTest {
 		} catch (IOException error) {
 			throw new IllegalStateException(error);
 		}
+	}
+
+	@Test
+	void 포기_투표가_강제_창과_사망_화면을_밀어내지_않는다() throws Exception {
+		assertTrue(ForcedScreens.allowsAbandonVote(null));
+		assertTrue(ForcedScreens.allowsAbandonVote(allocate(ChatScreen.class)));
+		assertFalse(ForcedScreens.allowsAbandonVote(allocate(PerkOfferScreen.class)));
+		assertFalse(ForcedScreens.allowsAbandonVote(allocate(PerkDrawScreen.class)));
+		assertFalse(ForcedScreens.allowsAbandonVote(allocate(TrialRouletteScreen.class)));
+		assertFalse(ForcedScreens.allowsAbandonVote(allocate(DragonPrepVoteScreen.class)));
+		assertFalse(ForcedScreens.allowsAbandonVote(allocate(DeathScreen.class)));
 	}
 }

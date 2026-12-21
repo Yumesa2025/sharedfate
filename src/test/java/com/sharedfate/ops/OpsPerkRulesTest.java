@@ -154,11 +154,12 @@ class OpsPerkRulesTest {
 	@Test void 직접_선택과_시간초과_선택만_기록하고_덤의_주인은_제외한다() {
 		run.start(Map.of(a, "A", b, "B"), 1);
 		String direct = "sharedfate:light_step", auto = "sharedfate:rotating_buff", bonus = "sharedfate:bodyguard";
+		state.ownedPerks.addAll(List.of(direct, auto, bonus));
 		state.perkOwners.put(direct, a);
-		run.choice(state, direct, a, 5, 100);
+		run.choice(state, direct, a, 5, 100, null);
 		var offer = new PendingOffer(10, Optional.of(b), List.of(auto));
 		state.perkOwners.put(auto, b);
-		run.choice(state, auto, offer.chooser().orElse(null), offer.milestone(), 200);
+		run.choice(state, auto, offer.chooser().orElse(null), offer.milestone(), 200, null);
 		state.perkOwners.put(bonus, a);
 		var restored = OpsConfig.JSON.fromJson(OpsConfig.JSON.toJson(run), OpsRun.class);
 		var first = OpsServer.resultPerk(restored, direct);
@@ -187,5 +188,30 @@ class OpsPerkRulesTest {
 		assertEquals(2, run.rerollsUsed);
 		assertEquals(2, run.result.rerolls_used());
 		assertFalse(run.result.per_player().getFirst().died());
+	}
+
+	@Test void 환골탈태_선택은_남고_같은_증강을_다시_받아도_예전_선택은_사라진다() {
+		run.start(Map.of(a, "A", b, "B"), 1);
+		var rebirth = perk("golden_rebirth");
+		for (Perk p : PerkRegistry.all()) state.ownedPerks.add(p.id());
+		String old = perk("swap_exempt").id();
+		run.choice(state, old, a, 5, 100, null);
+		state.perkOwners.put(old, a);
+		PerkRarityReroll.rerollOnChoice(null, null, state, rebirth, RandomSource.create(1));
+		assertTrue(state.ownedPerks.contains(old));
+		assertTrue(state.perkOwners.isEmpty());
+		run.choice(state, rebirth.id(), b, 30, 200, rebirth.id());
+		assertNull(OpsServer.resultPerk(run, old).chosen_by());
+
+		String next = perk("light_step").id();
+		state.ownedPerks.add(next);
+		run.choice(state, next, a, 35, 300, null);
+		var restored = OpsConfig.JSON.fromJson(OpsConfig.JSON.toJson(run), OpsRun.class);
+		var chosen = OpsServer.resultPerk(restored, rebirth.id());
+		assertEquals(b, chosen.chosen_by());
+		assertEquals(30, chosen.chosen_level());
+		assertEquals(OpsRun.timestamp(200), chosen.chosen_at());
+		assertNull(OpsServer.resultPerk(restored, old).chosen_by());
+		assertEquals(a, OpsServer.resultPerk(restored, next).chosen_by());
 	}
 }

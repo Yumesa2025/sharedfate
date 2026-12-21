@@ -26,7 +26,7 @@ final class OpsFiles {
 	final List<OpsOptions> runOptions;
 	final TeamCreationSettings defaults;
 
-	OpsFiles(Path root, OpsConfig config, float health) {
+	OpsFiles(Path root, OpsConfig config, double health) {
 		defaults = OpsOptions.defaults(health);
 		runOptions = OpsOptions.table(defaults);
 		this.config = config;

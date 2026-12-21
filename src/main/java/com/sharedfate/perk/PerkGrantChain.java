@@ -67,13 +67,16 @@ final class PerkGrantChain {
 	 * <p>{@code chosen}은 부르는 쪽이 이미 {@code state.ownedPerks}에 넣어 둔 뒤 넘겨야 한다.
 	 * {@code item_grant}·{@code diamond_sundial}·{@code gambler}·
 	 * {@code rarity_grant}·{@code rarity_reroll} 다섯 가지 즉시 지급 효과를 연쇄로 처리한다.
+	 *
+	 * @return 보유 목록을 마지막으로 교체한 증강의 ID. 교체가 없으면 null
 	 */
-	static void run(@Nullable MinecraftServer server, @Nullable ShareTeam team,
+	static @Nullable String run(@Nullable MinecraftServer server, @Nullable ShareTeam team,
 			@Nullable TeamState state, @Nullable Perk chosen, @Nullable RandomSource random) {
 		if (state == null || chosen == null || chosen.id() == null) {
-			return;
+			return null;
 		}
 
+		String rerollId = null;
 		Set<String> visited = new HashSet<>();
 		Deque<Perk> queue = new ArrayDeque<>();
 		visited.add(chosen.id());
@@ -109,15 +112,15 @@ final class PerkGrantChain {
 					: PerkRarityGrant.grantOnChoiceDetailed(server, team, state, current, random)) {
 				enqueue(queue, visited, granted);
 			}
-			for (Perk granted
-					: PerkRarityReroll.rerollOnChoiceDetailed(server, team, state, current, random)) {
-				enqueue(queue, visited, granted);
-			}
+			var replacements = PerkRarityReroll.rerollOnChoiceDetailed(server, team, state, current, random);
+			if (!replacements.isEmpty()) rerollId = current.id();
+			for (Perk granted : replacements) enqueue(queue, visited, granted);
 		}
 
 		// 연쇄가 끝난 뒤에 딱 한 번 본다. 도중에 보면 「환골탈태」가 보유 목록을 갈아엎기
 		// 전의 세트 상태를 보게 된다.
 		syncSetRerolls(server, team, state);
+		return rerollId;
 	}
 
 	/**

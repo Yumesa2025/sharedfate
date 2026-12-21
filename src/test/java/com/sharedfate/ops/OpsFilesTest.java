@@ -353,4 +353,15 @@ class OpsFilesTest {
 		}
 		assertTrue(checked.containsAll(List.of("assignment1", "assignment2", "status", "result")));
 	}
+
+	@Test void 운영_기본_체력은_반올림한_뒤_배정_범위로_접는다() throws IOException {
+		for (var sample : Map.of(10.0, 20, 60.0, 40, 20.5, 21, 20.4999999, 20, 30.0, 30).entrySet()) {
+			files = new OpsFiles(root, OpsConfig.load(root), sample.getKey());
+			var health = files.runOptions.stream().filter(row -> row.key().equals("max_health")).findFirst().orElseThrow();
+			assertEquals(sample.getValue().toString(), health.initial().toString());
+			assertEquals(sample.getValue().floatValue(), accept(1, null).options().maxHealth());
+			Files.delete(files.inbox.resolve("claimed/party.json"));
+			assertEquals(files.defaults, OpsOptions.resolve(files.runOptions, OpsOptions.values(files.defaults)));
+		}
+	}
 }
