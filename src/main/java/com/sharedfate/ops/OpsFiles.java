@@ -8,6 +8,8 @@ import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
 import java.time.DateTimeException;
 import java.time.OffsetDateTime;
 import java.util.*;
@@ -70,8 +72,32 @@ final class OpsFiles {
 			while (bytes.hasRemaining()) channel.write(bytes);
 			channel.force(true);
 		}
+		// 이전 시도에서 남은 임시 파일도 같은 권한으로 공개한다.
+		ensureGroupRead(tmp);
 		if (once) Files.move(tmp, path, ATOMIC_MOVE);
 		else Files.move(tmp, path, ATOMIC_MOVE, REPLACE_EXISTING);
+	}
+
+	static Set<PosixFilePermission> withGroupRead(Set<PosixFilePermission> permissions) {
+		var updated = EnumSet.noneOf(PosixFilePermission.class);
+		updated.addAll(permissions);
+		updated.add(PosixFilePermission.GROUP_READ);
+		return updated;
+	}
+
+	private static void ensureGroupRead(Path tmp) {
+		try {
+			var view = Files.getFileAttributeView(tmp, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
+			if (view == null) return;
+			var permissions = view.readAttributes().permissions();
+			if (!permissions.contains(PosixFilePermission.GROUP_READ)) {
+				view.setPermissions(withGroupRead(permissions));
+			}
+		} catch (UnsupportedOperationException ignored) {
+			// 파일 시스템에서 POSIX 권한을 지원하지 않는다.
+		} catch (IOException e) {
+			SharedFateMod.LOGGER.warn("[OPS] 임시 파일에 그룹 읽기 권한을 추가하지 못했습니다: {}", tmp, e);
+		}
 	}
 
 	private record Reason(int schema_version, String run_id, String file, String code, String message,
