@@ -18,6 +18,40 @@ class AirJumpInputTest {
 	/** 공중 점프가 성립하는 상태(증강 보유·관전 아님 등). */
 	private static final boolean OK = true;
 
+	private static void releaseFor(AirJumpInput input, int ticks) {
+		for (int i = 0; i < ticks; i++) {
+			assertFalse(input.tick(AIR, UP, OK));
+		}
+	}
+
+	@Test
+	void 공중_첫_여섯_틱의_누름은_소비하지_않는다() {
+		for (int press = 1; press <= 6; press++) {
+			AirJumpInput input = new AirJumpInput();
+			input.tick(GROUND, UP, OK);
+			for (int tick = 1; tick <= press; tick++) {
+				assertFalse(input.tick(AIR, tick == 1 || tick == press, OK));
+			}
+			assertFalse(input.used());
+			releaseFor(input, Math.max(1, 6 - press));
+			assertTrue(input.tick(AIR, DOWN, OK));
+		}
+	}
+
+	@Test
+	void 일찍_누른_채_일곱_틱이_지나도_다시_눌러야_뛴다() {
+		AirJumpInput input = new AirJumpInput();
+		input.tick(GROUND, UP, OK);
+		input.tick(AIR, DOWN, OK);
+		input.tick(AIR, UP, OK);
+		for (int tick = 3; tick <= 9; tick++) {
+			assertFalse(input.tick(AIR, DOWN, OK));
+		}
+		assertFalse(input.used());
+		input.tick(AIR, UP, OK);
+		assertTrue(input.tick(AIR, DOWN, OK));
+	}
+
 	// ------------------------------------------------------------------ 기본 흐름
 
 	@Test
@@ -57,6 +91,7 @@ class AirJumpInputTest {
 		// 뗀다. 아직 뛰지는 않지만 다음 누름을 받을 준비가 된다.
 		assertFalse(input.tick(AIR, UP, OK));
 		assertTrue(input.armed());
+		releaseFor(input, 4);
 
 		assertTrue(input.tick(AIR, DOWN, OK));
 		assertTrue(input.used());
@@ -77,12 +112,13 @@ class AirJumpInputTest {
 	}
 
 	@Test
-	void 절벽에서_걸어_나가면_첫_누름이_공중_점프다() {
+	void 절벽에서_걸어_나가도_일곱_틱째부터_뛴다() {
 		AirJumpInput input = new AirJumpInput();
 		input.tick(GROUND, UP, OK);
 
-		// 키를 누르지 않은 채 땅이 사라졌다. 그 틱에 이미 준비가 된다.
-		assertFalse(input.tick(AIR, UP, OK));
+		releaseFor(input, 3);
+		assertFalse(input.tick(AIR, DOWN, OK));
+		releaseFor(input, 2);
 		assertTrue(input.tick(AIR, DOWN, OK));
 	}
 
@@ -92,7 +128,7 @@ class AirJumpInputTest {
 	void 한_번_뜬_동안_두_번은_못_쓴다() {
 		AirJumpInput input = new AirJumpInput();
 		input.tick(GROUND, UP, OK);
-		input.tick(AIR, UP, OK);
+		releaseFor(input, 6);
 		assertTrue(input.tick(AIR, DOWN, OK));
 
 		input.tick(AIR, UP, OK);
@@ -105,13 +141,15 @@ class AirJumpInputTest {
 	void 발판에_닿으면_다시_한_번_쓸_수_있다() {
 		AirJumpInput input = new AirJumpInput();
 		input.tick(GROUND, UP, OK);
-		input.tick(AIR, UP, OK);
+		releaseFor(input, 6);
 		assertTrue(input.tick(AIR, DOWN, OK));
 
 		// 물이든 사다리든 발판으로 넘겨받는다. 여기서는 참/거짓 하나로만 다룬다.
 		input.tick(GROUND, UP, OK);
 		assertFalse(input.used());
 
+		releaseFor(input, 4);
+		assertFalse(input.tick(AIR, DOWN, OK));
 		input.tick(AIR, UP, OK);
 		assertTrue(input.tick(AIR, DOWN, OK));
 	}
@@ -133,7 +171,7 @@ class AirJumpInputTest {
 	void 쓸_수_없는_상태면_한_번을_소비하지도_않는다() {
 		AirJumpInput input = new AirJumpInput();
 		input.tick(GROUND, UP, OK);
-		input.tick(AIR, UP, OK);
+		releaseFor(input, 6);
 
 		// 증강이 없거나 관전 중이라 지금은 안 된다.
 		assertFalse(input.tick(AIR, DOWN, false));
@@ -148,7 +186,9 @@ class AirJumpInputTest {
 	void 못_쓰는_동안_눌러_둔_키는_조건이_풀려도_터지지_않는다() {
 		AirJumpInput input = new AirJumpInput();
 		input.tick(GROUND, UP, false);
-		input.tick(AIR, UP, false);
+		for (int i = 0; i < 6; i++) {
+			input.tick(AIR, UP, false);
+		}
 		// 못 쓰는 동안 눌렀다. 여기서 눌린 것으로 기억해 두어야 한다.
 		assertFalse(input.tick(AIR, DOWN, false));
 
@@ -162,7 +202,7 @@ class AirJumpInputTest {
 	void 비우면_처음_상태로_돌아간다() {
 		AirJumpInput input = new AirJumpInput();
 		input.tick(GROUND, UP, OK);
-		input.tick(AIR, UP, OK);
+		releaseFor(input, 6);
 		assertTrue(input.tick(AIR, DOWN, OK));
 
 		input.reset();
@@ -172,6 +212,8 @@ class AirJumpInputTest {
 		// 비운 직후 공중에서 누르고 있어도, 뗀 적이 없으므로 바로 뛰지는 않는다.
 		assertFalse(input.tick(AIR, DOWN, OK));
 		input.tick(AIR, UP, OK);
+		assertFalse(input.tick(AIR, DOWN, OK));
+		releaseFor(input, 3);
 		assertTrue(input.tick(AIR, DOWN, OK));
 	}
 }

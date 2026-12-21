@@ -22,9 +22,18 @@ package com.sharedfate.ui;
  * <p>스페이스를 계속 누르고 있으면 공중 점프는 일어나지 않는다.
  */
 public final class AirJumpInput {
+	/**
+	 * 점프력 +50%면 초기 수직 속도 0.63으로 약 8틱에, 바닐라는 0.42로 약 6틱에 꼭대기에 닿는다.
+	 * 7틱째부터 받으면 빠른 연타(0.1~0.2초)는 막고 허공답보의 꼭대기 직전부터 다시 뛸 수 있다.
+	 * 두 번째 점프의 수직 속도는 max(power, 현재 속도)라 꼭대기 근처에서도 높이가 줄지 않는다.
+	 */
+	private static final int MIN_AIR_TICKS = 7;
+
+	/** 발판을 떠난 첫 틱부터 세고, 공중 점프를 허용할 때가 되면 더 세지 않는다. */
+	private int airTicks;
 	/** 지난 틱에 점프 키가 눌려 있었는가. 누르는 <b>순간</b>만 잡아내려고 들고 있다. */
 	private boolean jumpHeld;
-	/** 공중에서 점프 키를 뗀 적이 있는가. 이게 참이어야 다음 누름이 공중 점프가 된다. */
+	/** 공중에서 점프 키를 뗀 적이 있는가. 대기 시간이 지나도 이게 참이어야 뛸 수 있다. */
 	private boolean armed;
 	/** 지금 뜬 상태에서 이미 공중 점프를 썼는가. 땅에 닿으면 풀린다. */
 	private boolean used;
@@ -45,15 +54,19 @@ public final class AirJumpInput {
 
 		if (grounded) {
 			// 발판에 닿았다. 다음 도약은 처음부터 다시 센다.
+			airTicks = 0;
 			armed = false;
 			used = false;
 			return false;
+		}
+		if (airTicks < MIN_AIR_TICKS) {
+			airTicks++;
 		}
 		if (!jumpDown) {
 			// 공중에서 키를 뗐다. 이제부터의 누름은 땅 점프의 여운이 아니라 새 입력이다.
 			armed = true;
 		}
-		if (!allowed || !pressedNow || !armed || used) {
+		if (airTicks < MIN_AIR_TICKS || !allowed || !pressedNow || !armed || used) {
 			return false;
 		}
 		used = true;
@@ -64,12 +77,13 @@ public final class AirJumpInput {
 
 	/** 월드에서 나가거나 공중 점프가 꺼졌을 때 부른다. */
 	public void reset() {
+		airTicks = 0;
 		jumpHeld = false;
 		armed = false;
 		used = false;
 	}
 
-	/** 공중에서 키를 뗀 적이 있어 다음 누름이 공중 점프가 되는가. 시험·진단용. */
+	/** 공중에서 키를 뗀 적이 있어 새 누름을 구별할 수 있는가. 시험·진단용. */
 	public boolean armed() {
 		return armed;
 	}
