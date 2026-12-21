@@ -39,7 +39,7 @@ import java.util.UUID;
  * <p>둘이 <b>모두</b> 있어야 동작한다.
  *
  * <ol>
- *   <li><b>운영자 권한(level 2 이상)</b> — {@link CommandPermissionLevels#LEVEL_GAMEMASTERS}. 없으면 명령이
+ *   <li><b>운영자 권한 4</b> — {@link CommandPermissionLevels#LEVEL_OWNERS}. 없으면 명령이
  *       목록에 뜨지도 않고 파싱되지도 않는다. 일반 팀원에게는 없는 명령과 같다.</li>
  *   <li><b>설정 플래그</b> — {@code config/sharedfate.json} 의 {@code perkTestCommands}.
  *       기본값은 꺼짐이다.</li>
@@ -74,7 +74,7 @@ public final class PerkTestCommand {
 	public static LiteralArgumentBuilder<CommandSourceStack> node() {
 		return Commands.literal("perktest")
 				// 첫 번째 잠금. 통과 못 하면 명령이 목록에도 안 뜨고 파싱도 안 된다.
-				.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+				.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_OWNERS))
 				.executes(PerkTestCommand::status)
 				.then(Commands.literal("status").executes(PerkTestCommand::status))
 				.then(Commands.literal("give")

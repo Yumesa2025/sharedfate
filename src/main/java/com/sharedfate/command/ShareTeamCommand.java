@@ -817,7 +817,7 @@ public final class ShareTeamCommand {
 				/shareteam difficulty status — 지금 몇 %까지 올랐는지
 				/shareteam perk | perk list — 증강 선택 창 열기 / 보유 증강 보기
 				/shareteam version — 내 클라이언트와 서버가 같은 판인지 (all 은 운영자 전용)
-				/shareteam perktest — 증강을 시험합니다 (권한 2 이상, perkTestCommands 필요)
+				/shareteam perktest — 증강을 시험합니다 (권한 4, perkTestCommands=true 필요)
 				/shareteam reset — 서버를 처음 상태로 되돌립니다 (권한 2 이상)
 				  회차·팀·보유 증강·피해 기록·월드가 전부 사라지고 1회차로 돌아갑니다.
 				  무엇이 지워지는지 먼저 보여 주고, /yes 나 /수락 으로 확정합니다.
