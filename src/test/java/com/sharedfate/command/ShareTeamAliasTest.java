@@ -49,24 +49,30 @@ class ShareTeamAliasTest {
 	}
 
 	@Test
-	void 일반과_운영_모두_초기화와_증강_시험은_권한_2부터_파싱한다() {
+	void 일반과_운영_모두_초기화는_권한_2부터_증강_시험은_권한_4부터_파싱한다() {
 		boolean previous = OpsMode.enabled;
 		try {
 			for (boolean ops : new boolean[]{false, true}) {
 				OpsMode.enabled = ops;
 				setUp();
 				for (var level : new LevelBasedPermissionSet[]{LevelBasedPermissionSet.ALL,
-						LevelBasedPermissionSet.MODERATOR, LevelBasedPermissionSet.GAMEMASTER}) {
+						LevelBasedPermissionSet.MODERATOR, LevelBasedPermissionSet.GAMEMASTER,
+						LevelBasedPermissionSet.ADMIN, LevelBasedPermissionSet.OWNER}) {
 					var source = new CommandSourceStack(CommandSource.NULL, Vec3.ZERO, Vec2.ZERO,
 							null, level, Component.literal("시험"), null);
-					boolean allowed = level == LevelBasedPermissionSet.GAMEMASTER;
-					for (String node : new String[]{"reset", "perktest", "yes", "수락"}) {
-						assertEquals(allowed, dispatcher.getRoot().getChild("shareteam")
-								.getChild(node).canUse(source), node);
+					boolean canTest = level == LevelBasedPermissionSet.OWNER;
+					boolean canReset = level == LevelBasedPermissionSet.GAMEMASTER
+							|| level == LevelBasedPermissionSet.ADMIN || level == LevelBasedPermissionSet.OWNER;
+					var root = dispatcher.getRoot().getChild("shareteam");
+					assertEquals(canTest, root.getChild("perktest").canUse(source), "perktest");
+					for (String node : new String[]{"reset", "yes", "수락"}) {
+						assertEquals(canReset, root.getChild(node).canUse(source), node);
 					}
-					for (String command : new String[]{"shareteam reset", "shareteam perktest clear confirm",
-							"st perktest status", "yes", "수락"}) {
-						assertEquals(allowed, !dispatcher.parse(command, source).getReader().canRead(), command);
+					for (String command : new String[]{"shareteam reset", "shareteam yes", "st 수락", "yes", "수락"}) {
+						assertEquals(canReset, !dispatcher.parse(command, source).getReader().canRead(), command);
+					}
+					for (String command : new String[]{"shareteam perktest clear confirm", "st perktest status"}) {
+						assertEquals(canTest, !dispatcher.parse(command, source).getReader().canRead(), command);
 					}
 				}
 			}

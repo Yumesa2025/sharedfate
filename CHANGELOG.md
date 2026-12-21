@@ -3,7 +3,7 @@
 ## 0.47.7-daepoong — 2026-12-22
 
 - 잠긴 추가 칸을 인벤토리 안에서 비활성화했습니다. 칸 묶음이 인챈트 단추 등 창 위쪽의 클릭을 가로채지 않습니다.
-- 일반 서버와 운영 모드에서 `/shareteam reset`과 `/shareteam perktest`는 권한 2 이상부터 사용할 수 있습니다. 증강 시험은 기존처럼 `perkTestCommands`를 켜야 합니다.
+- 일반 서버와 운영 모드 모두 `/shareteam reset`은 권한 2 이상이 필요하고, `/shareteam perktest`는 권한 4와 `perkTestCommands=true`가 모두 필요합니다. 일반 플레이어에게는 두 명령 모두 사용이 제한되며 자동 완성에도 나타나지 않습니다.
 
 통신 규약은 45 그대로입니다. 판 문자열이 일치하도록 fate1 서버 jar 와 모드팩을 함께 교체해야 합니다.
 
