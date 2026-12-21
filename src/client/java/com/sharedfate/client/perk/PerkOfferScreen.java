@@ -7,6 +7,7 @@ import com.sharedfate.net.PerkVoteC2SPayload;
 import com.sharedfate.net.PerkVoteSyncPayload;
 import com.sharedfate.perk.PerkRarity;
 import com.sharedfate.ui.OwnedPerkPanelLayout;
+import com.sharedfate.ui.PerkOfferButtons;
 import com.sharedfate.ui.PerkCardDismiss;
 import com.sharedfate.ui.PerkCardFocus;
 import com.sharedfate.ui.PerkCardMetrics;
@@ -301,15 +302,9 @@ public class PerkOfferScreen extends Screen {
 	 */
 	private static final int MULTI_TYPE_MISSING_ROWS = 3;
 
-	/** 「다시 뽑기」 단추의 크기와 카드 아래 여백. */
-	/** 「보유 증강」 단추의 치수. 왼쪽 세트 판 폭에 맞춰 줄어든다. */
-	private static final int OWNED_BUTTON_HEIGHT = 14;
-	private static final int OWNED_BUTTON_WIDTH = 78;
 	/** 세트 판 아랫변과 단추 사이의 틈. */
 	private static final int OWNED_BUTTON_GAP = 4;
 
-	private static final int REROLL_HEIGHT = 16;
-	private static final int REROLL_WIDTH = 140;
 	private static final int REROLL_GAP = 5;
 
 	private final int milestone;
@@ -422,8 +417,9 @@ public class PerkOfferScreen extends Screen {
 	 */
 	private @Nullable String panelSignature;
 
-	/** 왼쪽 세트 판 아래의 「보유 증강」 단추. 자리가 없으면 만들지 않는다. */
+	/** 「현재 증강」 단추와 모달이 쓸 수 있는 높이. */
 	private @Nullable Button ownedButton;
+	private int ownedModalHeight;
 	/** 그 단추가 펴는 겹판. 떠 있는 동안 카드 클릭이 막힌다. */
 	private final OwnedPerkPanel ownedPanel = new OwnedPerkPanel();
 	/** 겹판이 지금 펴져 있는가. */
@@ -602,6 +598,13 @@ public class PerkOfferScreen extends Screen {
 		subtitleY = titleY + 14;
 		int headerBottom = subtitleY + 12;
 
+		// 다시 뽑기 단추는 카드 아래 가운데에 선다. 그릴 자리를 먼저 떼어 두지 않으면
+		// 카드가 그 자리까지 늘어나 단추와 겹친다.
+		// 선택자가 아닌 사람에게도 같은 자리에 선다 — 그쪽은 제안 단추다. 자리를 떼는 조건이
+		// 달라지면 사람마다 카드 높이가 달라져 같은 회차를 서로 다른 화면으로 보게 된다.
+		boolean showReroll = PerkRerollButton.visible(forced, canChoose)
+				|| PerkRerollButton.proposable(forced, canChoose);
+		PerkOfferButtons buttons = PerkOfferButtons.fit(this.width, SCREEN_MARGIN, showReroll);
 		cards.clear();
 		int count = Math.max(1, options.size());
 		// 왼쪽 세트 판이 쓸 폭을 먼저 뗀다. 뗄 수 없을 만큼 좁은 화면이면 0 을 뗀 것과 같은
@@ -609,7 +612,7 @@ public class PerkOfferScreen extends Screen {
 		PerkOfferCardRow row = PerkOfferCardRow.fit(
 				new PerkOfferCardRow.Limits(SCREEN_MARGIN, CARD_GAP, MIN_CARD_WIDTH,
 						PREFERRED_CARD_WIDTH, PANEL_MIN_CARD_WIDTH),
-				this.width, count, panelReserve());
+				this.width, count, panelReserve(buttons.columnWidth()));
 		cardWidth = row.cardWidth();
 		firstCardLeft = row.firstCardLeft();
 
@@ -619,13 +622,7 @@ public class PerkOfferScreen extends Screen {
 		}
 
 		int footerTop = Math.max(headerBottom + 46, this.height - 22);
-		// 다시 뽑기 단추는 카드 아래 가운데에 선다. 그릴 자리를 먼저 떼어 두지 않으면
-		// 카드가 그 자리까지 늘어나 단추와 겹친다.
-		// 선택자가 아닌 사람에게도 같은 자리에 선다 — 그쪽은 제안 단추다. 자리를 떼는 조건이
-		// 달라지면 사람마다 카드 높이가 달라져 같은 회차를 서로 다른 화면으로 보게 된다.
-		boolean showReroll = PerkRerollButton.visible(forced, canChoose)
-				|| PerkRerollButton.proposable(forced, canChoose);
-		int rerollBlock = showReroll ? REROLL_HEIGHT + REROLL_GAP : 0;
+		int rerollBlock = showReroll ? PerkOfferButtons.ROW_HEIGHT + REROLL_GAP : 0;
 		int room = footerTop - rerollBlock - headerBottom - 6;
 		// 아이콘을 큰 것부터 대 보고 세로·가로 자리가 모두 나오는 첫 크기를 고른다.
 		iconSize = 0;
@@ -648,17 +645,17 @@ public class PerkOfferScreen extends Screen {
 		// 등장 애니메이션은 카드를 잠깐 아래로 밀어 둔다. 아래 문구까지 여유가 있을 때만 쓴다.
 		entryAnimated = cardTop + cardHeight + ENTRY_RISE <= this.height - 20;
 
+		ownedOpen = false;
 		rerollButton = null;
 		if (showReroll) {
-			int rerollWidth = Math.min(REROLL_WIDTH, Math.max(80, this.width - SCREEN_MARGIN * 2));
 			// 화면이 아주 낮으면 카드가 방금 정한 자리를 넘어설 수 있다. 그래도 단추가 아래
 			// 안내 문구를 덮지 않도록 마지막에 한 번 더 위로 눌러 둔다.
 			int rerollY = Math.min(cardTop + cardHeight + REROLL_GAP,
-					this.height - 16 - REROLL_HEIGHT);
+					this.height - 16 - PerkOfferButtons.ROW_HEIGHT);
 			rerollButton = Button.builder(
 							Component.literal(rerollButtonLabel()),
 							button -> onRerollButtonPressed())
-					.bounds((this.width - rerollWidth) / 2, rerollY, rerollWidth, REROLL_HEIGHT)
+					.bounds(buttons.rerollX(), rerollY, buttons.rerollWidth(), PerkOfferButtons.ROW_HEIGHT)
 					.build();
 			addRenderableWidget(rerollButton);
 			refreshRerollButton();
@@ -670,44 +667,30 @@ public class PerkOfferScreen extends Screen {
 		// 새로 잡아야 한다. 창이 열린 뒤에 세트 패킷이 오는 경로는 표시가 달라지므로 저절로
 		// 따라온다.
 		panelSignature = null;
-		placeOwnedButton();
+		placeOwnedButton(buttons);
 		refreshSetPanel();
 	}
 
-	/**
-	 * 왼쪽 열 <b>맨 아래</b>에 「보유 증강」 단추를 세운다.
-	 *
-	 * <p>세트 판은 열의 위에서부터 자라고 이 단추는 아래에 붙는다. 둘이 겹치지 않도록
-	 * {@link #fitSetPanel} 이 단추 자리를 미리 떼어 낸다.
-	 *
-	 * <p>왼쪽 열이 없는 화면(카드가 너무 좁아져 {@code PerkOfferCardRow.fit} 이 자리 떼기를
-	 * 포기한 경우)에서는 <b>단추를 만들지 않는다.</b> 카드 위에 걸치느니 없는 편이 낫다.
-	 */
-	private void placeOwnedButton() {
+	private void placeOwnedButton(PerkOfferButtons buttons) {
 		ownedButton = null;
-		ownedOpen = false;
-		int available = firstCardLeft - PANEL_CARD_GAP - SCREEN_MARGIN;
-		if (available < OWNED_BUTTON_WIDTH) {
+		if (!buttons.showOwned()) {
 			return;
 		}
-		int y = ownedButtonTop();
-		if (y < cardTop) {
-			// 카드 띠가 단추 하나도 못 담을 만큼 낮다.
-			return;
+		int y;
+		if (rerollButton != null) {
+			y = rerollButton.getY();
+		} else {
+			// 카드가 좁아 왼쪽 열을 포기했으면 단추도 생략한다.
+			y = Math.min(cardTop + cardHeight, this.height - SCREEN_MARGIN) - buttons.ownedHeight();
+			if (firstCardLeft - PANEL_CARD_GAP - SCREEN_MARGIN < buttons.columnWidth() || y < cardTop) {
+				return;
+			}
 		}
+		ownedModalHeight = buttons.modalHeight(this.height, y);
 		ownedButton = Button.builder(Component.literal("현재 증강"), button -> toggleOwnedPanel())
-				.bounds(SCREEN_MARGIN, y, OWNED_BUTTON_WIDTH, OWNED_BUTTON_HEIGHT)
+				.bounds(buttons.ownedX(), y, PerkOfferButtons.OWNED_WIDTH, buttons.ownedHeight())
 				.build();
 		addRenderableWidget(ownedButton);
-	}
-
-	/** 「보유 증강」 단추의 윗변. 세트 판이 물러나야 하는 선이기도 하다. */
-	private int ownedButtonTop() {
-		int bottom = cardTop + cardHeight;
-		if (rerollButton != null) {
-			bottom = Math.min(bottom, rerollButton.getY() - 2);
-		}
-		return Math.min(bottom, this.height - SCREEN_MARGIN) - OWNED_BUTTON_HEIGHT;
 	}
 
 	/** 겹판을 폈다 접는다. 접는 쪽이 기본이라 다시 열면 언제나 맨 위부터 보인다. */
@@ -737,17 +720,17 @@ public class PerkOfferScreen extends Screen {
 	 * 스스로 말한다.
 	 */
 	private boolean canOpenOwnedPanel() {
-		return OwnedPerkPanelLayout.fit(this.width, this.height, OwnedPerkPanel.SCREEN_MARGIN,
+		return OwnedPerkPanelLayout.fit(this.width, ownedModalHeight, OwnedPerkPanel.SCREEN_MARGIN,
 				this.font.lineHeight, OwnedPerkPanel.PADDING).visible();
 	}
 
 	/**
-	 * 「보유 증강」 모달을 <b>화면 한가운데</b>에 세운다.
+	 * 「보유 증강」 모달을 가용 영역 가운데에 세운다.
 	 *
 	 * <p>모달이므로 왼쪽 열에 매이지 않는다. 뒤의 화면은 그대로 두고 어둠 한 겹만 덮는다.
 	 */
 	private void layoutOwnedPanel() {
-		ownedPanel.layout(this.font, this.width, this.height);
+		ownedPanel.layout(this.font, this.width, ownedModalHeight);
 	}
 
 	/** 단추 글자를 지금 상태에 맞춘다. */
@@ -770,22 +753,20 @@ public class PerkOfferScreen extends Screen {
 	}
 
 	/**
-	 * 왼쪽 세트 판이 서려면 카드 왼쪽에 비워 두어야 하는 폭. 그릴 줄이 없으면 0.
+	 * 왼쪽 세트 판이 서려면 카드 왼쪽에 비워 두어야 하는 폭. 세트 줄과 단추가 모두 없으면 0.
 	 *
 	 * <p>{@link #fitSetPanel} 이 재는 것과 <b>같은 값</b>이어야 한다. 여기서 덜 떼면 판이 자리에
 	 * 못 들어가 사라지고, 더 떼면 카드가 이유 없이 오른쪽으로 밀린다.
 	 */
-	private int panelReserve() {
+	private int panelReserve(int buttonWidth) {
 		List<PerkSetLines.Line> lines = ClientPerkSets.lines(PANEL_MAX_ROWS);
 		int setWidth = 0;
 		if (!lines.isEmpty()) {
 			setWidth = Math.max(PerkSetLines.blockWidth(lines, this.font::width, 0),
 					this.font.width(PANEL_TITLE)) + PANEL_PADDING * 2;
 		}
-		// 세트 줄이 아직 하나도 없어도 「보유 증강」 단추는 서야 하므로, 둘 중 넓은 쪽으로
-		// 뗀다. 뗀 자리가 카드를 최소 폭 아래로 밀면 PerkOfferCardRow.fit 이 통째로 포기하고,
-		// 그때는 단추도 함께 사라진다.
-		return Math.max(setWidth, OWNED_BUTTON_WIDTH) + PANEL_CARD_GAP;
+		int width = Math.max(setWidth, buttonWidth);
+		return width == 0 ? 0 : width + PANEL_CARD_GAP;
 	}
 
 	/**
@@ -835,8 +816,7 @@ public class PerkOfferScreen extends Screen {
 		int bottom = cardTop + cardHeight;
 		if (rerollButton != null) {
 			bottom = Math.min(bottom, rerollButton.getY() - 2);
-		}
-		if (ownedButton != null) {
+		} else if (ownedButton != null) {
 			// 「보유 증강」 단추가 열 맨 아래에 붙어 있다. 그 자리를 떼지 않으면 세트 줄이
 			// 많은 팀에서 판이 단추를 덮는다.
 			bottom = Math.min(bottom, ownedButton.getY() - OWNED_BUTTON_GAP);
