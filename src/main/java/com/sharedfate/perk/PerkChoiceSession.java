@@ -1,5 +1,7 @@
 package com.sharedfate.perk;
 
+import com.sharedfate.ops.OpsNameTags;
+
 import com.sharedfate.SharedFateMod;
 import com.sharedfate.net.DragonPrepVotePayload;
 import com.sharedfate.net.PerkCloseOfferPayload;
@@ -340,7 +342,9 @@ public final class PerkChoiceSession {
 			return;
 		}
 		if (current.prep.vote(player.getUUID(), target, playableIds(onlineMembers(server, team)))) {
-			current.voterNames.put(player.getUUID(), player.getGameProfile().name());
+			// 준비 투표 패킷은 이름을 64자로 제한한다.
+			String voter = OpsNameTags.plain(player);
+			current.voterNames.put(player.getUUID(), voter.length() <= 64 ? voter : player.getPlainTextName());
 			broadcastPrep(server, team, current);
 		}
 	}
@@ -596,7 +600,7 @@ public final class PerkChoiceSession {
 			return "팀원";
 		}
 		ServerPlayer picked = server.getPlayerList().getPlayer(offer.chooser().get());
-		return picked == null ? "팀원" : picked.getGameProfile().name();
+		return picked == null ? "팀원" : OpsNameTags.plain(picked);
 	}
 
 	// ------------------------------------------------------------------ 매 틱
@@ -1104,7 +1108,7 @@ public final class PerkChoiceSession {
 			List<ServerPlayer> audience, int durationTicks) {
 		List<String> names = new ArrayList<>();
 		for (ServerPlayer member : audience) {
-			names.add(member.getGameProfile().name());
+			names.add(OpsNameTags.plain(member));
 		}
 		return new PerkDrawPayload(names, chooserName(server, offer), Math.max(1, durationTicks));
 	}
