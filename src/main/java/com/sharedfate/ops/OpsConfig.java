@@ -20,6 +20,12 @@ public final class OpsConfig {
 			.serializeNulls().setPrettyPrinting().create();
 
 	boolean enabled;
+	boolean testCommands;
+	private static volatile boolean loadedTestCommands;
+
+	public static boolean testCommandsEnabled() {
+		return OpsMode.enabled && loadedTestCommands;
+	}
 	String instance = "fate1";
 	String assignDir = "daepoong/assign";
 	String resultDir = "daepoong/results";
@@ -49,6 +55,7 @@ public final class OpsConfig {
 			throw new IOException("운영 모드 설정값 오류: " + path);
 		}
 		loadedVoiceGroups = config.voiceGroups;
+		loadedTestCommands = config.testCommands;
 		return config;
 	}
 }
