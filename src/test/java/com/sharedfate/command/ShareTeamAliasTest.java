@@ -3,6 +3,17 @@ package com.sharedfate.command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.tree.CommandNode;
 import com.sharedfate.TestBootstrap;
+import com.sharedfate.ops.OpsMode;
+import io.netty.buffer.Unpooled;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
+import net.minecraft.network.chat.Component;
+import net.minecraft.commands.CommandSource;
+import net.minecraft.server.permissions.PermissionSet;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import com.sharedfate.config.SharedFateConfig;
 import net.minecraft.commands.CommandSourceStack;
 import org.junit.jupiter.api.BeforeAll;
@@ -34,6 +45,39 @@ class ShareTeamAliasTest {
 	void setUp() {
 		dispatcher = new CommandDispatcher<>();
 		ShareTeamCommand.register(dispatcher, new SharedFateConfig());
+	}
+
+	@Test
+	void 한글_포기_명령은_전송과_자동완성_뒤_원래_명령과_같은_함수를_실행한다() throws Exception {
+		boolean previous = OpsMode.enabled;
+		try {
+			OpsMode.enabled = true;
+			setUp();
+		} finally {
+			OpsMode.enabled = previous;
+		}
+		var source = new CommandSourceStack(CommandSource.NULL, Vec3.ZERO, Vec2.ZERO, null,
+				PermissionSet.NO_PERMISSIONS, Component.literal("시험"), null);
+		for (String[] pair : new String[][]{{"포기", ""}, {"포기 찬성", " yes"}, {"포기 반대", " no"}}) {
+			var buffer = new FriendlyByteBuf(Unpooled.buffer());
+			try {
+				ServerboundChatCommandPacket.STREAM_CODEC.encode(buffer, new ServerboundChatCommandPacket(pair[0]));
+				String command = ServerboundChatCommandPacket.STREAM_CODEC.decode(buffer).command();
+				assertEquals(pair[0], command);
+				var partial = dispatcher.parse(command.substring(0, command.length() - 1), source);
+				assertTrue(dispatcher.getCompletionSuggestions(partial).get().getList().stream()
+						.anyMatch(s -> command.endsWith(s.getText())));
+				var parsed = dispatcher.parse(command, source);
+				assertEquals(0, parsed.getReader().getRemainingLength());
+				assertSame(dispatcher.parse("shareteam abandon" + pair[1], source).getContext().getCommand(),
+						parsed.getContext().getCommand());
+				// 콘솔 출처로 실행해 플레이어 검사까지 도달하는지 본다.
+				assertSame(CommandSourceStack.ERROR_NOT_PLAYER,
+						assertThrows(CommandSyntaxException.class, () -> dispatcher.execute(parsed)).getType());
+			} finally {
+				buffer.release();
+			}
+		}
 	}
 
 	private CommandNode<CommandSourceStack> node(String name) {

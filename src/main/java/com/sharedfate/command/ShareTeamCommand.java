@@ -1,5 +1,6 @@
 package com.sharedfate.command;
 
+import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.commands.arguments.StringArgument;
@@ -10,6 +11,8 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.sharedfate.SharedFateMod;
+import com.sharedfate.ops.OpsServer;
+import com.sharedfate.ops.OpsServer.AbandonAction;
 import com.sharedfate.config.SharedFateConfig;
 import com.sharedfate.net.ClientVersionRegistry;
 import com.sharedfate.net.OpenTeamScreenPayload;
@@ -84,6 +87,18 @@ public final class ShareTeamCommand {
 					.then(Commands.literal("disband")
 							.executes(ShareTeamCommand::disbandPrompt)
 							.then(Commands.literal("confirm").executes(ShareTeamCommand::disband)));
+		} else {
+			Command<CommandSourceStack> ask = ctx -> OpsServer.abandon(ctx.getSource().getPlayerOrException(), AbandonAction.ASK);
+			Command<CommandSourceStack> yes = ctx -> OpsServer.abandon(ctx.getSource().getPlayerOrException(), AbandonAction.YES);
+			Command<CommandSourceStack> no = ctx -> OpsServer.abandon(ctx.getSource().getPlayerOrException(), AbandonAction.NO);
+			builder.then(Commands.literal("abandon").executes(ask)
+					.then(Commands.literal("confirm").executes(ctx ->
+							OpsServer.abandon(ctx.getSource().getPlayerOrException(), AbandonAction.CONFIRM)))
+					.then(Commands.literal("yes").executes(yes))
+					.then(Commands.literal("no").executes(no)));
+			dispatcher.register(Commands.literal("포기").executes(ask)
+					.then(Commands.literal("찬성").executes(yes))
+					.then(Commands.literal("반대").executes(no)));
 		}
 		LiteralCommandNode<CommandSourceStack> root = dispatcher.register(builder
 				// 아래 셋은 팀을 만들 때만 정한다.
