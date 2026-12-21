@@ -1,19 +1,12 @@
 package com.sharedfate.mixin;
 
 import com.sharedfate.inventory.ExpandedInventoryManager;
-import com.sharedfate.inventory.ExpandedInventoryMoves;
 import com.sharedfate.inventory.ExpandedMenuLayout;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MerchantMenu;
-import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Constant;
-import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * 주민 거래가 <b>추가 27칸의 재료도</b> 값으로 인정하게 한다.
@@ -66,51 +59,5 @@ public abstract class ExpandedMerchantMenuMixin {
 			return vanillaEnd;
 		}
 		return extraEnd;
-	}
-
-	/**
-	 * 추가 칸에서 쉬프트 클릭했을 때만 손본다.
-	 *
-	 * <p>바닐라는 그 번호를 아예 모르므로 아무 일도 일어나지 않는다. 바닐라가 인벤토리
-	 * 세 줄에서 핫바로 보내는 것과 같이 <b>핫바로</b> 보낸다. 값 칸은 바닐라도
-	 * 쉬프트 클릭으로 채우지 않으므로 여기서도 건드리지 않는다.
-	 */
-	@Inject(method = "quickMoveStack", at = @At("HEAD"), cancellable = true)
-	private void sharedfate$quickMoveFromExtra(
-			Player player, int index, CallbackInfoReturnable<ItemStack> cir) {
-		if (!ExpandedInventoryManager.enabled()) {
-			return;
-		}
-		AbstractContainerMenu menu = (AbstractContainerMenu) (Object) this;
-		ExpandedMenuLayout layout = (ExpandedMenuLayout) menu;
-		int extraStart = layout.sharedfate$extraSlotStart();
-		int playerStart = layout.sharedfate$playerSlotStart();
-		if (extraStart < 0 || playerStart < 0 || index < extraStart
-				|| index >= extraStart + ExpandedInventoryManager.EXTRA_SIZE) {
-			return;
-		}
-		Slot slot = menu.getSlot(index);
-		if (!slot.hasItem() || !slot.mayPickup(player)) {
-			cir.setReturnValue(ItemStack.EMPTY);
-			return;
-		}
-		ItemStack stack = slot.getItem();
-		ItemStack original = stack.copy();
-		if (!ExpandedInventoryMoves.move(
-				menu, stack, ExpandedInventoryMoves.hotbarOrder(playerStart), false)) {
-			cir.setReturnValue(ItemStack.EMPTY);
-			return;
-		}
-		if (stack.isEmpty()) {
-			slot.setByPlayer(ItemStack.EMPTY, original);
-		} else {
-			slot.setChanged();
-		}
-		if (stack.getCount() == original.getCount()) {
-			cir.setReturnValue(ItemStack.EMPTY);
-			return;
-		}
-		slot.onTake(player, stack);
-		cir.setReturnValue(original);
 	}
 }

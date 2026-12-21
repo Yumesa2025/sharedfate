@@ -150,7 +150,7 @@ class ExpandedMerchantMenuTest {
 
 		assertTrue(merged.stream().anyMatch(name -> name.contains("alsoScanExtraSlots")),
 				"값 채우기 범위 넓히기가 병합되어야 한다: " + merged);
-		assertTrue(merged.stream().anyMatch(name -> name.contains("quickMoveFromExtra")),
+		assertTrue(merged.stream().anyMatch(name -> name.contains("classifyExtraAsMain")),
 				"추가 칸 쉬프트 클릭이 병합되어야 한다: " + merged);
 		assertDoesNotThrow(() -> paymentFiller(),
 				"이 메서드가 사라지면 값 채우기 범위를 넓힐 자리가 없다");
