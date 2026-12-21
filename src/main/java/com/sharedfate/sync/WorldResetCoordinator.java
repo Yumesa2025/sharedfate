@@ -1,5 +1,6 @@
 package com.sharedfate.sync;
 
+import com.sharedfate.ops.OpsMode;
 import com.sharedfate.SharedFateMod;
 import com.sharedfate.team.ShareTeam;
 import com.sharedfate.net.WorldResetPayload;
@@ -211,7 +212,7 @@ public final class WorldResetCoordinator {
 		pendingRunReset = reason == GameOverCountdown.Reason.RUN_RESET;
 		WorldResetPayload payload = new WorldResetPayload(
 				RunProgressManager.runNumber(), ticksRemaining, reason);
-		for (var player : server.getPlayerList().getPlayers()) {
+		for (var player : OpsMode.participants(server.getPlayerList().getPlayers())) {
 			ServerPlayNetworking.send(player, payload);
 		}
 		server.getPlayerList().broadcastSystemMessage(Component.literal(announcement), false);

@@ -4,6 +4,9 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.Strictness;
 import java.io.IOException;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -20,6 +23,34 @@ public final class OpsConfig {
 			.serializeNulls().setPrettyPrinting().create();
 
 	boolean enabled;
+	private com.google.gson.JsonArray observers = new com.google.gson.JsonArray();
+	transient Set<UUID> observerIds = Set.of();
+
+	boolean isObserver(UUID id) {
+		return enabled && observerIds.contains(id);
+	}
+
+	private void readObservers() {
+		if (observers == null) return;
+		Set<UUID> ids = new HashSet<>();
+		for (var entry : observers) {
+			if (entry.isJsonPrimitive() && entry.getAsJsonPrimitive().isString()) {
+				String raw = entry.getAsString();
+				try {
+					UUID id = UUID.fromString(raw);
+					if (id.toString().equalsIgnoreCase(raw)) {
+						ids.add(id);
+						continue;
+					}
+				} catch (IllegalArgumentException ignored) {
+					// 잘못된 항목만 건너뛴다.
+				}
+			}
+			org.slf4j.LoggerFactory.getLogger(OpsConfig.class).warn("[OPS] 잘못된 관전자 UUID 무시: {}", entry);
+		}
+		observerIds = Set.copyOf(ids);
+	}
+
 	boolean testCommands;
 	private static volatile boolean loadedTestCommands;
 
@@ -55,6 +86,7 @@ public final class OpsConfig {
 				|| config.assignMaxAgeSeconds < 0 || config.pregenerateRadiusChunks < 0) {
 			throw new IOException("운영 모드 설정값 오류: " + path);
 		}
+		config.readObservers();
 		loadedVoiceGroups = config.voiceGroups;
 		loadedTestCommands = config.testCommands;
 		return config;

@@ -1,5 +1,6 @@
 package com.sharedfate.net;
 
+import com.sharedfate.ops.OpsMode;
 import com.sharedfate.perk.MobPerkModifiers;
 import com.sharedfate.perk.PerkDamage;
 import com.sharedfate.perk.PerkHealthRules;
@@ -83,7 +84,7 @@ public final class StatSnapshotBroadcaster {
 				* difficulty);
 
 		Set<UUID> online = new HashSet<>();
-		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+		for (ServerPlayer player : OpsMode.participants(server.getPlayerList().getPlayers())) {
 			UUID playerId = player.getUUID();
 			online.add(playerId);
 			StatSnapshotPayload now = of(player, mobHealth, mobDamage);

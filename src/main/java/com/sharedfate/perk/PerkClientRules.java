@@ -1,5 +1,6 @@
 package com.sharedfate.perk;
 
+import com.sharedfate.ops.OpsMode;
 import com.sharedfate.net.PerkClientFeaturesPayload;
 import com.sharedfate.perk.effect.DoubleJumpEffect;
 import com.sharedfate.perk.effect.HideHudEffect;
@@ -152,7 +153,7 @@ public final class PerkClientRules {
 	 * 증강이 바뀌는 순간이 드물어 {@link #SCAN_INTERVAL_TICKS} 마다 본다.
 	 */
 	public static void tick(MinecraftServer server) {
-		List<ServerPlayer> players = server.getPlayerList().getPlayers();
+		List<ServerPlayer> players = OpsMode.participants(server.getPlayerList().getPlayers());
 		trackGround(players);
 
 		if (++scanCooldown < SCAN_INTERVAL_TICKS) {

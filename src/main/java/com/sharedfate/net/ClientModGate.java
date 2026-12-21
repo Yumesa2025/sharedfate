@@ -68,6 +68,7 @@ public final class ClientModGate {
 
 	/** 통합 서버의 메뉴도 같은 클래스를 쓰므로 논리 클라이언트에만 악수를 요구한다. */
 	public static boolean enabledFor(Player player) {
+		if (player instanceof net.minecraft.server.level.ServerPlayer && OpsMode.isObserver(player.getUUID())) return false;
 		return player == null || player.level() == null || !player.level().isClientSide() || active();
 	}
 
@@ -99,6 +100,7 @@ public final class ClientModGate {
 	public static void register() {
 		ServerConfigurationConnectionEvents.CONFIGURE.register((handler, server) -> {
 			handler.getPacketContext().set(VERSION, null);
+			if (OpsMode.isObserver(handler.getOwner().id())) return;
 			String required = ClientVersionRegistry.serverModVersion();
 			if (!ServerConfigurationNetworking.canSend(handler, HandshakePayload.TYPE)) {
 				if (OpsMode.requireExactVersion || SharedFateMod.config.requireClientMod

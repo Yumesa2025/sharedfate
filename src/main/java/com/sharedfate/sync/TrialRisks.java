@@ -509,6 +509,7 @@ public final class TrialRisks {
 		// 피해는 반경 안에 남아 있는 사람에게만 들어간다. 움직였으면 빗나간 것이다.
 		for (ServerPlayer nearby : end.getEntitiesOfClass(ServerPlayer.class,
 				new AABB(at, at).inflate(strike.radius()))) {
+			if (com.sharedfate.ops.OpsMode.isObserver(nearby.getUUID())) continue;
 			if (!insideMark(nearby.position(), at, strike.radius())) {
 				continue;
 			}

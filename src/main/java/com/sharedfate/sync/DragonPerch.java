@@ -1,5 +1,6 @@
 package com.sharedfate.sync;
 
+import com.sharedfate.ops.OpsMode;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -504,7 +505,7 @@ public final class DragonPerch {
 			return;
 		}
 		deflectHeardAt = now;
-		TrialWarning.playEach(level, level.players(), SoundEvents.SHIELD_BLOCK, 1.0F, 0.8F);
+		TrialWarning.playEach(level, OpsMode.participants(level.players()), SoundEvents.SHIELD_BLOCK, 1.0F, 0.8F);
 	}
 
 	// ------------------------------------------------------------------ 드래곤에게서 읽는 것

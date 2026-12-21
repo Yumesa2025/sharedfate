@@ -32,6 +32,61 @@ class OpsFilesTest {
 		files.prepare();
 	}
 
+	@Test void observerRequiresOpsModeAndListedId() {
+		var saved = OpsMode.observers;
+		boolean enabled = OpsMode.enabled;
+		try {
+			OpsMode.observers = Set.of(A);
+			OpsMode.enabled = false;
+			assertFalse(OpsMode.isObserver(A));
+			OpsMode.enabled = true;
+			assertTrue(OpsMode.isObserver(A));
+			assertFalse(OpsMode.isObserver(B));
+		} finally {
+			OpsMode.observers = saved;
+			OpsMode.enabled = enabled;
+		}
+	}
+
+	@Test void observerConfig() throws IOException {
+		assertFalse(OpsConfig.load(root).isObserver(A));
+		var path = root.resolve("config/sharedfate-ops.json");
+		Files.writeString(path, """
+				{"enabled":true,"observers":[]}
+				""");
+		assertFalse(OpsConfig.load(root).isObserver(A));
+		Files.writeString(path, """
+				{"enabled":true,"observers":["bad","1-2-3-4-5","%s",null,123]}
+				""".formatted(A));
+		var config = OpsConfig.load(root);
+		assertTrue(config.isObserver(A));
+		assertFalse(config.isObserver(B));
+		config.enabled = false;
+		assertFalse(config.isObserver(A));
+	}
+
+	@Test void observerExcludedFromAssignmentVoteAndResult() throws IOException {
+		Files.writeString(root.resolve("config/sharedfate-ops.json"), """
+				{"enabled":true,"observers":["%s"]}
+				""".formatted(A));
+		files = new OpsFiles(root, OpsConfig.load(root), 28);
+		Files.writeString(files.inbox.resolve("a.json"), valid("a", 0).toString());
+		var assignment = files.poll(NOW, 1, true);
+		assertEquals(List.of(B), assignment.members());
+		var run = files.newRun(assignment, 1, NOW);
+		run.start(Map.of(A, "Observer", B, "Player"), NOW);
+		assertEquals(List.of(B), run.started);
+		assertFalse(OpsServer.canAbandon(run, A));
+		assertTrue(OpsServer.canAbandon(run, B));
+		var status = OpsRun.status(run, false, "s", "v", NOW, true, files.runOptions);
+		assertEquals(List.of(B), status.members());
+		run.depart(B, NOW);
+		run.finish("s", "v", "abandoned", NOW, null, 0, null, List.of());
+		assertFalse(OpsConfig.JSON.toJson(run.result).contains(A.toString()));
+		assertFalse(run.result.returnPlayers());
+		assertTrue(run.result.returnPlayers(true));
+	}
+
 	JsonObject valid(String id, long age) {
 		return OpsConfig.JSON.toJsonTree(Map.of("schema_version", 1, "run_id", id, "instance", "fate1",
 				"created_at", OpsRun.timestamp(NOW - age), "members", List.of(A, B), "extra", true)).getAsJsonObject();
@@ -73,7 +128,9 @@ class OpsFilesTest {
 		assertFalse(OpsConfig.voiceGroupsEnabled());
 		assertFalse(config.testCommands);
 		assertNull(config.profilesFile);
-		assertEquals(16, OpsConfig.JSON.toJsonTree(config).getAsJsonObject().size());
+		var defaults = OpsConfig.JSON.toJsonTree(config).getAsJsonObject();
+		assertTrue(defaults.getAsJsonArray("observers").isEmpty());
+		assertEquals(17, defaults.size());
 		assertEquals(root.resolve("daepoong/assign"), files.inbox);
 		assertEquals(root.resolve("daepoong/results"), files.results);
 		assertEquals(root.resolve("daepoong/status.json"), files.status);

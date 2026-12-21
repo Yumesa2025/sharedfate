@@ -48,7 +48,9 @@ public final class OpsNameTags {
 			SharedFateMod.LOGGER.warn("[OPS] 잘못된 profilesFile 경로: {}", file);
 			return;
 		}
-		ServerPlayerEvents.JOIN.register(player -> manager.refresh(player.level().getServer(), true));
+		ServerPlayerEvents.JOIN.register(player -> {
+			if (!OpsMode.isObserver(player.getUUID())) manager.refresh(player.level().getServer(), true);
+		});
 		ServerPlayerEvents.LEAVE.register(player -> {
 			for (Tag tag : manager.tags.values()) tag.forget(player.getUUID());
 			manager.remove(player.getUUID(), player.level().getServer());
@@ -56,9 +58,11 @@ public final class OpsNameTags {
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			if (++manager.ticks % 60 == 0) manager.refresh(server, false);
 			var list = server.getPlayerList();
+			if (manager.tags.isEmpty()) return;
+			var viewers = OpsMode.participants(list.getPlayers());
 			for (var entry : manager.tags.entrySet()) {
 				ServerPlayer owner = list.getPlayer(entry.getKey());
-				if (owner != null) entry.getValue().tick(owner, list.getPlayers());
+				if (owner != null) entry.getValue().tick(owner, viewers);
 			}
 		});
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
@@ -81,7 +85,8 @@ public final class OpsNameTags {
 		var list = server.getPlayerList();
 		Map<UUID, Component> next = new HashMap<>();
 		List<ServerPlayer> changed = new ArrayList<>();
-		for (var player : list.getPlayers()) {
+		var participants = OpsMode.participants(list.getPlayers());
+		for (var player : participants) {
 			UUID id = player.getUUID();
 			var name = profiles.display(id, player.getPlainTextName());
 			if (name != null) next.put(id, name);
@@ -93,7 +98,8 @@ public final class OpsNameTags {
 		}
 		names = Map.copyOf(next);
 		if (changed.isEmpty()) return;
-		list.getPlayers().forEach(TeamBroadcaster::sendTo);
+		participants.forEach(TeamBroadcaster::sendTo);
+		// 일반 탭 목록 갱신은 관전자도 받을 수 있는 바닐라 패킷이다.
 		list.broadcastAll(new ClientboundPlayerInfoUpdatePacket(
 				EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME), changed));
 	}
@@ -125,7 +131,7 @@ public final class OpsNameTags {
 		}
 
 		void clear(MinecraftServer server) {
-			for (var viewer : server.getPlayerList().getPlayers()) {
+			for (var viewer : OpsMode.participants(server.getPlayerList().getPlayers())) {
 				if (shown.containsKey(viewer.getUUID())) hide(viewer);
 				if (hidden.contains(viewer.getUUID()))
 					viewer.connection.send(ClientboundSetPlayerTeamPacket.createRemovePacket(team));

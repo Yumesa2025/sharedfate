@@ -187,6 +187,7 @@ public class SharedFateMod implements ModInitializer {
 		ServerTickEvents.END_SERVER_TICK.register(
 				com.sharedfate.sync.DragonTrialManager::tick);
 		ServerPlayerEvents.JOIN.register(player -> {
+			if (com.sharedfate.ops.OpsMode.isObserver(player.getUUID())) return;
 			com.sharedfate.perk.PerkFlightCharm.onPlayerJoin(player);
 			// 유적 좌표는 저장하지 않으므로 서버를 다시 켜면 비어 있다. 여기서 한 번 채운다.
 			// 이미 있으면 아무 일도 하지 않는다 — 접속할 때마다 구조물을 다시 찾지 않는다.
@@ -219,6 +220,7 @@ public class SharedFateMod implements ModInitializer {
 			com.sharedfate.command.PerkTestCommand.warnOnJoin(player);
 		});
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+			if (com.sharedfate.ops.OpsMode.isObserver(newPlayer.getUUID())) return;
 			com.sharedfate.perk.PerkFlightCharm.onRespawn(oldPlayer, newPlayer);
 			StatMirror.forget(oldPlayer.getUUID());
 			MaxHealthAttribute.refresh(newPlayer, config.sharedMaxHealth);
@@ -234,6 +236,7 @@ public class SharedFateMod implements ModInitializer {
 			PerkManager.refreshPlayer(newPlayer);
 		});
 		ServerPlayerEvents.LEAVE.register(player -> {
+			if (com.sharedfate.ops.OpsMode.isObserver(player.getUUID())) return;
 			// 저장되기 전에 비행 허가를 걷어내야 영구 비행이 안 남는다.
 			com.sharedfate.perk.PerkFlightCharm.onPlayerLeave(player);
 			var state = TeamLookup.stateOf(player.getUUID());

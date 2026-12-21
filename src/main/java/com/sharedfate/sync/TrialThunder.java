@@ -1,5 +1,6 @@
 package com.sharedfate.sync;
 
+import com.sharedfate.ops.OpsMode;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
@@ -87,7 +88,7 @@ final class TrialThunder {
 		float thunderPitch = 0.8F + end.getRandom().nextFloat() * 0.2F;
 		float impactPitch = 0.5F + end.getRandom().nextFloat() * 0.2F;
 		double reach = EntityTypes.LIGHTNING_BOLT.clientTrackingRange() * 16.0;
-		for (ServerPlayer listener : end.players()) {
+		for (ServerPlayer listener : OpsMode.participants(end.players())) {
 			if (listener.distanceToSqr(at) > reach * reach) {
 				continue;
 			}

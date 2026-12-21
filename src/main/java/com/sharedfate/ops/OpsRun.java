@@ -32,6 +32,9 @@ final class OpsRun {
 				abandon = new Abandon("offline", null, List.of(), List.of(), null, null);
 		}
 		boolean returnPlayers() { return abandon == null || "vote".equals(abandon.reason()); }
+		boolean returnPlayers(boolean observerPresent) {
+			return returnPlayers() || (resetWorld() && observerPresent);
+		}
 		boolean resetWorld() { return !"cancelled".equals(outcome); }
 	}
 	record Status(int schema_version, String instance, String state, String run_id,

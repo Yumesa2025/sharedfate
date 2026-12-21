@@ -1,5 +1,6 @@
 package com.sharedfate.sync;
 
+import com.sharedfate.ops.OpsMode;
 import com.sharedfate.SharedFateMod;
 import com.sharedfate.mixin.EnderDragonFightAccessor;
 import com.sharedfate.team.ShareTeam;
@@ -367,7 +368,7 @@ public final class DragonTrialManager {
 		if (!endFightLive(end)) {
 			return;
 		}
-		for (ServerPlayer player : end.players()) {
+		for (ServerPlayer player : OpsMode.participants(end.players())) {
 			ShareTeam team = TeamManager.get(server).teamOf(player.getUUID());
 			if (team == null) {
 				continue;
@@ -1550,7 +1551,7 @@ public final class DragonTrialManager {
 	 */
 	private static void releaseOrphanDragon(ServerLevel end, long now) {
 		// 멈춘 세션까지 센다 — 멈춘 시련 세션의 드래곤은 강화를 쥔 채 그 팀을 기다린다.
-		if (now % ORPHAN_SWEEP_TICKS != 0L || end.players().isEmpty()
+		if (now % ORPHAN_SWEEP_TICKS != 0L || OpsMode.participants(end.players()).isEmpty()
 				|| anyTrialSession(SESSIONS.values(), null) != null) {
 			return;
 		}

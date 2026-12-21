@@ -1,5 +1,6 @@
 package com.sharedfate.perk;
 
+import com.sharedfate.ops.OpsMode;
 import com.sharedfate.SharedFateMod;
 import com.sharedfate.perk.effect.ConditionalEffect;
 import com.sharedfate.perk.effect.SneakSpeedEffect;
@@ -84,7 +85,7 @@ public final class ConditionalPerkManager {
 		}
 		tickCounter = 0;
 
-		for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) {
+		for (ServerPlayer player : List.copyOf(OpsMode.participants(server.getPlayerList().getPlayers()))) {
 			refreshPlayer(player);
 		}
 	}
@@ -98,7 +99,7 @@ public final class ConditionalPerkManager {
 	 * 주기에 묶여 버리기 때문이다.
 	 */
 	private static void tickFast(MinecraftServer server) {
-		for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) {
+		for (ServerPlayer player : List.copyOf(OpsMode.participants(server.getPlayerList().getPlayers()))) {
 			refreshFastPlayer(player);
 		}
 	}
