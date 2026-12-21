@@ -106,6 +106,7 @@ class ForcedScreensTest {
 		assertTrue(ForcedScreens.allowsAbandonVote(allocate(ChatScreen.class)));
 		assertFalse(ForcedScreens.allowsAbandonVote(allocate(PerkOfferScreen.class)));
 		assertFalse(ForcedScreens.allowsAbandonVote(allocate(PerkDrawScreen.class)));
+		assertFalse(ForcedScreens.allowsAbandonVote(allocate(TrialEntranceScreen.class)));
 		assertFalse(ForcedScreens.allowsAbandonVote(allocate(TrialRouletteScreen.class)));
 		assertFalse(ForcedScreens.allowsAbandonVote(allocate(DragonPrepVoteScreen.class)));
 		assertFalse(ForcedScreens.allowsAbandonVote(allocate(DeathScreen.class)));
