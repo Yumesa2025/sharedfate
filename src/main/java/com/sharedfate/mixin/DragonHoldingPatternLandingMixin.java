@@ -38,7 +38,7 @@ import org.spongepowered.asm.mixin.injection.At;
  *
  * <p>{@code @Redirect} 를 쓰지 않은 것은 {@code original.call} 이 <b>바닐라 호출 그 자체</b>라
  * 손으로 다시 적을 것이 없고, 다른 모드가 같은 호출을 감싸도 사슬로 이어지기 때문이다. 이 저장소가
- * 이미 쓰는 길이다({@code BedBlockEndBlastMixin} · {@code ExpandedQuickMoveFallbackMixin}).
+ * 이미 쓰는 길이다({@code BedBlockEndBlastMixin} · {@code ExpandedQuickMoveGuardMixin}).
  *
  * <h2>⚠ {@code ordinal = 0} 의 근거 — 이 메서드의 {@code nextInt} 는 <b>넷</b>이다</h2>
  *

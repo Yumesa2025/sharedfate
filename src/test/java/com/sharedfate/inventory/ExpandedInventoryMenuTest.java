@@ -275,7 +275,7 @@ class ExpandedInventoryMenuTest {
 		menu.getSlot(extra).set(new ItemStack(Items.COBBLESTONE, 20));
 
 		// 실제 클릭과 같은 길 — doClick 의 공통 자리를 거쳐 InventoryMenu 로 간다.
-		ItemStack moved = ExpandedQuickMoveFallback.quickMove(
+		ItemStack moved = ExpandedQuickMoveGuard.quickMove(
 				menu, null, extra, menu::quickMoveStack);
 
 		assertEquals(20, moved.getCount());
@@ -320,7 +320,7 @@ class ExpandedInventoryMenuTest {
 		int extra = ExpandedInventoryManager.VANILLA_INVENTORY_MENU_SIZE;
 		menu.getSlot(extra).set(new ItemStack(Items.DIAMOND, 3));
 
-		ItemStack moved = ExpandedQuickMoveFallback.quickMove(
+		ItemStack moved = ExpandedQuickMoveGuard.quickMove(
 				menu, null, extra, menu::quickMoveStack);
 
 		assertTrue(moved.isEmpty(), "옮긴 것이 없으면 빈 스택이어야 반복이 끝난다");
@@ -363,7 +363,7 @@ class ExpandedInventoryMenuTest {
 		menu.getSlot(10).set(new ItemStack(Items.COBBLESTONE, 5));
 		menu.getSlot(46).set(new ItemStack(Items.COBBLESTONE, 10));
 
-		ItemStack moved = ExpandedQuickMoveFallback.quickMove(menu, null, 10, menu::quickMoveStack);
+		ItemStack moved = ExpandedQuickMoveGuard.quickMove(menu, null, 10, menu::quickMoveStack);
 
 		assertEquals(5, moved.getCount());
 		assertEquals(5, menu.getSlot(37).getItem().getCount(), "핫바 첫 칸으로 가야 한다");

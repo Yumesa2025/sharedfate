@@ -1,7 +1,7 @@
 package com.sharedfate.mixin;
 
 import com.sharedfate.inventory.ExpandedMenuLayout;
-import com.sharedfate.inventory.ExpandedQuickMoveFallback;
+import com.sharedfate.inventory.ExpandedQuickMoveGuard;
 import net.minecraft.world.inventory.*;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -22,7 +22,7 @@ public abstract class ExpandedQuickMoveSourceMixin {
 					target = "Lnet/minecraft/world/inventory/Slot;hasItem()Z"))
 	private int sharedfate$classifyExtraAsMain(int index) {
 		AbstractContainerMenu menu = (AbstractContainerMenu) (Object) this;
-		return ExpandedQuickMoveFallback.fromExtraSlot(menu, index)
+		return ExpandedQuickMoveGuard.fromExtraSlot(menu, index)
 				? ((ExpandedMenuLayout) menu).sharedfate$playerSlotStart() : index;
 	}
 }

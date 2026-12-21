@@ -292,7 +292,7 @@ class EnchantmentDiamondCostTest {
 	}
 
 	@Test
-	void 추가_칸에서_쉬프트_클릭하면_위_세_줄이_아니라_핫바로_간다() throws Exception {
+	void 인챈트할_물건이_있으면_추가_칸의_조약돌은_제자리에_남는다() throws Exception {
 		Player player = hollowPlayer(false);
 		ExpandedInventoryManager.extraFor(player).setClientActive(true);
 		EnchantmentMenu menu = readyMenu(player, 0);
@@ -302,9 +302,9 @@ class EnchantmentDiamondCostTest {
 
 		menu.clicked(38, 0, ContainerInput.QUICK_MOVE, player);
 
-		assertEquals(20, menu.getSlot(29).getItem().getCount(), "핫바 첫 칸으로 가야 한다");
+		assertTrue(menu.getSlot(29).getItem().isEmpty());
 		assertEquals(10, menu.getSlot(2).getItem().getCount(), "위 세 줄로 합쳐지면 안 된다");
-		assertTrue(menu.getSlot(38).getItem().isEmpty());
+		assertEquals(20, menu.getSlot(38).getItem().getCount());
 	}
 
 	// ------------------------------------------------------------- 레벨 소모

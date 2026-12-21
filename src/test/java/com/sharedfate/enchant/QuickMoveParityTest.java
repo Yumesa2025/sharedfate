@@ -4,6 +4,10 @@ import com.sharedfate.SharedFateMod;
 import com.sharedfate.TestBootstrap;
 import com.sharedfate.config.SharedFateConfig;
 import com.sharedfate.inventory.*;
+import com.sharedfate.net.ClientModGate;
+import com.sharedfate.storage.TeamStorage;
+import com.sharedfate.team.TeamState;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.registries.Registries;
@@ -132,7 +136,7 @@ class QuickMoveParityTest {
 		return RecipePropertySet.create(List.of(Ingredient.of(item)));
 	}
 
-	private static int destination(Screen screen, int count, Item item, boolean extra) throws Exception {
+	private static Player preparePlayer(int count) throws Exception {
 		ExpandedInventoryManager.clearRuntimeState();
 		var player = hollowPlayer(false);
 		var level = (MenuLevel) unsafe().allocateInstance(MenuLevel.class);
@@ -153,6 +157,11 @@ class QuickMoveParityTest {
 		setField(Entity.class, player, "level", level);
 		ExpandedInventoryManager.extraFor(player).setClientActive(true);
 		ExpandedInventoryManager.setClientUnlockedSlots(count);
+		return player;
+	}
+
+	private static int destination(Screen screen, int count, Item item, boolean extra) throws Exception {
+		var player = preparePlayer(count);
 		var menu = screen.open.apply(player.getInventory());
 		var layout = (ExpandedMenuLayout) menu;
 		int first = layout.sharedfate$extraSlotStart();
@@ -172,13 +181,21 @@ class QuickMoveParityTest {
 		int source = extra ? first + count - 1 : layout.sharedfate$playerSlotStart();
 		menu.getSlot(source).set(new ItemStack(item));
 		menu.clicked(source, 0, ContainerInput.QUICK_MOVE, player);
-		assertFalse(menu.getSlot(source).hasItem());
-		assertEquals(1, menu.slots.stream().map(Slot::getItem).filter(s -> s.is(item))
-				.mapToInt(ItemStack::getCount).sum());
+
+		assertEquals(1, total(menu, item));
 		var target = menu.slots.stream().filter(s -> s.getItem().is(item)).findFirst().orElseThrow();
 		assertTrue(target.isActive());
+		// 거절 뒤 핫바로 보내는 갈래가 없는 메뉴는 출발 칸 그대로다.
+		if (item == SHULKER_BOX || item == DIRT && (menu instanceof EnchantmentMenu
+				|| menu instanceof AnvilMenu || menu instanceof GrindstoneMenu || menu instanceof ChestMenu
+				|| menu instanceof ShulkerBoxMenu || menu instanceof HopperMenu
+				|| menu instanceof DispenserMenu || menu instanceof CrafterMenu)) {
+			assertEquals(source, target.index);
+			return -1; // 출발 번호가 달라도 같은 제자리 결과다.
+		}
+		assertFalse(menu.getSlot(source).hasItem());
 		int hotbar = layout.sharedfate$playerSlotStart() + 27;
-		if (item == DIRT || menu instanceof MerchantMenu || item == SHULKER_BOX) {
+		if (item == DIRT || menu instanceof MerchantMenu) {
 			assertEquals(hotbar, target.index);
 		} else if (item == DIAMOND) {
 			assertEquals(first + 27, target.index);
@@ -191,5 +208,77 @@ class QuickMoveParityTest {
 			assertEquals(expected, target.index);
 		}
 		return target.index;
+	}
+
+	private enum Case { 가득_찬_상자, 열_개만_받는_상자, 찬_인챈트대, 팀_창고, 쉬프트_더블클릭 }
+
+	@TestFactory
+	List<DynamicTest> 거절과_부분_이동은_바닐라와_같다() {
+		var tests = new ArrayList<DynamicTest>();
+		for (var scenario : Case.values()) {
+			for (int count : List.of(18, 27)) {
+				tests.add(DynamicTest.dynamicTest(scenario + " " + count, () -> {
+					var vanilla = remaining(scenario, count, true, false);
+					assertEquals(vanilla, remaining(scenario, count, false, false));
+					assertEquals(vanilla, remaining(scenario, count, false, true));
+				}));
+			}
+		}
+		return tests;
+	}
+
+	private static List<Integer> remaining(Case scenario, int count, boolean vanilla, boolean extra)
+			throws Exception {
+		var player = preparePlayer(count);
+		if (vanilla) {
+			// 모드 악수가 없는 일반 서버 접속과 같은 바닐라 메뉴를 연다.
+			setField(Level.class, player.level(), "isClientSide", true);
+			assertFalse(ClientModGate.enabledFor(player));
+		}
+		var inventory = player.getInventory();
+		boolean enchant = scenario == Case.찬_인챈트대;
+		boolean partial = scenario == Case.열_개만_받는_상자;
+		Item item = enchant ? IRON_SWORD : DIRT;
+		AbstractContainerMenu menu;
+		int main;
+		if (enchant) {
+			menu = new EnchantmentMenu(1, inventory);
+			menu.getSlot(0).set(new ItemStack(IRON_SWORD));
+			main = 2;
+		} else if (scenario == Case.팀_창고) {
+			var constructor = TeamStorage.Container.class.getDeclaredConstructor(TeamState.class);
+			constructor.setAccessible(true);
+			menu = ChestMenu.sixRows(1, inventory, constructor.newInstance(TeamState.fresh(20)));
+			assertFalse(menu.getSlot(0).mayPlace(new ItemStack(item)));
+			main = TeamStorage.VISIBLE;
+		} else {
+			menu = ChestMenu.threeRows(1, inventory);
+			main = 27;
+			for (int i = 0; i < main; i++) menu.getSlot(i).set(new ItemStack(STONE, 64));
+			if (partial) menu.getSlot(0).set(new ItemStack(item, 54));
+		}
+		int first = ((ExpandedMenuLayout) menu).sharedfate$extraSlotStart();
+		if (vanilla) assertEquals(main + 36, menu.slots.size());
+		else assertTrue(first > 0);
+		int source = extra ? first + count - 1 : main;
+		// 쉬프트 더블클릭은 같은 물건을 가진 각 칸에 QUICK_MOVE를 보낸다.
+		int step = extra ? -1 : 1;
+		var sources = scenario == Case.쉬프트_더블클릭 ? List.of(source, source + step, source + 2 * step)
+				: List.of(source);
+		for (int index : sources) menu.getSlot(index).set(new ItemStack(item, enchant ? 1 : 64));
+		int before = total(menu, item);
+		for (int index : sources) menu.clicked(index, 0, ContainerInput.QUICK_MOVE, player);
+		assertEquals(before, total(menu, item));
+		for (int i = main + 27; i < main + 36; i++) assertFalse(menu.getSlot(i).hasItem());
+		if (partial) assertEquals(64, menu.getSlot(0).getItem().getCount());
+		for (int index : sources) {
+			assertTrue(menu.getSlot(index).getItem().is(item));
+			assertEquals(enchant ? 1 : partial ? 54 : 64, menu.getSlot(index).getItem().getCount());
+		}
+		return sources.stream().map(i -> menu.getSlot(i).getItem().getCount()).toList();
+	}
+
+	private static int total(AbstractContainerMenu menu, Item item) {
+		return menu.slots.stream().map(Slot::getItem).filter(s -> s.is(item)).mapToInt(ItemStack::getCount).sum();
 	}
 }
