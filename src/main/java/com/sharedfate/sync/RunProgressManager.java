@@ -291,10 +291,12 @@ public final class RunProgressManager {
 				? BossEvent.BossBarColor.BLUE : BossEvent.BossBarColor.YELLOW;
 	}
 
+	public static void hideBossBar() {
+		if (bossBar != null) bossBar.removeAllPlayers();
+	}
+
 	public static void reset() {
-		if (bossBar != null) {
-			bossBar.removeAllPlayers();
-		}
+		hideBossBar();
 		bossBar = null;
 		lastBossBarTitle = null;
 		bossBarCooldown = 0;

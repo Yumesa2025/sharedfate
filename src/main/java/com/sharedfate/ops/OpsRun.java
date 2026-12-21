@@ -35,6 +35,10 @@ final class OpsRun {
 		boolean returnPlayers(boolean observerPresent) {
 			return returnPlayers() || (resetWorld() && observerPresent);
 		}
+		boolean grace() {
+			return "wipe".equals(outcome) || "clear".equals(outcome)
+					|| "abandoned".equals(outcome) && returnPlayers();
+		}
 		boolean resetWorld() { return !"cancelled".equals(outcome); }
 	}
 	record Status(int schema_version, String instance, String state, String run_id,

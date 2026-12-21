@@ -58,6 +58,7 @@ public final class PerkShieldCombat {
 			return InteractionResult.PASS;
 		});
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
+			if (com.sharedfate.ops.OpsServer.frozen()) return;
 			long now = server.getTickCount();
 			COUNTERS.values().removeIf(expiry -> expiry < now);
 			RUSH_READY.values().removeIf(expiry -> expiry <= now);

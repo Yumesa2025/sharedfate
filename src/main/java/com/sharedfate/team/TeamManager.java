@@ -73,25 +73,31 @@ public class TeamManager extends SavedData {
 		return server.getDataStorage().computeIfAbsent(TYPE);
 	}
 
+	// 종료 유예 동안 믹스인과 지연 도착한 패킷에는 팀을 노출하지 않는다. 저장할 원본은 유지한다.
 	public @Nullable ShareTeam teamOf(UUID player) {
+		if (com.sharedfate.ops.OpsServer.frozen()) return null;
 		UUID teamId = playerToTeam.get(player);
 		return teamId == null ? null : teams.get(teamId);
 	}
 
 	public @Nullable TeamState stateOf(UUID player) {
+		if (com.sharedfate.ops.OpsServer.frozen()) return null;
 		UUID teamId = playerToTeam.get(player);
 		return teamId == null ? null : states.get(teamId);
 	}
 
 	public @Nullable ShareTeam teamById(UUID teamId) {
+		if (com.sharedfate.ops.OpsServer.frozen()) return null;
 		return teams.get(teamId);
 	}
 
 	public @Nullable TeamState stateByTeamId(UUID teamId) {
+		if (com.sharedfate.ops.OpsServer.frozen()) return null;
 		return states.get(teamId);
 	}
 
 	public @Nullable ShareTeam teamByName(String name) {
+		if (com.sharedfate.ops.OpsServer.frozen()) return null;
 		for (ShareTeam team : teams.values()) {
 			if (team.name().equalsIgnoreCase(name)) {
 				return team;
@@ -101,6 +107,7 @@ public class TeamManager extends SavedData {
 	}
 
 	public Collection<ShareTeam> allTeams() {
+		if (com.sharedfate.ops.OpsServer.frozen()) return List.of();
 		return List.copyOf(teams.values());
 	}
 

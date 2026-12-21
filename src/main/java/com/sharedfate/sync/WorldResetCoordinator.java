@@ -285,14 +285,16 @@ public final class WorldResetCoordinator {
 		return world;
 	}
 
-	public static void finishOps(MinecraftServer server, String runId) throws IOException {
-		Path root = server.getServerDirectory();
-		Path world = validateWorldDirectory(root, server.getWorldPath(LevelResource.ROOT));
+	public static void haltOps(MinecraftServer server) {
+		DragonTrialManager.discardForWorldReset(server);
+		server.halt(false);
+	}
+
+	public static void writeOpsMarker(Path root, Path directory, String runId) throws IOException {
+		Path world = validateWorldDirectory(root, directory);
 		if (Files.isSymbolicLink(world) || !Files.isDirectory(world)) throw new IOException("월드 경로 오류: " + world);
 		Files.writeString(markerFile(root), markerContents(world, runId), StandardCharsets.UTF_8,
 				StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
-		DragonTrialManager.discardForWorldReset(server);
-		server.halt(false);
 	}
 
 	static String markerContents(Path worldDirectory, String runId) {
