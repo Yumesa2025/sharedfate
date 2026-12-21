@@ -897,7 +897,7 @@
       "id": "sharedfate:void_step",
       "icon": "minecraft:wind_charge",
       "name": "허공답보",
-      "description": "점프력이 50% 증가하고 공중에서 한 번 더 뜁니다. 두 번째 점프는 더 세고 가던 방향으로 밀어 줍니다.",
+      "description": "점프력이 50% 증가하고 공중에서 한 번 더 뜁니다(뜬 직후 0.35초 동안은 불가). 두 번째 점프는 더 세고 가던 방향으로 밀어 줍니다.",
       "rarity": "prism",
       "set_types": [
         "mobility"
