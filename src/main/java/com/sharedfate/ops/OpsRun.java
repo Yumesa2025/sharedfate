@@ -15,12 +15,19 @@ final class OpsRun {
 	record Perk(String id, String tier, UUID holder) {}
 	record Player(UUID uuid, String name, double damage_taken, String last_damage_source,
 			boolean online_at_end, String left_at) {}
+	record Abandon(String reason, UUID proposed_by, List<UUID> yes, List<UUID> no, Integer needed, Integer eligible) {}
 	record Result(int schema_version, String run_id, String instance, String sharedfate_version,
 			Integer sharedfate_run_number, String outcome, boolean counted, boolean test, List<UUID> assigned,
 			List<UUID> started_with, Set<UUID> turned_away, String assigned_at, String started_at,
 			String ended_at, Long duration_ms, End ended_by, boolean dragon_killed,
 			boolean dragon_trial_reached, Set<String> dimensions_reached, int team_level,
-			Long world_seed, List<Perk> perks, List<Player> per_player) {
+			Long world_seed, List<Perk> perks, List<Player> per_player, Abandon abandon) {
+		Result {
+			// 이전 체크포인트의 포기는 전원 오프라인뿐이다.
+			if ("abandoned".equals(outcome) && abandon == null)
+				abandon = new Abandon("offline", null, List.of(), List.of(), null, null);
+		}
+		boolean returnPlayers() { return abandon == null || "vote".equals(abandon.reason()); }
 		boolean resetWorld() { return !"cancelled".equals(outcome); }
 	}
 	record Status(int schema_version, String instance, String state, String run_id,
@@ -92,6 +99,11 @@ final class OpsRun {
 
 	void finish(String instance, String version, String outcome, long end, End by,
 			int level, Long seed, List<Perk> perks, boolean test) {
+		finish(instance, version, outcome, end, by, level, seed, perks, test, null);
+	}
+
+	void finish(String instance, String version, String outcome, long end, End by,
+			int level, Long seed, List<Perk> perks, boolean test, Abandon abandon) {
 		if (result != null) return;
 		boolean testClear = test && "clear".equals(outcome);
 		List<Player> players = started.stream().map(id -> new Player(id, names.get(id),
@@ -102,7 +114,7 @@ final class OpsRun {
 				assignment.members(), started, Set.copyOf(turnedAway), timestamp(assignedAt),
 				startedAt == null ? null : timestamp(startedAt), timestamp(end),
 				startedAt == null ? null : end - startedAt, by, outcome.equals("clear"),
-				trial, new LinkedHashSet<>(dimensions), level, seed, perks, players);
+				trial, new LinkedHashSet<>(dimensions), level, seed, perks, players, abandon);
 	}
 
 	void seen(long now) {

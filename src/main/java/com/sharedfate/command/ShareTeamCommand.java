@@ -66,7 +66,7 @@ public final class ShareTeamCommand {
 	}
 
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher, SharedFateConfig config) {
-		LiteralCommandNode<CommandSourceStack> root = dispatcher.register(Commands.literal("shareteam")
+		var builder = Commands.literal("shareteam")
 				.executes(ShareTeamCommand::openScreen)
 				.then(Commands.literal("help").executes(ShareTeamCommand::help))
 				.then(createNode(config))
@@ -77,11 +77,15 @@ public final class ShareTeamCommand {
 				// confirm 을 요구한다. 확인 낱말이 없으면 안내만 하고 아무것도 하지 않는다.
 				.then(Commands.literal("start")
 						.executes(ShareTeamCommand::startPrompt)
-						.then(Commands.literal("confirm").executes(ShareTeamCommand::startRun)))
-				.then(Commands.literal("leave").executes(ShareTeamCommand::leave))
-				.then(Commands.literal("disband")
-						.executes(ShareTeamCommand::disbandPrompt)
-						.then(Commands.literal("confirm").executes(ShareTeamCommand::disband)))
+						.then(Commands.literal("confirm").executes(ShareTeamCommand::startRun)));
+		// 운영 모드에서는 OP도 배정된 팀을 벗어나거나 해체할 수 없다.
+		if (!com.sharedfate.ops.OpsMode.enabled) {
+			builder.then(Commands.literal("leave").executes(ShareTeamCommand::leave))
+					.then(Commands.literal("disband")
+							.executes(ShareTeamCommand::disbandPrompt)
+							.then(Commands.literal("confirm").executes(ShareTeamCommand::disband)));
+		}
+		LiteralCommandNode<CommandSourceStack> root = dispatcher.register(builder
 				// 아래 셋은 팀을 만들 때만 정한다.
 				// 가지는 그대로 두고 안내만 돌려준다. 읽기만 하는 swap status 는 살아 있다.
 				.then(Commands.literal("perks")

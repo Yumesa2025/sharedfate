@@ -46,6 +46,8 @@ import com.sharedfate.net.SelectedSlotPayload;
 import com.sharedfate.net.SelectedSlotC2SPayload;
 import com.sharedfate.net.SharedFateNetworking;
 import com.sharedfate.net.TeamSyncPayload;
+import com.sharedfate.net.AbandonPayload;
+import com.sharedfate.client.team.AbandonVoteScreen;
 import com.sharedfate.net.TeamWipePayload;
 import com.sharedfate.net.TrialEntranceClosePayload;
 import com.sharedfate.net.TrialEntranceOfferPayload;
@@ -99,6 +101,8 @@ public class SharedFateClient implements ClientModInitializer {
 		ClientConfigurationNetworking.registerGlobalReceiver(TeamLockPayload.TYPE,
 				(payload, context) -> ClientModGate.accept(payload));
 
+		registerPlay(AbandonPayload.TYPE, (payload, context) ->
+				context.client().execute(() -> AbandonVoteScreen.receive(context.client(), payload)));
 		registerPlay(TeamSyncPayload.TYPE, (payload, context) -> {
 			Minecraft client = Minecraft.getInstance();
 			UUID localPlayer = client.player == null
@@ -320,6 +324,7 @@ public class SharedFateClient implements ClientModInitializer {
 	}
 
 	private static void resetConnection() {
+		AbandonVoteScreen.clear();
 		ClientModGate.resetClient();
 		EnchantmentDiamondCost.resetShown();
 		CoordinateHud.clear();
