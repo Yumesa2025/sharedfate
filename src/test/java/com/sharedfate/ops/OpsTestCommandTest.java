@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class OpsTestCommandTest {
 	private final UUID player = UUID.randomUUID();
 	private final UUID absent = UUID.randomUUID();
-	private final OpsRun run = new OpsRun(new OpsFiles.Assignment("test", 0, List.of(player, absent)), 1, 0);
+	private final OpsRun run = new OpsRun(new OpsFiles.Assignment("test", 0, List.of(player, absent), OpsOptions.defaults(20)), 1, 0);
 
 	@BeforeAll static void bootstrap() { TestBootstrap.ensureInitialized(); }
 

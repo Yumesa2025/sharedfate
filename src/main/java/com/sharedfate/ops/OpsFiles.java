@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonElement;
 import com.sharedfate.SharedFateMod;
+import com.sharedfate.team.TeamCreationSettings;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
@@ -17,12 +18,17 @@ import static com.sharedfate.ops.OpsConfig.JSON;
 import static java.nio.file.StandardCopyOption.*;
 
 final class OpsFiles {
-	record Assignment(String id, long created, List<UUID> members) {}
+	record Assignment(String id, long created, List<UUID> members, TeamCreationSettings options) {}
 
 	final Path inbox, results, status, counter;
 	private final OpsConfig config;
 
-	OpsFiles(Path root, OpsConfig config) {
+	final List<OpsOptions> runOptions;
+	final TeamCreationSettings defaults;
+
+	OpsFiles(Path root, OpsConfig config, float health) {
+		defaults = OpsOptions.defaults(health);
+		runOptions = OpsOptions.table(defaults);
 		this.config = config;
 		counter = root.resolve("sharedfate-ops-number.json");
 		inbox = root.resolve(config.assignDir).normalize();
@@ -135,7 +141,7 @@ final class OpsFiles {
 		if (schema == null || !schema.isJsonPrimitive() || !schema.getAsJsonPrimitive().isNumber()
 				|| !schema.getAsString().matches("-?[0-9]+"))
 			throw new Rejection("parse_error", "schema_version은 정수여야 합니다.");
-		if (!"1".equals(schema.getAsString()))
+		if (!"1".equals(schema.getAsString()) && !"2".equals(schema.getAsString()))
 			throw new Rejection("schema_version", "지원하지 않는 schema_version입니다.");
 		String id = string(json.get("run_id"));
 		if (id == null) throw new Rejection("parse_error", "run_id는 문자열이어야 합니다.");
@@ -168,7 +174,17 @@ final class OpsFiles {
 			if (!members.add(UUID.fromString(raw)))
 				throw new Rejection("bad_member", "배정 명단에 중복된 UUID가 있습니다.");
 		}
-		return new Assignment(id, time, List.copyOf(members));
+		TeamCreationSettings options = defaults;
+		if (json.has("options")) {
+			if (!"2".equals(schema.getAsString()) || !json.get("options").isJsonObject())
+				throw new Rejection("bad_options", "options는 배정 버전 2에서만 쓸 수 있는 객체입니다.");
+			try {
+				options = OpsOptions.resolve(runOptions, json.getAsJsonObject("options"));
+			} catch (IllegalArgumentException error) {
+				throw new Rejection("bad_options", error.getMessage());
+			}
+		}
+		return new Assignment(id, time, List.copyOf(members), options);
 	}
 
 	private static List<Path> candidates(Path dir) throws IOException {

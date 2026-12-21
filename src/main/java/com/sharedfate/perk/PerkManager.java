@@ -1,6 +1,8 @@
 package com.sharedfate.perk;
 
 import com.sharedfate.SharedFateMod;
+import com.sharedfate.ops.OpsMode;
+import com.sharedfate.ops.OpsServer;
 import com.sharedfate.config.SharedFateConfig;
 import com.sharedfate.net.PerkOfferPayload;
 import com.sharedfate.net.PerkSyncPayload;
@@ -619,6 +621,7 @@ public final class PerkManager {
 
 		state.pending.set(0, new PendingOffer(milestone, offer.chooser(), options));
 		state.rerollsRemaining--;
+		if (OpsMode.enabled) OpsServer.rerolled(player.getUUID());
 		manager.setDirty();
 		// 제한시간을 60초로 되돌리고 바뀐 후보를 팀 전원에게 다시 보낸다. 시간 정지와 무적은
 		// 그대로다.
@@ -798,7 +801,7 @@ public final class PerkManager {
 		if (chooser != null) {
 			state.perkOwners.put(perk.id(), chooser);
 		}
-		state.pending.removeFirst();
+		int milestone = state.pending.removeFirst().milestone();
 		manager.setDirty();
 
 		// 즉시 지급은 여기서만 일어난다. refreshPlayer 는 접속·부활 때마다 다시 도는 길이라
@@ -810,6 +813,7 @@ public final class PerkManager {
 		// 가지고 있으면(예: 「숨은 재능」이 뽑은 골드가 하필 「하늘의 은총」인 경우) 그것도
 		// 마저 처리해야 실제로 손에 들어온 증강이 전부 발동한다.
 		PerkGrantChain.run(server, team, state, perk, random);
+		if (OpsMode.enabled) OpsServer.perkChosen(state, perk.id(), chooser, milestone);
 		// 대기열에 아직 안 보여 준 선택권이 남아 있을 수 있다. 방금 얻은 것 때문에 그 후보가
 		// 틀려졌을 수 있으므로 여기서 다시 본다.
 		revalidatePendingOffers(server, state, random);

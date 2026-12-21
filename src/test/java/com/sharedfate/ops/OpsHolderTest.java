@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class OpsHolderTest {
 	private final boolean previous = OpsMode.enabled;
 	private final UUID a = UUID.randomUUID(), b = UUID.randomUUID();
-	private final OpsRun run = new OpsRun(new OpsFiles.Assignment("abc", 0, List.of(a, b)), 1, 0);
+	private final OpsRun run = new OpsRun(new OpsFiles.Assignment("abc", 0, List.of(a, b), OpsOptions.defaults(20)), 1, 0);
 	private String saved;
 
 	@BeforeAll static void load() {

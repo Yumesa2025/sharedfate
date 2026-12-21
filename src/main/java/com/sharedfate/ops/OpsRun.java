@@ -1,5 +1,7 @@
 package com.sharedfate.ops;
 
+import com.google.gson.JsonObject;
+import com.sharedfate.team.TeamState;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
@@ -12,20 +14,22 @@ final class OpsRun {
 	}
 
 	record End(UUID uuid, String cause) {}
-	record Perk(String id, String tier, UUID holder) {}
+	record Choice(UUID chooser, String at, int level) {}
+	record Perk(String id, String tier, UUID holder, UUID chosen_by, String chosen_at, Integer chosen_level,
+			String name_ko) {}
 	record Player(UUID uuid, String name, double damage_taken, String last_damage_source,
-			boolean online_at_end, String left_at) {}
+			boolean online_at_end, String left_at, boolean died, String died_at, double damage_dealt, int mob_kills) {}
 	record Result(int schema_version, String run_id, String instance, String sharedfate_version,
 			Integer sharedfate_run_number, String outcome, boolean counted, boolean test, List<UUID> assigned,
 			List<UUID> started_with, Set<UUID> turned_away, String assigned_at, String started_at,
 			String ended_at, Long duration_ms, End ended_by, boolean dragon_killed,
 			boolean dragon_trial_reached, Set<String> dimensions_reached, int team_level,
-			Long world_seed, List<Perk> perks, List<Player> per_player) {
+			Long world_seed, List<Perk> perks, List<Player> per_player, JsonObject options, int rerolls_used) {
 		boolean resetWorld() { return !"cancelled".equals(outcome); }
 	}
 	record Status(int schema_version, String instance, String state, String run_id,
 			List<UUID> members, List<UUID> started_members, String started_at,
-			String sharedfate_version, String updated_at) {
+			String sharedfate_version, String updated_at, List<OpsOptions> run_options) {
 		List<UUID> allowed() {
 			return switch (state) {
 				case "waiting" -> members;
@@ -35,7 +39,7 @@ final class OpsRun {
 		}
 	}
 
-	final OpsFiles.Assignment assignment;
+	OpsFiles.Assignment assignment;
 	final int number;
 	// 이전 체크포인트에는 운영 전용 번호가 없다.
 	int resultNumber;
@@ -51,6 +55,10 @@ final class OpsRun {
 	Map<UUID, Double> damage = new HashMap<>();
 	Map<UUID, String> sources = new HashMap<>();
 	Map<String, UUID> holders = new HashMap<>();
+	Map<String, Choice> choices = new HashMap<>();
+	Map<UUID, Double> dealt = new HashMap<>();
+	Map<UUID, Integer> kills = new HashMap<>();
+	int rerollsUsed;
 	UUID lastHit, lastLeft;
 	boolean trial;
 	Result result;
@@ -63,6 +71,32 @@ final class OpsRun {
 
 	String id() { return assignment.id(); }
 
+	// 서버 기본 체력이 바뀌어도 접수 때 확정한 설정을 유지한다.
+	boolean matches(OpsFiles.Assignment claimed) {
+		return id().equals(claimed.id()) && assignment.created() == claimed.created()
+				&& assignment.members().equals(claimed.members());
+	}
+
+	void upgrade(OpsFiles.Assignment claimed) {
+		if (assignment.options() == null) assignment = claimed;
+		if (choices == null) choices = new HashMap<>();
+		if (dealt == null) dealt = new HashMap<>();
+		if (kills == null) kills = new HashMap<>();
+	}
+
+	void combat(UUID player, double amount, boolean killed) {
+		if (startedAt == null || result != null || !started.contains(player)) return;
+		if (Double.isFinite(amount) && amount > 0) dealt.merge(player, amount, Double::sum);
+		if (killed) kills.merge(player, 1, Integer::sum);
+	}
+
+	void choice(TeamState state, String id, UUID chooser, int level, long now) {
+		// 환골탈태로 사라진 선택은 지운다. 덤으로 받은 증강의 임의 주인은 선택자가 아니다.
+		choices.keySet().retainAll(state.perkOwners.keySet());
+		if (chooser != null) choices.put(id, new Choice(chooser, timestamp(now), level));
+		else choices.remove(id);
+	}
+
 	void start(Map<UUID, String> online, long now) {
 		started = assignment.members().stream().filter(online::containsKey).toList();
 		if (started.isEmpty()) throw new IllegalStateException("시작 인원 없음");
@@ -72,17 +106,14 @@ final class OpsRun {
 		for (UUID id : started) names.put(id, online.get(id));
 	}
 
-	static Status status(OpsRun run, boolean ending, String instance, String version, long now) {
-		return status(run, ending, instance, version, now, true);
-	}
-
-	static Status status(OpsRun run, boolean ending, String instance, String version, long now, boolean available) {
+	static Status status(OpsRun run, boolean ending, String instance, String version, long now, boolean available,
+			List<OpsOptions> options) {
 		if (!available || run == null)
 			return new Status(1, instance, available ? "idle" : "unavailable", null,
-					List.of(), List.of(), null, version, timestamp(now));
+					List.of(), List.of(), null, version, timestamp(now), options);
 		String phase = ending ? "ending" : run.startedAt == null ? "waiting" : "running";
 		return new Status(1, instance, phase, run.id(), run.assignment.members(), run.started,
-				run.startedAt == null ? null : timestamp(run.startedAt), version, timestamp(now));
+				run.startedAt == null ? null : timestamp(run.startedAt), version, timestamp(now), options);
 	}
 
 	void finish(String instance, String version, String outcome, long end, End by,
@@ -94,15 +125,21 @@ final class OpsRun {
 			int level, Long seed, List<Perk> perks, boolean test) {
 		if (result != null) return;
 		boolean testClear = test && "clear".equals(outcome);
-		List<Player> players = started.stream().map(id -> new Player(id, names.get(id),
-				damage.getOrDefault(id, 0.0), sources.get(id), !left.containsKey(id),
-				left.containsKey(id) ? timestamp(left.get(id)) : null)).toList();
+		// 첫 사망 판정 직후 같은 틱에 접속 중인 나머지 팀원도 함께 사망한다.
+		List<Player> players = started.stream().map(id -> {
+			boolean died = "wipe".equals(outcome) && !left.containsKey(id);
+			return new Player(id, names.get(id),
+					damage.getOrDefault(id, 0.0), sources.get(id), !left.containsKey(id),
+					left.containsKey(id) ? timestamp(left.get(id)) : null, died, died ? timestamp(end) : null,
+					dealt.getOrDefault(id, 0.0), kills.getOrDefault(id, 0));
+		}).toList();
 		result = new Result(1, id(), instance, version, startedAt == null ? null : (resultNumber == 0 ? number : resultNumber), outcome,
 				!testClear && ("wipe".equals(outcome) || "clear".equals(outcome)), testClear,
 				assignment.members(), started, Set.copyOf(turnedAway), timestamp(assignedAt),
 				startedAt == null ? null : timestamp(startedAt), timestamp(end),
 				startedAt == null ? null : end - startedAt, by, outcome.equals("clear"),
-				trial, new LinkedHashSet<>(dimensions), level, seed, perks, players);
+				trial, new LinkedHashSet<>(dimensions), level, seed, perks, players,
+				OpsOptions.values(assignment.options()), rerollsUsed);
 	}
 
 	void seen(long now) {
