@@ -18,6 +18,7 @@
     "HudFoodCapacityMixin",
     "HudPendingDamageMixin",
     "InventoryScreenTeamButtonMixin",
+    "JadeOverlayMixin",
     "KeyMappingUnknownKeyMixin",
     "MultiPlayerGameModeMixin",
     "RecipeBookButtonPositionMixin",
