@@ -51,16 +51,16 @@ final class OpsAbandonVote {
 		if (!online.contains(player)) return Change.IGNORED;
 		if (active() && now >= deadline) reject(send);
 		if (!active()) {
-			if (action == AbandonAction.ASK && now >= confirmations.getOrDefault(player, Long.MIN_VALUE)) {
+			if (action == AbandonAction.YES || action == AbandonAction.NO) {
+				send.accept(player, Component.literal("진행 중인 포기 투표가 없습니다."));
+				return Change.IGNORED;
+			}
+			if (now >= confirmations.getOrDefault(player, Long.MIN_VALUE)) {
 				confirmations.put(player, now + 30_000);
 				send.accept(player, Component.literal("정말 도전을 포기하자고 제안할까요? ")
 						.append(button("[제안하기]", "confirm", "도전 포기를 제안하고 찬성합니다.", ChatFormatting.RED))
 						.append(" (30초 안에 /포기 를 한 번 더 쳐도 됩니다)"));
 				return Change.PROMPTED;
-			}
-			if (action == AbandonAction.YES || action == AbandonAction.NO) {
-				send.accept(player, Component.literal("진행 중인 포기 투표가 없습니다."));
-				return Change.IGNORED;
 			}
 			confirmations.clear();
 			proposer = player;

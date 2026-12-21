@@ -57,8 +57,32 @@ class OpsAbandonVoteTest {
 		assertEquals(PASSED, command(a, ASK, 60003, a));
 	}
 
+	@Test void expiredConfirmationPromptsAgainEvenWhenSolo() {
+		assertEquals(PROMPTED, command(a, ASK, 0, a));
+		assertEquals(PROMPTED, command(a, CONFIRM, 30000, a));
+		assertFalse(vote.active());
+		assertEquals(2, messages.get(a).size());
+		button(messages.get(a).getLast().getSiblings().getFirst(), "confirm", ChatFormatting.RED);
+		assertEquals(PASSED, command(a, CONFIRM, 59999, a));
+	}
+
+	@Test void confirmationBelongsToThePromptedPlayer() {
+		assertEquals(PROMPTED, command(a, ASK, 0, a,b));
+		assertEquals(PROMPTED, command(b, CONFIRM, 1, a,b));
+		assertFalse(vote.active());
+		assertEquals(1, messages.get(b).size());
+		assertEquals(UPDATED, command(a, CONFIRM, 29999, a,b));
+		assertEquals(a, vote.proposer());
+	}
+
+	private OpsAbandonVote.Change propose(UUID player, long now, UUID... online) {
+		assertEquals(PROMPTED, command(player, ASK, now, online));
+		messages.clear();
+		return command(player, CONFIRM, now, online);
+	}
+
 	@Test void twoNeedBothAndCanRetryImmediately() {
-		assertEquals(UPDATED, command(a, CONFIRM, 0, a,b));
+		assertEquals(UPDATED, propose(a, 0, a,b));
 		assertEquals(Set.of(a,b), messages.keySet());
 		var notice = messages.get(b).getFirst();
 		assertTrue(notice.getString().contains("찬성 1/2 · 30초"));
@@ -69,13 +93,13 @@ class OpsAbandonVoteTest {
 		assertEquals(Set.of(a,b), messages.keySet());
 		assertTrue(messages.get(a).get(1).getString().contains("B님 반대 · 찬성 1/2"));
 		assertTrue(messages.get(a).getLast().getString().contains("부결"));
-		assertEquals(UPDATED, command(b, CONFIRM, 10, a,b));
+		assertEquals(UPDATED, propose(b, 10, a,b));
 		assertEquals(PASSED, command(a, YES, 12, a,b));
 	}
 
 	@Test void activeAskAndConfirmSupport() {
 		for (var action : List.of(ASK, CONFIRM)) {
-			assertEquals(UPDATED, command(a, CONFIRM, 0, a,b,c));
+			assertEquals(UPDATED, propose(a, 0, a,b,c));
 			assertEquals(PASSED, command(b, action, 1, a,b,c));
 			assertEquals(List.of(a,b), vote.result().yes());
 			vote.close();
@@ -85,19 +109,19 @@ class OpsAbandonVoteTest {
 	@Test void outsidersDuplicatesTimeoutAndEnd() {
 		assertEquals(IGNORED, command(c, CONFIRM, 0, a,b));
 		assertEquals(IGNORED, command(a, YES, 0, a,b));
-		command(a, CONFIRM, 0, a,b);
+		propose(a, 0, a,b);
 		assertEquals(IGNORED, command(c, YES, 1, a,b,c));
 		assertEquals(IGNORED, command(a, NO, 1, a,b));
 		assertEquals(IGNORED, command(b, YES, 30000, a,b));
 		assertFalse(vote.active());
 		assertTrue(messages.get(a).getLast().getString().contains("부결"));
-		command(b, CONFIRM, 90000, a,b);
+		propose(b, 90000, a,b);
 		vote.close();
 		assertEquals(IGNORED, command(a, YES, 90001, a,b));
 	}
 
 	@Test void departureRemovesBallotButKeepsThreshold() {
-		command(a, CONFIRM, 0, a,b,c);
+		propose(a, 0, a,b,c);
 		vote.leave(a);
 		assertEquals(UPDATED, command(b, YES, 1, b,c));
 		messages.clear();
@@ -130,7 +154,7 @@ class OpsAbandonVoteTest {
 		run.start(Map.of(a,"A",b,"B",c,"C"), 1);
 		run.combat(a, 8.5, true);
 		run.rerollsUsed = 2;
-		command(a, CONFIRM, 0, a,b,c);
+		propose(a, 0, a,b,c);
 		command(c, NO, 1, a,b,c);
 		assertEquals(PASSED, command(b, YES, 2, a,b,c));
 		run.finish("fate1","v","abandoned",3,new OpsRun.End(a,null),0,1L,List.of(),false,vote.result());
