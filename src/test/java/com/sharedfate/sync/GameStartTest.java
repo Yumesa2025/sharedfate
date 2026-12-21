@@ -406,6 +406,21 @@ class GameStartTest {
 
 	// ------------------------------------------------------------------ 보스바 문구
 
+	@Test
+	void 운영_보스바는_시작_신호부터_실제_경과_시간을_표시한다() {
+		long start = 1_800_000_000_123L;
+		assertEquals("SharedFate · 시작 대기 중", RunProgressManager.opsLabel(null, null, start));
+		assertEquals("SharedFate · 00:00", RunProgressManager.opsLabel(start, null, start));
+		assertEquals("SharedFate · 59:59", RunProgressManager.opsLabel(start, null, start + 3_599_999));
+		assertEquals("SharedFate · 1:00:00", RunProgressManager.opsLabel(start, null, start + 3_600_000));
+		assertEquals("SharedFate · 1:02:03", RunProgressManager.opsLabel(start, null, start + 3_723_000));
+	}
+
+	@Test
+	void 운영_보스바는_승리_판정_때의_시간을_유지한다() {
+		assertEquals("SharedFate · 12:34 · 승리!", RunProgressManager.opsLabel(5000L, 754_999L, 900_000L));
+	}
+
 	/**
 	 * 시작 전 보스바는 <b>무엇을 누르면 되는지</b>를 적는다. 회차 번호도 함께 남는다.
 	 */

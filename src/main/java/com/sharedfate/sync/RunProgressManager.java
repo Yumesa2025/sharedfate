@@ -1,6 +1,7 @@
 package com.sharedfate.sync;
 
 import com.sharedfate.SharedFateMod;
+import com.sharedfate.ops.OpsServer;
 import com.sharedfate.team.ShareTeam;
 import com.sharedfate.team.TeamManager;
 import net.minecraft.network.chat.Component;
@@ -18,6 +19,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.LinkedHashSet;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -35,7 +37,7 @@ public final class RunProgressManager {
 	public static final UUID BOSS_EVENT_ID = UUID.nameUUIDFromBytes(
 			"sharedfate:run-progress".getBytes(StandardCharsets.UTF_8));
 
-	/** 보스바 문구를 다시 재는 주기. 사람이 단추를 누를 때만 바뀌는 값이라 1초면 충분하다. */
+	/** 운영 모드의 플레이 시간도 매초 갱신한다. */
 	private static final int BOSS_BAR_SCAN_INTERVAL_TICKS = 20;
 
 	private static RunProgressState state;
@@ -242,16 +244,26 @@ public final class RunProgressManager {
 	}
 
 	private static Component title(@Nullable MinecraftServer server) {
-		if (com.sharedfate.ops.OpsMode.enabled && !GameStartManager.anyTeamStarted(server))
-			return Component.literal("SharedFate · 회차 시작 대기 중");
+		if (com.sharedfate.ops.OpsMode.enabled) {
+			return Component.literal(opsLabel(OpsServer.startedAtMillis(),
+					OpsServer.victoryDurationMillis(), System.currentTimeMillis()));
+		}
 		return Component.literal(label(runNumber(),
 				state != null && state.isVictory(),
 				state == null ? "" : state.winningTeam(),
 				GameStartManager.anyTeamStarted(server)));
 	}
 
+	static String opsLabel(@Nullable Long startedAt, @Nullable Long victoryDuration, long now) {
+		if (startedAt == null) return "SharedFate · 시작 대기 중";
+		long seconds = Math.max(0L, victoryDuration == null ? now - startedAt : victoryDuration) / 1000;
+		String time = String.format(Locale.ROOT, "%02d:%02d", seconds / 60 % 60, seconds % 60);
+		if (seconds >= 3600) time = seconds / 3600 + ":" + time;
+		return "SharedFate · " + time + (victoryDuration == null ? "" : " · 승리!");
+	}
+
 	/**
-	 * 보스바에 적을 한 줄.
+	 * 일반 서버 보스바에 적을 한 줄.
 	 *
 	 * <p>시작 전에는 회차 번호와 함께 <b>무엇을 하면 회차가 시작되는지</b>까지 적는다.
 	 *
