@@ -234,8 +234,8 @@ public final class PerkStatusStack {
 		List<MobEffectInstance> layers = new ArrayList<>();
 		for (MobEffectInstance layer = top; layer != null;
 				layer = ((MobEffectInstanceAccessor) layer).sharedfate$getHiddenEffect()) {
-			layers.add(new MobEffectInstance(layer.getEffect(), layer.getDuration(), layer.getAmplifier(),
-					layer.isAmbient(), layer.isVisible(), layer.showIcon()));
+			// 복사 생성자는 숨은 층을 떼면서 개인 효과의 출처는 보존한다.
+			layers.add(new MobEffectInstance(layer));
 		}
 		return layers;
 	}

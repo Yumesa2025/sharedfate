@@ -45,6 +45,21 @@ public final class EffectSync {
 	private EffectSync() {
 	}
 
+	/** 바닐라가 효과를 합치거나 숨은 층을 복원해도 해당 층의 출처를 따라간다. */
+	public interface PersonalEffect {
+		boolean sharedfate$isPersonal();
+		void sharedfate$setPersonal(boolean personal);
+	}
+
+	public static void addPersonal(ServerPlayer player, MobEffectInstance instance) {
+		((PersonalEffect) instance).sharedfate$setPersonal(true);
+		withoutSharing(() -> player.addEffect(instance));
+	}
+
+	public static boolean personal(MobEffectInstance instance) {
+		return instance instanceof PersonalEffect effect && effect.sharedfate$isPersonal();
+	}
+
 	public static void register() {
 		ServerMobEffectEvents.BEFORE_ADD.register((instance, entity, context) -> {
 			if (!propagating && SharedFateMod.config.shareStatusEffects
@@ -66,7 +81,7 @@ public final class EffectSync {
 	}
 
 	private static void onAdded(ServerPlayer source, MobEffectInstance instance) {
-		if (propagating || !SharedFateMod.config.shareStatusEffects) {
+		if (propagating || personal(instance) || !SharedFateMod.config.shareStatusEffects) {
 			return;
 		}
 		MinecraftServer server = source.level().getServer();
@@ -95,7 +110,7 @@ public final class EffectSync {
 	}
 
 	private static void onRemoved(ServerPlayer source, MobEffectInstance instance) {
-		if (propagating || !SharedFateMod.config.shareStatusEffects) {
+		if (propagating || personal(instance) || !SharedFateMod.config.shareStatusEffects) {
 			return;
 		}
 		MinecraftServer server = source.level().getServer();
@@ -209,7 +224,8 @@ public final class EffectSync {
 				}
 				// 증강이 건 상태이상은 팀 상태에 남기지 않는다. 남기면 증강을 잃은 뒤에도 되살아난다.
 				List<MobEffectInstance> shareable =
-						PerkStatusEffects.of(state).shareable(representative.getActiveEffects());
+						PerkStatusEffects.of(state).shareable(representative.getActiveEffects().stream()
+								.filter(effect -> !personal(effect)).toList());
 				state.effects.clear();
 				state.effects.addAll(shareable);
 			}

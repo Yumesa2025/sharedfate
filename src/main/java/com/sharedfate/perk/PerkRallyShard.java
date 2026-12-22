@@ -229,12 +229,10 @@ public final class PerkRallyShard {
 		if (!started) {
 			return InteractionResult.FAIL;
 		}
-		// 팀 전원에게 함께 건다. 누른 사람의 바닐라 쿨타임도 그 안에서 걸린다.
+		// 일회용만 즉시 소비한다. 팀 대기는 실제로 한 명 이상 도착하면 시작한다.
 		if (singleUse) {
 			held.shrink(1);
 			manager.setDirty();
-		} else {
-			RallyShardCooldown.begin(server, team, effect);
 		}
 		return InteractionResult.SUCCESS;
 	}

@@ -689,7 +689,7 @@ public final class HolderEffect implements PerkEffect {
 				return;
 			}
 			// 무한이 아니라 정해진 시간만 걸어야 PerkStatusEffects 가 증강분으로 오해하지 않는다.
-			player.addEffect(new MobEffectInstance(
+			com.sharedfate.sync.EffectSync.addPersonal(player, new MobEffectInstance(
 					resolved, grant.durationTicks(), status.amplifier(), false, false, true));
 			return;
 		}

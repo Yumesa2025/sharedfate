@@ -18,6 +18,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -54,10 +55,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * 빠져나간다.</b> 팀 목록도 증강 목록도 펼치지 않는다.
  *
  * <h2>지우는 것과 지우지 않는 것</h2>
- * <p>가려내는 규칙은 {@link #shotByMob} 하나에 모아 두었다.
+ * <p>{@link #shotByMob} 으로 사수를 확인하고 {@link #approaching} 으로 방향을 본다.
  *
  * <ul>
- *   <li><b>쏜 주체가 몹인 것만</b> 지운다. 팀원이 쏜 화살·삼지창은 그대로 날아가야 한다.
+ *   <li><b>적대 몹이 쏜 것 중 팀원에게 가까워지는 것만</b> 지운다. 팀원이 쏜 화살·삼지창은 그대로 날아가야 한다.
  *       주인이 없는 것(발사기가 쏜 화살)도 몹이 쏜 것이 아니므로 그대로 둔다.</li>
  *   <li><b>엔더 드래곤은 뺀다.</b> 드래곤은 회차를 끝내는 조건이라, 뭉쳐 서 있는 것만으로
  *       숨결과 화염구가 지워지면 마지막 싸움이 사라진다. {@link AuraDamageManager#hostile} 이
@@ -302,7 +303,9 @@ public final class ProjectileWardManager {
 			AABB box = new AABB(center, center).inflate(radius);
 			for (Projectile projectile : level.getEntitiesOfClass(Projectile.class, box,
 					ProjectileWardManager::shotByMob)) {
-				if (projectile.distanceToSqr(center) > radiusSquared) {
+				if (projectile.distanceToSqr(center) > radiusSquared
+						|| !approaching(projectile.position(), projectile.getDeltaMovement(),
+								member.getBoundingBox().getCenter())) {
 					continue;
 				}
 				erase(level, projectile);
@@ -310,12 +313,15 @@ public final class ProjectileWardManager {
 		}
 	}
 
-	/**
-	 * 이 투사체를 지워도 되는가.
-	 *
-	 * <p>가려내는 규칙 전부가 여기에 있다. 클래스 설명의 「지우는 것과 지우지 않는 것」이 이
-	 * 메서드를 풀어 쓴 것이다.
-	 */
+	/** 몸 중심까지의 거리가 줄어드는 방향인지 본다. */
+	static boolean approaching(Vec3 position, Vec3 velocity, Vec3 center) {
+		return velocity.dot(center.subtract(position)) > 0;
+	}
+
+	static boolean hostileShooter(Class<?> type) {
+		return Mob.class.isAssignableFrom(type) && Enemy.class.isAssignableFrom(type);
+	}
+
 	static boolean shotByMob(@Nullable Projectile projectile) {
 		if (projectile == null || projectile.isRemoved()) {
 			return false;
@@ -327,7 +333,7 @@ public final class ProjectileWardManager {
 		// 주인이 몹이 아니면 그대로 날려 보낸다. 팀원이 쏜 화살·삼지창과 주인이 없는 발사기
 		// 화살이 여기서 걸러진다.
 		Entity owner = projectile.getOwner();
-		if (!(owner instanceof Mob)) {
+		if (owner == null || !hostileShooter(owner.getClass())) {
 			return false;
 		}
 		// 드래곤은 회차를 끝내는 조건이다. 이 모드가 다른 곳에서도 따로 빼는 하나뿐인 예외다.

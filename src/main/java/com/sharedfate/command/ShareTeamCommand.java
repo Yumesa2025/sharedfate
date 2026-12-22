@@ -1013,8 +1013,9 @@ public final class ShareTeamCommand {
 			state.xpProgress = player.experienceProgress;
 		}
 		if (config.shareStatusEffects) {
-			player.getActiveEffects().forEach(effect -> state.effects.add(
-					new net.minecraft.world.effect.MobEffectInstance(effect)));
+			player.getActiveEffects().stream()
+					.filter(effect -> !com.sharedfate.sync.EffectSync.personal(effect))
+					.forEach(effect -> state.effects.add(new net.minecraft.world.effect.MobEffectInstance(effect)));
 		}
 		return state;
 	}

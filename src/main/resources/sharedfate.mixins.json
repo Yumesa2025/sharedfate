@@ -44,6 +44,7 @@
     "LivingEntitySharedHealMixin",
     "MobEffectInstanceSharedTickMixin",
     "MobEffectInstanceAccessor",
+    "PersonalEffectMixin",
     "PlayerSharedExhaustionMixin",
     "ExpandedQuickMoveSourceMixin",
     "ExpandedInventoryMenuMixin",

@@ -92,9 +92,7 @@ public final class RallyShardManager {
 	/**
 	 * 소환을 시작한다.
 	 *
-	 * <p>이미 진행 중이면 시작하지 않는다 — 조각에 쿨타임이 걸리므로 정상적으로는 겹치지
-	 * 않지만, 팀에 조각이 둘 이상 있는 상황(「요행」 등으로 같은 증강을 두 번 받는 일은 없으나
-	 * 조각을 잃고 다시 받는 길이 열릴 수 있다)을 대비한다.
+	 * <p>도착 전까지는 진행 기록으로 중복 사용을 막는다.
 	 *
 	 * @return 실제로 시작했으면 true
 	 */
@@ -109,7 +107,7 @@ public final class RallyShardManager {
 
 		List<UUID> order = targets.stream().map(ServerPlayer::getUUID).toList();
 		Summon summon = new Summon(summoner.getUUID(), List.copyOf(order),
-				effect.freezeTicks(), List.copyOf(explosions));
+				effect, List.copyOf(explosions));
 		ACTIVE.put(team.teamId(), summon);
 
 		freezeCurrent(summoner.level().getServer(), summon);
@@ -153,36 +151,49 @@ public final class RallyShardManager {
 			return;
 		}
 
-		pullAll(server, state, summoner, summon);
-		finish(state, summoner);
+		int arrivals = pullAll(server, state, summoner, summon);
+		if (completeSummon(server, team, summon.effect, arrivals)) {
+			PerkSwapRules.grantOnSwap(state, List.of(summoner));
+		}
 		ACTIVE.remove(teamId);
 	}
 
 	/** 동시 소환. 대상 전원을 한 틱에 끌어온다. */
-	private static void pullAll(MinecraftServer server, TeamState state, ServerPlayer summoner,
+	private static int pullAll(MinecraftServer server, TeamState state, ServerPlayer summoner,
 			Summon summon) {
 		List<ServerPlayer> arrived = new ArrayList<>();
+		List<PositionSwapManager.Position> origins = new ArrayList<>();
 		for (UUID targetId : summon.order) {
 			ServerPlayer target = server.getPlayerList().getPlayer(targetId);
-			if (pull(summoner, target, summon)) {
+			var origin = pull(summoner, target);
+			if (origin != null) {
 				arrived.add(target);
+				origins.add(origin);
+			}
+		}
+		if (arrived.isEmpty()) {
+			return 0;
+		}
+		Set<UUID> immune = PositionSwapManager.rallyImmunity(summoner.getUUID(),
+				arrived.stream().map(ServerPlayer::getUUID).toList());
+		for (var origin : origins) {
+			for (SwapExplosionEffect explosion : summon.explosions) {
+				PositionSwapManager.scheduleSwapExplosion(origin, immune, explosion);
 			}
 		}
 		PerkSwapRules.grantOnSwap(state, arrived);
+		return arrived.size();
 	}
 
 	/**
 	 * 한 사람을 소환자의 <b>지금 자리</b>로 옮긴다.
 	 *
-	 * <p>떠난 자리에는 「폭발 교환」을 예약한다. 면역은 떠난 사람과 소환자 둘이다 — 도착 지점이
-	 * 떠난 자리와 가까울 수 있어 소환자까지 넣어 둔다.
-	 *
-	 * @return 실제로 옮겼으면 true
+	 * @return 이동에 성공하면 출발지, 실패하면 null
 	 */
-	private static boolean pull(ServerPlayer summoner, ServerPlayer target, Summon summon) {
+	private static PositionSwapManager.Position pull(ServerPlayer summoner, ServerPlayer target) {
 		if (!alive(target)) {
 			SharedFateMod.LOGGER.info("소집 진행 중 팀원이 자리를 비워 한 명을 건너뜁니다.");
-			return false;
+			return null;
 		}
 		PositionSwapManager.Position origin = PositionSwapManager.Position.capture(target);
 		PositionSwapManager.Position destination = PositionSwapManager.Position.capture(summoner);
@@ -191,19 +202,15 @@ public final class RallyShardManager {
 		// 소환자가 엔드를 나가는 길이 남아 있어 여기서도 가린다.
 		if (EndFightTeleportLock.blocks(target, destination.level())) {
 			EndFightTeleportLock.refuse(target);
-			return false;
+			return null;
 		}
 		if (!destination.gather(target)) {
 			SharedFateMod.LOGGER.warn("소집 중 {} 이동이 실패해 건너뜁니다.", target.getPlainTextName());
-			return false;
+			return null;
 		}
 
 		// 굳히려고 건 구속만 거둔다. 종류째 지우면 증강이 건 상시 구속까지 함께 사라진다.
 		PerkStatusStack.revokeTimed(PerkStatusStack.of(target), MobEffects.SLOWNESS, FREEZE_AMPLIFIER);
-		for (SwapExplosionEffect explosion : summon.explosions) {
-			PositionSwapManager.scheduleSwapExplosion(origin,
-					Set.of(target.getUUID(), summoner.getUUID()), explosion);
-		}
 
 		ServerLevel level = target.level();
 		level.playSound(null, target.getX(), target.getY(), target.getZ(),
@@ -213,12 +220,17 @@ public final class RallyShardManager {
 				Component.literal(summoner.getPlainTextName() + "님의 자리")
 						.withStyle(ChatFormatting.WHITE),
 				0, TITLE_STAY_TICKS, TITLE_FADE_OUT_TICKS);
-		return true;
+		return origin;
 	}
 
-	/** 소환이 끝났다. 소환자도 교환 효과를 받는다. */
-	private static void finish(TeamState state, ServerPlayer summoner) {
-		PerkSwapRules.grantOnSwap(state, List.of(summoner));
+	/** 한 명이라도 도착해야 소환 성공으로 보고 팀 대기를 시작한다. */
+	static boolean completeSummon(MinecraftServer server, ShareTeam team,
+			RallyShardEffect effect, int arrivals) {
+		if (arrivals == 0) {
+			return false;
+		}
+		RallyShardCooldown.begin(server, team, effect);
+		return true;
 	}
 
 	/**
@@ -232,7 +244,7 @@ public final class RallyShardManager {
 			return;
 		}
 		for (ServerPlayer target : currentTargets(server, summon)) {
-			target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS,
+			EffectSync.addPersonal(target, new MobEffectInstance(MobEffects.SLOWNESS,
 					summon.freezeTicks + PARTICLE_PERIOD_TICKS * 5, FREEZE_AMPLIFIER,
 					false, false, false));
 			TitleMessenger.showActionBar(target, Component
@@ -304,15 +316,17 @@ public final class RallyShardManager {
 	private static final class Summon {
 		final UUID summonerId;
 		final List<UUID> order;
+		final RallyShardEffect effect;
 		final int freezeTicks;
 		final List<SwapExplosionEffect> explosions;
 		int ticksLeft;
 
-		Summon(UUID summonerId, List<UUID> order, int freezeTicks,
+		Summon(UUID summonerId, List<UUID> order, RallyShardEffect effect,
 				List<SwapExplosionEffect> explosions) {
 			this.summonerId = summonerId;
 			this.order = order;
-			this.freezeTicks = freezeTicks;
+			this.effect = effect;
+			this.freezeTicks = effect.freezeTicks();
 			this.explosions = explosions;
 			this.ticksLeft = freezeTicks;
 		}
