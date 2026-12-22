@@ -1,5 +1,9 @@
 package com.sharedfate.perk;
 
+import com.sharedfate.SharedFateMod;
+import com.sharedfate.team.TeamLookup;
+import com.sharedfate.team.TeamManager;
+import com.sharedfate.team.TeamState;
 import com.sharedfate.mixin.MobEffectInstanceAccessor;
 import com.sharedfate.perk.effect.StatusEffectPerk;
 import com.sharedfate.sync.EffectSync;
@@ -66,6 +70,23 @@ public final class PerkStatusStack {
 	 */
 	private static final Map<UUID, Set<StatusEffectPerk>> GRANTED = new HashMap<>();
 
+	// 같은 등급은 바닐라에서 한 층으로 합쳐지므로 출처별 만료 시각을 따로 기억한다.
+	private record Key(UUID player, Holder<MobEffect> type, int amplifier) {}
+	private static final Map<Key, Timed> TIMED = new HashMap<>();
+
+	private static final class Timed {
+		final Map<StatusEffectPerk, Integer> expires = new IdentityHashMap<>();
+		MobEffectInstance external;
+		int externalEnd;
+
+		void remember(MobEffectInstance layer, int now) {
+			if (!layer.isInfiniteDuration() && now + layer.getDuration() > externalEnd) {
+				external = new MobEffectInstance(layer);
+				externalEnd = now + layer.getDuration();
+			}
+		}
+	}
+
 	private PerkStatusStack() {
 	}
 
@@ -91,7 +112,96 @@ public final class PerkStatusStack {
 		}
 	}
 
-	/** 살아 있는 플레이어를 몸으로 쓴다. */
+	// 공유 사본도 각자 기존 물약이 다를 수 있어 복제 전에 각 몸에 기록한다.
+	public static void grantTimed(ServerPlayer player, StatusEffectPerk source, int ticks) {
+		var server = player.level().getServer();
+		var team = SharedFateMod.config.shareStatusEffects ? TeamManager.get(server).teamOf(player.getUUID()) : null;
+		int now = server.getTickCount();
+		EffectSync.withoutSharing(() -> {
+			grantTimed(of(player), source, ticks, now);
+			if (team == null) return;
+			for (UUID id : team.members()) {
+				ServerPlayer other = server.getPlayerList().getPlayer(id);
+				if (other != null && other != player) grantTimed(of(other), source, ticks, now);
+			}
+			updateShared(of(player), source, TeamLookup.stateOf(player.getUUID()));
+		});
+	}
+
+	static void grantTimed(Body body, StatusEffectPerk source, int ticks, int now) {
+		Holder<MobEffect> type = source.resolvedEffect();
+		if (type == null) return;
+		Key key = new Key(body.id(), type, source.amplifier());
+		Timed timed = TIMED.computeIfAbsent(key, ignored -> new Timed());
+		timed.expires.values().removeIf(end -> end <= now);
+		MobEffectInstance current = body.effect(type);
+		if (timed.expires.isEmpty() || current == null) {
+			timed.expires.clear();
+			timed.external = null;
+			timed.externalEnd = 0;
+			if (current != null) {
+				for (MobEffectInstance layer : layersOf(current)) {
+					if (layer.getAmplifier() == key.amplifier()) timed.remember(layer, now);
+				}
+			}
+		}
+		timed.expires.merge(source, now + ticks, Math::max);
+		body.add(new MobEffectInstance(type, ticks, source.amplifier(), false, false, true));
+	}
+
+	public static void rememberExternal(ServerPlayer player, MobEffectInstance instance) {
+		rememberExternal(player.getUUID(), instance, player.level().getServer().getTickCount());
+	}
+
+	static void rememberExternal(UUID id, MobEffectInstance instance, int now) {
+		Timed timed = TIMED.get(new Key(id, instance.getEffect(), instance.getAmplifier()));
+		if (timed != null) timed.remember(instance, now);
+	}
+
+	public static void revokeTimed(ServerPlayer player, StatusEffectPerk source) {
+		Body body = of(player);
+		if (revokeTimed(body, source, player.level().getServer().getTickCount())
+				&& SharedFateMod.config.shareStatusEffects) {
+			updateShared(body, source, TeamLookup.stateOf(body.id()));
+		}
+	}
+
+	static void updateShared(Body body, StatusEffectPerk source, @Nullable TeamState state) {
+		Holder<MobEffect> type = source.resolvedEffect();
+		if (state == null || type == null) return;
+		state.effects.removeIf(effect -> type.equals(effect.getEffect()));
+		MobEffectInstance current = body.effect(type);
+		if (current != null && !PerkStatusEffects.of(state).grants(current)) {
+			state.effects.add(new MobEffectInstance(current));
+		}
+	}
+
+	static boolean revokeTimed(Body body, StatusEffectPerk source, int now) {
+		Holder<MobEffect> type = source.resolvedEffect();
+		Key key = new Key(body.id(), type, source.amplifier());
+		Timed timed = TIMED.get(key);
+		if (timed == null) return false;
+		Integer end = timed.expires.remove(source);
+		if (timed.expires.isEmpty()) TIMED.remove(key);
+		if (end == null || end < now) return false;
+		MobEffectInstance current = body.effect(type);
+		if (current == null) return true;
+		List<MobEffectInstance> kept = layersOf(current);
+		// 발급자와 수령자의 틱 순서에 따라 실제 남은 시간은 한 틱 더 길 수 있다.
+		if (!kept.removeIf(layer -> !layer.isInfiniteDuration() && layer.getAmplifier() == key.amplifier()
+				&& layer.getDuration() <= end - now + 1)) return true;
+		int otherEnd = timed.expires.isEmpty() ? now : Collections.max(timed.expires.values());
+		if (timed.external != null && timed.externalEnd > now && timed.externalEnd >= otherEnd) {
+			var old = timed.external;
+			kept.add(new MobEffectInstance(type, timed.externalEnd - now, key.amplifier(),
+					old.isAmbient(), old.isVisible(), old.showIcon()));
+		} else if (otherEnd > now) {
+			kept.add(new MobEffectInstance(type, otherEnd - now, key.amplifier(), false, false, true));
+		}
+		restack(body, type, kept, strongest(body.id(), type));
+		return true;
+	}
+
 	public static Body of(ServerPlayer player) {
 		return new PlayerBody(player);
 	}
@@ -219,12 +329,14 @@ public final class PerkStatusStack {
 	public static void forget(@Nullable UUID player) {
 		if (player != null) {
 			GRANTED.remove(player);
+			TIMED.keySet().removeIf(key -> key.player().equals(player));
 		}
 	}
 
 	/** 서버가 멈출 때나 시험에서 상태를 격리할 때 쓴다. */
 	public static void reset() {
 		GRANTED.clear();
+		TIMED.clear();
 	}
 
 	// ------------------------------------------------------------------ 도우미

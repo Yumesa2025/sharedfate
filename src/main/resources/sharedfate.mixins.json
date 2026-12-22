@@ -45,6 +45,8 @@
     "MobEffectInstanceSharedTickMixin",
     "MobEffectInstanceAccessor",
     "PlayerSharedExhaustionMixin",
+    "PlayerOathDamageMixin",
+    "ServerPlayerMovementCostMixin",
     "ExpandedQuickMoveSourceMixin",
     "ExpandedInventoryMenuMixin",
     "ExpandedMerchantMenuMixin",

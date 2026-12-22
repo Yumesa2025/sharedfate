@@ -42,9 +42,8 @@ import org.jetbrains.annotations.Nullable;
  * 체력·허기는 {@code StatMirror.writeBack} 이 전원에게 똑같이 써 준다. 보이는 결과는 "다 같이
  * 재생에 걸려 다 같이 체력이 찬다"이고, 움직이는 양만 1인분이다.
  *
- * <p>대표가 같은 상태이상을 갖고 있을 때만 막는다는 조건이 안전장치다. 어떤 이유로 대표에게
- * 그 상태이상이 없으면 아무도 막히지 않으므로, 팀이 공짜로 피해 면역을 얻거나 회복을 통째로
- * 잃는 일은 없다. {@code shareStatusEffects} 가 꺼져 있으면 이 판정은 항상 거짓이다.
+ * <p>해당 효과를 가진 생존자 중 첫 사람을 대표로 삼는다. 아가미처럼 일부 팀원만
+ * 효과를 보유해도 회복은 한 명분이다. 공유가 꺼져 있으면 중복을 막지 않는다.
  *
  * <p><b>{@code applyEffectTick} 을 통째로 건너뛰면 안 된다.</b> 그 호출은 공유 풀 말고도 많은
  * 일을 한다. 26.2 기준으로 {@code BadOmenMobEffect} 는 그 안에서 습격 예고를 붙이고
@@ -148,7 +147,8 @@ public final class SharedEffectDamage {
 		if (team == null) {
 			return false;
 		}
-		ServerPlayer representative = StatMirror.sharedEffectRepresentative(server, team);
+		ServerPlayer representative = StatMirror.sharedEffectRepresentative(server, team,
+				member -> member.getEffect(effect) != null);
 		// 대표를 못 고르면(전원 오프라인·사망) 아무도 막지 않는다.
 		boolean entityIsRepresentative =
 				representative == null || representative.getUUID().equals(player.getUUID());

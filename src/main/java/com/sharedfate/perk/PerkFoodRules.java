@@ -6,6 +6,7 @@ import com.sharedfate.perk.effect.HungerDrainEffect;
 import com.sharedfate.perk.effect.NoFoodHungerEffect;
 import com.sharedfate.perk.effect.NoHungerDrainEffect;
 import com.sharedfate.team.TeamLookup;
+import com.sharedfate.sync.FoodOverflowBuffer;
 import com.sharedfate.team.TeamManager;
 import com.sharedfate.team.TeamState;
 import net.minecraft.server.MinecraftServer;
@@ -56,6 +57,29 @@ import org.jetbrains.annotations.Nullable;
  * <p>다만 {@link #grantEatingEffects} 는 막혔든 아니든 그대로 걸린다.
  */
 public final class PerkFoodRules {
+	public static void consume(FoodData data, FoodProperties food, LivingEntity eater) {
+		FoodProperties scaled = edibleFood(food, teamStateOf(eater));
+		if (scaled == null) {
+			resyncFoodDisplay(eater);
+		} else {
+			int capacity = PerkFoodCapacity.capacityOf(eater);
+			if (PerkFoodCapacity.eatsWhenFull(capacity)) {
+				PerkFoodCapacity.feed(data, scaled.nutrition(), scaled.saturation(), capacity);
+			} else {
+				data.eat(scaled);
+			}
+		}
+		// 포식도 먹는 행위에 따른 효과와 회복은 받는다.
+		if (eater instanceof ServerPlayer player) {
+			grantEatingEffects(player);
+			if (scaled != null) FoodOverflowBuffer.recordConsumption(player, scaled);
+		}
+	}
+
+	static @Nullable FoodProperties edibleFood(FoodProperties food, @Nullable TeamState state) {
+		return blocks(state) ? null : FoodNutritionEffect.scale(food, nutritionMultiplier(state));
+	}
+
 	private PerkFoodRules() {
 	}
 
@@ -269,6 +293,15 @@ public final class PerkFoodRules {
 	 * 절대적인 약속이라, 함께 걸린 {@code hunger_drain} 이 몇 배든 결과는 0 이어야 한다.
 	 */
 	public static double exhaustionMultiplier(@Nullable TeamState state) {
+		return exhaustionMultiplier(state, false);
+	}
+
+	public static float movementCost(ServerPlayer player, float cost) {
+		return applyExhaustionMultiplier(exhaustionMultiplier(teamStateOf(player), true), cost);
+	}
+
+	// 이동 비용은 호출부에서 먼저 조정하고 일반 배율은 causeFoodExhaustion에서 한 번만 곱한다.
+	static double exhaustionMultiplier(@Nullable TeamState state, boolean movementOnly) {
 		if (state == null || state.ownedPerks.isEmpty()) {
 			return 1.0;
 		}
@@ -282,7 +315,7 @@ public final class PerkFoodRules {
 				if (effect instanceof NoHungerDrainEffect) {
 					return 0.0;
 				}
-				if (effect instanceof HungerDrainEffect drain) {
+				if (effect instanceof HungerDrainEffect drain && drain.movementOnly() == movementOnly) {
 					total *= drain.multiplier();
 				}
 			}
@@ -291,7 +324,7 @@ public final class PerkFoodRules {
 			if (effect instanceof NoHungerDrainEffect) {
 				return 0.0;
 			}
-			if (effect instanceof HungerDrainEffect drain) {
+			if (effect instanceof HungerDrainEffect drain && drain.movementOnly() == movementOnly) {
 				total *= drain.multiplier();
 			}
 		}

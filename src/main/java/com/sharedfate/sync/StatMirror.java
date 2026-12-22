@@ -48,6 +48,7 @@ public final class StatMirror {
 	 */
 	public static final int TRIAL_LEVEL_CAP = 50;
 
+	private static final Map<UUID, Float> BYPASS_DAMAGE = new HashMap<>();
 	private static final Map<UUID, Snapshot> LAST = new HashMap<>();
 	private static final Set<UUID> SUPPRESSED_TEAMS = new HashSet<>();
 	private static final Set<UUID> DAMAGE_CAPTURED_THIS_TICK = new HashSet<>();
@@ -74,6 +75,16 @@ public final class StatMirror {
 	}
 
 	record AbsorptionDelta(float loss, float gain) {
+	}
+
+	// 방어·저항 적용 직후, 개인 흡수를 빼기 전의 피해를 같은 동기화 구간에서만 합친다.
+	public static void recordBypass(UUID player, float amount) {
+		if (amount > 0 && LAST.containsKey(player)) BYPASS_DAMAGE.merge(player, amount, Float::sum);
+	}
+
+	static boolean bypassAloneFatal(TeamState state, float maximum, StatDelta delta, float amount) {
+		float absorption = clamp(state.absorption + delta.absorptionGain(), 0, maximum);
+		return amount > 0 && amount - absorption >= state.health + delta.healthGain();
 	}
 
 	private StatMirror() {
@@ -120,10 +131,11 @@ public final class StatMirror {
 
 	public static void forget(UUID player) {
 		LAST.remove(player);
+		BYPASS_DAMAGE.remove(player);
 	}
 
 	public static void forgetTeam(ShareTeam team) {
-		team.members().forEach(LAST::remove);
+		team.members().forEach(StatMirror::forget);
 	}
 
 	public static void suppressTeamForCurrentTick(UUID teamId) {
@@ -187,14 +199,20 @@ public final class StatMirror {
 				delta = new StatDelta(delta.healthLoss(), delta.healthGain(),
 						delta.absorptionLoss(), delta.absorptionGain(), adjustedFoodDelta,
 						delta.saturation(), delta.totalExperience());
+				float maximum = sharedMaxAbsorption(online);
+				float bypass = 0;
+				for (ServerPlayer player : online) {
+					bypass += BYPASS_DAMAGE.getOrDefault(player.getUUID(), 0.0F);
+				}
+				boolean bypassFatal = bypassAloneFatal(state, maximum, delta, bypass);
 				applyDeltas(state, state.maxHealth,
-						sharedMaxAbsorption(online),
+						maximum,
 						delta, SharedFateMod.config.shareExperience);
 				if (SharedFateMod.config.shareExperience && delta.totalExperience() != 0) {
 					manager.setDirty();
 				}
 				if (state.health <= 0.0F
-						&& !com.sharedfate.perk.DragonPrep.tryUndyingOath(server, team, state, online)) {
+						&& (bypassFatal || !com.sharedfate.perk.DragonPrep.tryUndyingOath(server, team, state, online))) {
 					// 「불사의 맹세」가 막지 못했으면(없거나 이미 썼으면) 팀이 죽는다. 막았으면 체력이 새 최대치로
 					// 찬 채 아래 writeBack 이 팀원에게 써 준다 — 그 안에서 스냅샷도 갱신해 다음 바퀴가
 					// 차오른 체력을 회복으로 세지 않는다.
@@ -207,6 +225,7 @@ public final class StatMirror {
 		} finally {
 			SUPPRESSED_TEAMS.clear();
 			DAMAGE_CAPTURED_THIS_TICK.clear();
+			BYPASS_DAMAGE.clear();
 			// 이번 바퀴가 꺼내 가지 못한 「완충」 기록은 버린다. 남으면 다음 진짜 피해를 엉뚱하게 가른다.
 			SpreadDamageManager.forgetAlertLedger();
 			DamageLedger.flushIfDue();
@@ -382,11 +401,21 @@ public final class StatMirror {
 	 * {@code null} 이고, 그때는 {@link SharedEffectDamage} 가 아무것도 막지 않는다.
 	 */
 	public static @Nullable ServerPlayer sharedEffectRepresentative(MinecraftServer server, ShareTeam team) {
-		for (UUID member : team.members()) {
+		return sharedEffectRepresentative(server, team, player -> true);
+	}
+
+	static @Nullable ServerPlayer sharedEffectRepresentative(MinecraftServer server, ShareTeam team,
+			java.util.function.Predicate<ServerPlayer> eligible) {
+		UUID id = firstEligible(team.members(), member -> {
 			ServerPlayer player = server.getPlayerList().getPlayer(member);
-			if (isSharing(player)) {
-				return player;
-			}
+			return isSharing(player) && eligible.test(player);
+		});
+		return id == null ? null : server.getPlayerList().getPlayer(id);
+	}
+
+	static @Nullable UUID firstEligible(Iterable<UUID> members, java.util.function.Predicate<UUID> eligible) {
+		for (UUID member : members) {
+			if (eligible.test(member)) return member;
 		}
 		return null;
 	}
@@ -486,6 +515,7 @@ public final class StatMirror {
 				applyTotalExperience(player, state.totalExperience, trial);
 			}
 
+			BYPASS_DAMAGE.remove(player.getUUID());
 			LAST.put(player.getUUID(), new Snapshot(
 					teamId, player.getHealth(), player.getAbsorptionAmount(), player.getMaxAbsorption(),
 					food.getFoodLevel(),

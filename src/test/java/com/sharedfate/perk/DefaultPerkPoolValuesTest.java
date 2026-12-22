@@ -802,4 +802,47 @@ class DefaultPerkPoolValuesTest {
 			assertTrue(PerkRegistry.byId(id).isPresent(), id + " 가 풀에서 빠졌다");
 		}
 	}
+
+	@Test
+	void 가벼운_위장은_이동_비용만_없앤다(@TempDir Path dir) throws IOException {
+		loadDefaultPool(dir);
+		var state = com.sharedfate.team.TeamState.fresh(20);
+		state.ownedPerks.add("sharedfate:light_disguise");
+		assertEquals(0, PerkFoodRules.exhaustionMultiplier(state, true));
+		assertEquals(1, PerkFoodRules.exhaustionMultiplier(state));
+		state.ownedPerks.add("sharedfate:endless_recovery");
+		assertEquals(1.5, PerkFoodRules.exhaustionMultiplier(state));
+		assertEquals(0, PerkFoodRules.exhaustionMultiplier(state, true));
+	}
+
+	@Test
+	void 케이크도_영양과_포화도를_세배로_받고_포식이면_회복만_받는다(@TempDir Path dir) throws IOException {
+		loadDefaultPool(dir);
+		try (InputStream sets = getClass().getResourceAsStream("/sharedfate-sets-default.json")) {
+			Files.copy(sets, dir.resolve(PerkSetRegistry.FILE_NAME));
+			PerkSetRegistry.load(dir);
+			var state = com.sharedfate.team.TeamState.fresh(20);
+			state.ownedPerks.add("sharedfate:spoiled_feast");
+			var slice = new net.minecraft.world.food.FoodProperties(2, 0.4F, false);
+			var scaled = PerkFoodRules.edibleFood(slice, state);
+			assertEquals(6, scaled.nutrition());
+			assertEquals(1.2F, scaled.saturation(), 0.0001F);
+			state.ownedPerks.add("sharedfate:devour");
+			assertNull(PerkFoodRules.edibleFood(slice, state));
+			assertEquals(4, PerkFoodRules.foodHealFor(state));
+		} finally {
+			PerkSetRegistry.clear();
+		}
+	}
+
+	@Test
+	void 설명에_실제_적용_범위와_기준을_밝힌다(@TempDir Path dir) throws IOException {
+		for (String[] check : new String[][] {
+				{"void_step", "첫 점프와 높이가 같고"}, {"gills", "수중 이동 효율이 0.15"},
+				{"hushed_step", "기본 이동 속도"}, {"endless_recovery", "자연 회복을 제외"},
+				{"vampire", "월드 시간 기준"}, {"floor_sense", "공허 브레스와 공허 흡입"},
+				{"anchor", "엔더 파동·착지 충격·엔더폭풍·폭풍 날갯짓"}, {"last_rally", "흡수 III"}}) {
+			assertTrue(perk(dir, "sharedfate:" + check[0]).description().contains(check[1]), check[0]);
+		}
+	}
 }

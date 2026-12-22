@@ -346,4 +346,70 @@ class PerkStatusStackTest {
 			effects.remove(type);
 		}
 	}
+
+	@Test
+	void 발동하지_않은_반격은_외부_힘을_지우지_않는다() {
+		FakeBody body = new FakeBody();
+		body.add(potion(MobEffects.STRENGTH, 1));
+		assertFalse(PerkStatusStack.revokeTimed(body, perk("minecraft:strength", 1), 0));
+		assertEquals(POTION_TICKS, body.effect(MobEffects.STRENGTH).getDuration());
+	}
+
+	@Test
+	void 반복_발동도_기존_물약의_잔여시간을_보존한다() {
+		for (String id : List.of("minecraft:strength", "minecraft:resistance")) {
+			FakeBody body = new FakeBody();
+			var source = perk(id, id.endsWith("strength") ? 1 : 0);
+			var type = source.resolvedEffect();
+			body.add(new MobEffectInstance(type, 90, source.amplifier()));
+			PerkStatusStack.grantTimed(body, source, 160, 10);
+			PerkStatusStack.grantTimed(body, source, 160, 20);
+			body.effects.put(type, new MobEffectInstance(type, 140, source.amplifier()));
+			assertTrue(PerkStatusStack.revokeTimed(body, source, 40));
+			assertEquals(60, body.effect(type).getDuration());
+		}
+	}
+
+	@Test
+	void 전리품_방패를_거두면_몸과_공유_목록에서_흡수와_재생이_사라진다() {
+		var state = com.sharedfate.team.TeamState.fresh(20);
+		FakeBody body = new FakeBody();
+		var grants = List.of(perk("minecraft:absorption", 1), perk("minecraft:regeneration", 0));
+		for (var source : grants) {
+			PerkStatusStack.grantTimed(body, source, 160, 0);
+			PerkStatusStack.updateShared(body, source, state);
+		}
+		assertEquals(2, state.effects.size());
+		for (var source : grants) {
+			assertTrue(PerkStatusStack.revokeTimed(body, source, 0));
+			PerkStatusStack.updateShared(body, source, state);
+		}
+		assertTrue(state.effects.isEmpty());
+		assertTrue(body.effects.isEmpty());
+	}
+
+	@Test
+	void 반격_도중에_받은_짧은_힘도_사라지지_않는다() {
+		FakeBody body = new FakeBody();
+		var source = perk("minecraft:strength", 1);
+		PerkStatusStack.grantTimed(body, source, 160, 0);
+		var potion = new MobEffectInstance(MobEffects.STRENGTH, 50, 1);
+		PerkStatusStack.rememberExternal(body.id(), potion, 0);
+		body.add(potion);
+		assertTrue(PerkStatusStack.revokeTimed(body, source, 0));
+		assertEquals(50, body.effect(MobEffects.STRENGTH).getDuration());
+	}
+
+	@Test
+	void 같은_등급을_준_다른_증강의_시간은_남는다() {
+		FakeBody body = new FakeBody();
+		var first = perk("minecraft:resistance", 0);
+		var second = perk("minecraft:resistance", 0);
+		PerkStatusStack.grantTimed(body, first, 160, 0);
+		PerkStatusStack.grantTimed(body, second, 80, 0);
+		assertTrue(PerkStatusStack.revokeTimed(body, first, 0));
+		assertEquals(80, body.effect(MobEffects.RESISTANCE).getDuration());
+		assertTrue(PerkStatusStack.revokeTimed(body, second, 0));
+		assertNull(body.effect(MobEffects.RESISTANCE));
+	}
 }
