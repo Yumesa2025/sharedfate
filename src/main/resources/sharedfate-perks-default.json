@@ -32,7 +32,7 @@
       "id": "sharedfate:deflated_shield",
       "icon": "minecraft:shield",
       "name": "바람 빠진 방패",
-      "description": "폭발에 받는 피해가 ×0.5 가 됩니다. 대신 넉백을 1.2배로 받습니다.",
+      "description": "폭발에 받는 피해가 ×0.5 가 됩니다. 대신 일반 넉백 저항이 0.2 감소합니다.",
       "rarity": "silver",
       "set_types": [
         "defense",
@@ -2519,7 +2519,7 @@
       "id": "sharedfate:shield_counter",
       "icon": "minecraft:shield",
       "name": "반격 자세",
-      "description": "방패로 막으면 3초 안에 막은 사람의 다음 근접 공격이 2배가 됩니다. 대신 방패 최대 내구도가 10% 감소합니다.",
+      "description": "방패로 막으면 3초 안에 막은 사람의 다음 근접 공격이 2배가 됩니다. 대신 방패 내구도 소모량이 평균 약 11% 늘어납니다.",
       "rarity": "silver",
       "set_types": [
         "shield"
@@ -2553,7 +2553,7 @@
       "id": "sharedfate:shield_maintenance",
       "icon": "minecraft:shield",
       "name": "방패 손질",
-      "description": "방패 최대 내구도가 1.5배가 됩니다. 방패와 나무 판자를 조합하면 판자 하나당 내구도를 15% 회복합니다.",
+      "description": "방패 내구도 소모량이 평균 1/3 감소합니다. 방패와 나무 판자를 조합하면 판자 하나당 내구도를 15% 회복합니다.",
       "rarity": "silver",
       "set_types": [
         "shield"

@@ -62,6 +62,8 @@
     "PlayerBannedToolMixin",
     "ItemStackDurabilityMixin",
     "LivingEntityShieldCombatMixin",
+    "ShieldRushTeleportMixin",
+    "IronWallMixin",
     "ArrowShieldReturnMixin",
     "MobShieldStunMixin",
     "PlayerDropLockMixin",

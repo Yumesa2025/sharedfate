@@ -26,7 +26,11 @@ import net.minecraft.world.entity.projectile.arrow.SpectralArrow;
 import net.minecraft.world.item.ItemCooldowns;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.core.Holder;
 import org.jetbrains.annotations.Nullable;
 import java.util.*;
 import java.util.function.BooleanSupplier;
@@ -188,6 +192,11 @@ public final class PerkShieldCombat {
 
 	/** 「한 번 더」의 두 번째 타격을 넣는다. 그동안은 반격을 소모하지 않는다. */
 	public static boolean followUpHit(BooleanSupplier hit) {
+		return automaticHit(hit);
+	}
+
+	/** 추가타·돌진·살기는 플레이어 귀속을 유지하면서 반격을 보존한다. */
+	public static boolean automaticHit(BooleanSupplier hit) {
 		boolean previous = FOLLOW_UP.get();
 		FOLLOW_UP.set(true);
 		try { return hit.getAsBoolean(); }
@@ -240,11 +249,37 @@ public final class PerkShieldCombat {
 	/** 지금 나가는 중인 돌진. 사람마다 하나. */
 	private static final class Dash {
 		final Set<UUID> hit = new HashSet<>();
+		final ServerLevel level;
+		final ItemStack shield;
+		boolean teleported;
 		Vec3 last;
 		int ticks;
-		Dash(Vec3 start) { this.last = start; }
+		Dash(ServerPlayer player) {
+			level = player.level();
+			shield = player.getMainHandItem();
+			last = player.position();
+		}
+		boolean valid(ServerPlayer player) {
+			return canContinue(shield, player.getMainHandItem(), level == player.level(), teleported);
+		}
 	}
 	private static final Map<UUID, Dash> DASHES = new HashMap<>();
+
+	/** 타격 도중에도 순간이동할 수 있어 순회 중인 표는 직접 바꾸지 않는다. */
+	public static void onTeleport(UUID id) {
+		Dash dash = DASHES.get(id);
+		if (dash != null) dash.teleported = true;
+	}
+
+	static boolean canContinue(ItemStack start, ItemStack held, boolean sameLevel, boolean teleported) {
+		return sameLevel && !teleported && start == held && held.is(Items.SHIELD);
+	}
+
+	/** 철벽은 두 종류의 넉백 모두 다른 저항 보정을 마친 뒤 막는다. */
+	public static boolean ironWall(TeamState state, Holder<Attribute> attribute) {
+		return (attribute == Attributes.KNOCKBACK_RESISTANCE || attribute == Attributes.EXPLOSION_KNOCKBACK_RESISTANCE)
+				&& state != null && state.perksEnabled && state.ownedPerks.contains("sharedfate:iron_wall");
+	}
 
 	public static int rushRemaining(ServerPlayer player) {
 		return (int) Math.max(0, RUSH_READY.getOrDefault(player.getUUID(), 0L) - player.level().getServer().getTickCount());
@@ -290,7 +325,7 @@ public final class PerkShieldCombat {
 				|| !has(player, ShieldRushEffect.class) || rushRemaining(player) > 0) return;
 		Vec3 impulse = beginRush(player.getUUID(), player.level().getServer().getTickCount(), player.getLookAngle());
 		if (impulse == null) return;
-		DASHES.put(player.getUUID(), new Dash(player.position()));
+		DASHES.put(player.getUUID(), new Dash(player));
 		lunge(player, impulse);
 	}
 	/**
@@ -321,7 +356,7 @@ public final class PerkShieldCombat {
 			Map.Entry<UUID, Dash> entry = it.next();
 			ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
 			Dash dash = entry.getValue();
-			if (player == null || !player.isAlive() || player.isRemoved() || player.isSpectator()) {
+			if (player == null || !player.isAlive() || player.isRemoved() || player.isSpectator() || !dash.valid(player)) {
 				it.remove();
 				continue;
 			}
@@ -330,30 +365,41 @@ public final class PerkShieldCombat {
 			hitAlong(player, dash, now);
 			double step = Math.hypot(now.x - dash.last.x, now.z - dash.last.z);
 			dash.last = now;
-			if (rushOver(dash.ticks, step) || !player.getMainHandItem().is(Items.SHIELD)) it.remove();
+			if (rushOver(dash.ticks, step) || !dash.valid(player)) it.remove();
 		}
 	}
+	/** 적 상자를 돌진자의 반폭만큼 늘려 몸 중심의 이동 선분과 교차하는지 본다. */
+	static boolean crosses(AABB body, Vec3 movement, AABB target) {
+		AABB expanded = target.inflate(body.getXsize() / 2, body.getYsize() / 2, body.getZsize() / 2);
+		Vec3 end = body.getCenter(), start = end.subtract(movement);
+		return expanded.contains(start) || expanded.contains(end) || expanded.clip(start, end).isPresent();
+	}
+
 	/** 지난 틱 자리에서 지금 자리까지 몸이 쓸고 간 상자 안의 적을 한 번씩 때린다. 빨라도 건너뛰지 않는다. */
 	private static void hitAlong(ServerPlayer player, Dash dash, Vec3 now) {
 		ServerLevel level = player.level();
-		var swept = player.getBoundingBox().expandTowards(dash.last.subtract(now)).inflate(0.5D);
+		AABB body = player.getBoundingBox().inflate(0.5D);
+		Vec3 movement = now.subtract(dash.last);
+		AABB swept = body.expandTowards(dash.last.subtract(now));
 		for (Entity target : level.getEntities(player, swept)) {
+			if (!dash.valid(player)) return;
+			if (!crosses(body, movement, target.getBoundingBox())) continue;
 			Entity victim = target instanceof EnderDragonPart part ? part.parentMob : target;
 			if (!(victim instanceof Mob) || !(victim instanceof Enemy) || !dash.hit.add(victim.getUUID())) continue;
 			float damage = rushDamage(player.getArmorValue());
-			boolean hurt = victim instanceof EnderDragon dragon
+			boolean hurt = automaticHit(() -> victim instanceof EnderDragon dragon
 					? dragon.hurt(level, target instanceof EnderDragonPart part ? part : dragon.head,
 							player.damageSources().playerAttack(player), damage)
-					: victim.hurtServer(level, player.damageSources().playerAttack(player), damage);
+					: victim.hurtServer(level, player.damageSources().playerAttack(player), damage));
 			if (!hurt) continue;
 			PerkProcFeedback.fire(player, "sharedfate:shield_rush");
-			ItemStack shield = player.getMainHandItem();
-			if (shield.is(Items.SHIELD)) shield.hurtAndBreak(RUSH_WEAR, player, InteractionHand.MAIN_HAND);
+			dash.shield.hurtAndBreak(RUSH_WEAR, player, InteractionHand.MAIN_HAND);
 			if (ordinaryEnemy(victim)) {
 				Mob mob = (Mob) victim;
 				STUNS.put(mob, new Stun(level.getServer().getTickCount() + RUSH_STUN_TICKS));
 				mob.setDeltaMovement(Vec3.ZERO);
 			}
+			if (!dash.valid(player)) return;
 		}
 	}
 	/** 저장되는 NoAI 값을 건드리지 않아 경직 중 청크를 떠나도 영구 정지하지 않는다. */
