@@ -5,12 +5,10 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.sharedfate.SharedFateMod;
 import com.sharedfate.perk.PerkEffect;
+import com.sharedfate.perk.PerkStatusStack;
 import com.sharedfate.perk.PerkEffectType;
 import com.sharedfate.perk.TimedPerkEffects;
-import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.effect.MobEffect;
-import net.minecraft.world.effect.MobEffectInstance;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -158,18 +156,12 @@ public final class OnKillEffect implements PerkEffect {
 			TimedPerkEffects.grant(killer, grant.effect(), grant.durationTicks());
 			return;
 		}
-		Holder<MobEffect> resolved = status.resolvedEffect();
-		if (resolved == null) {
-			return;
-		}
-		// 무한 지속이 아니라 정해진 시간만 걸어야 "처치 순간에 잠깐"이 된다.
-		killer.addEffect(new MobEffectInstance(
-				resolved, grant.durationTicks(), status.amplifier(), false, false, true));
+		PerkStatusStack.grantTimed(killer, status, grant.durationTicks());
 	}
 
 	/**
 	 * 상시로 붙는 것이 없으므로 {@link #apply} 는 재정의하지 않는다. 대신 증강을 잃을 때는
-	 * 마침 걸려 있던 속성 수정자를 걷어내야 한다. 상태이상 쪽은 유한 지속이라 스스로 끝난다.
+	 * 마침 걸려 있던 속성 수정자를 걷어내야 한다. 유한 상태이상도 발급 출처에 맞춰 함께 걷는다.
 	 */
 	@Override
 	public void remove(ServerPlayer player) {
@@ -177,7 +169,9 @@ public final class OnKillEffect implements PerkEffect {
 			return;
 		}
 		for (Grant grant : grants) {
-			if (!(grant.effect() instanceof StatusEffectPerk)) {
+			if (grant.effect() instanceof StatusEffectPerk status) {
+				PerkStatusStack.revokeTimed(player, status);
+			} else {
 				TimedPerkEffects.cancel(player, grant.effect());
 			}
 		}

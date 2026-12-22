@@ -62,13 +62,13 @@ public final class DoubleJumpHandler {
 		// 화면이 떠 있는 동안은 키 상태를 알 수 없다. "안 눌림"으로 보면 창을 닫는 순간
 		// 새로 누른 것으로 오해해 인벤토리를 닫자마자 뛰어오르고, 창을 여는 것만으로 다시
 		// 뛸 준비가 되어 버린다. 그래서 "눌린 채로 얼어붙었다"고 본다.
-		boolean jumpDown = client.gui.screen() != null || player.input.keyPresses.jump();
+		boolean jumpDown = player.input.keyPresses.jump();
 		boolean allowed = ClientPerkFeatures.doubleJumpEnabled()
 				&& !player.isSpectator()
 				&& !player.getAbilities().flying
 				&& ClientPlayNetworking.canSend(DoubleJumpPayload.TYPE);
 
-		if (!INPUT.tick(grounded(player), jumpDown, allowed)) {
+		if (!INPUT.tick(grounded(player), jumpDown, allowed, client.gui.screen() != null)) {
 			return;
 		}
 		launch(player);

@@ -62,8 +62,18 @@ public final class EffectSync {
 
 	public static void register() {
 		ServerMobEffectEvents.BEFORE_ADD.register((instance, entity, context) -> {
+			if (!propagating && entity instanceof ServerPlayer player) {
+				PerkStatusStack.rememberExternal(player, instance);
+			}
 			if (!propagating && SharedFateMod.config.shareStatusEffects
 					&& entity instanceof ServerPlayer player) {
+				// 갱신 후에는 증강 지속시간과 합쳐져 원래 물약의 시간을 잃는다.
+				if (!instance.isInfiniteDuration()) {
+					var server = player.level().getServer();
+					var team = TeamManager.get(server).teamOf(player.getUUID());
+					if (team != null) forEachOtherOnline(server, team, player.getUUID(),
+							other -> PerkStatusStack.rememberExternal(other, instance));
+				}
 				PENDING_UPDATES.computeIfAbsent(player.getUUID(), ignored -> new HashSet<>())
 						.add(instance.getEffect());
 			}

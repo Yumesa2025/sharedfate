@@ -159,7 +159,7 @@
       "id": "sharedfate:endless_recovery",
       "icon": "minecraft:ghast_tear",
       "name": "무한 회복, 무한 식비",
-      "description": "재생 I 을 상시 얻습니다. 대신 허기 소모가 ×1.5 가 됩니다.",
+      "description": "재생 I 을 상시 얻습니다. 자연 회복을 제외한 허기 소모가 1.5배가 됩니다.",
       "rarity": "silver",
       "set_types": [
         "survival",
@@ -323,7 +323,7 @@
       "id": "sharedfate:vampire",
       "icon": "minecraft:glow_berries",
       "name": "흡혈귀",
-      "description": "준 피해의 30%를 체력으로 회복하고, 흡수 방패 4하트가 5분마다 가득 찹니다. 대신 체력이 자연 회복되지 않습니다.",
+      "description": "준 피해의 30%를 체력으로 회복하고, 첫 적용 시와 월드 시간 기준 5분마다 흡수 방패를 최소 4하트까지 채웁니다. 자연 회복은 막힙니다.",
       "rarity": "prism",
       "set_types": [
         "recovery"
@@ -897,7 +897,7 @@
       "id": "sharedfate:void_step",
       "icon": "minecraft:wind_charge",
       "name": "허공답보",
-      "description": "점프력이 50% 증가하고 공중에서 한 번 더 뜁니다(뜬 직후 0.35초 동안은 불가). 두 번째 점프는 더 세고 가던 방향으로 밀어 줍니다.",
+      "description": "점프력이 50% 증가하고 공중에서 한 번 더 뜁니다(뜬 뒤 0.35초간 불가). 두 번째 점프는 첫 점프와 높이가 같고 가던 방향으로 밀어 줍니다.",
       "rarity": "prism",
       "set_types": [
         "mobility"
@@ -1094,6 +1094,7 @@
       "effects": [
         {
           "type": "hunger_drain",
+          "movementOnly": true,
           "multiplier": 0.0
         },
         {
@@ -1201,7 +1202,7 @@
       "id": "sharedfate:hushed_step",
       "icon": "minecraft:chainmail_boots",
       "name": "숨죽인 걸음",
-      "description": "웅크린 채로 달리기보다 50% 빠르게 움직입니다. 대신 서서 걷는 속도가 10% 감소합니다.",
+      "description": "웅크린 채로 달리기보다 50% 빠르게 움직입니다. 대신 기본 이동 속도가 10% 감소합니다.",
       "rarity": "silver",
       "set_types": [
         "mobility"
@@ -2111,7 +2112,7 @@
       "id": "sharedfate:gills",
       "icon": "minecraft:nautilus_shell",
       "name": "아가미",
-      "description": "물속에서 재생 I 을 얻고 15% 빠르게 움직이며 산소가 닳지 않습니다. 대신 땅에서는 아무 효과도 없습니다.",
+      "description": "물속에서 재생 I 을 얻고 수중 이동 효율이 0.15 증가하며(최대 1) 산소가 닳지 않습니다. 대신 땅에서는 아무 효과도 없습니다.",
       "rarity": "gold",
       "set_types": [
         "recovery"
@@ -2368,7 +2369,7 @@
       "id": "sharedfate:floor_sense",
       "icon": "minecraft:sculk_sensor",
       "name": "바닥 감각",
-      "description": "드래곤 시련에서 바닥에 표식이 뜨는 공격의 피해가 20% 감소합니다.",
+      "description": "드래곤 시련에서 바닥에 표식이 뜨는 공격의 피해가 20% 감소합니다. 공허 브레스와 공허 흡입은 제외됩니다.",
       "rarity": "trial",
       "effects": [
         {
@@ -2408,7 +2409,7 @@
       "id": "sharedfate:anchor",
       "icon": "minecraft:heavy_core",
       "name": "닻",
-      "description": "드래곤 시련의 공격에 밀려나거나 끌려가는 힘을 20% 덜 받습니다.",
+      "description": "드래곤 시련에서 엔더 파동·착지 충격·엔더폭풍·폭풍 날갯짓의 밀어내는 힘과 공허 흡입의 끌어당기는 힘이 20% 줄어듭니다.",
       "rarity": "trial",
       "effects": [
         {
@@ -2505,7 +2506,7 @@
       "id": "sharedfate:last_rally",
       "icon": "minecraft:goat_horn",
       "name": "결전의 함성",
-      "description": "최후의 저항이 시작될 때 팀이 흡수 체력 12(하트 6개)를 한 번 얻습니다.",
+      "description": "최후의 저항이 시작될 때 팀이 90초간 지속되는 흡수 III를 한 번 얻습니다.",
       "rarity": "trial",
       "effects": [
         {

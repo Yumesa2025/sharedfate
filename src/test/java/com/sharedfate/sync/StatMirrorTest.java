@@ -351,4 +351,24 @@ class StatMirrorTest {
 		assertEquals(4.0F, folded.absorptionGain());
 		assertEquals(-4.0F, folded.absorptionLoss());
 	}
+
+	@Test
+	void 공허_두_명분만으로_치명적이면_맹세를_쓰지_않는다() {
+		TeamState state = TeamState.fresh(20);
+		state.health = 6;
+		var delta = new StatMirror.StatDelta(-8, 0, 0, 0, 0, 0, 0);
+		assertEquals(true, StatMirror.bypassAloneFatal(state, 0, delta, 4 + 4));
+		assertEquals(false, StatMirror.bypassAloneFatal(state, 0, delta, 4));
+		state.absorption = 3;
+		assertEquals(false, StatMirror.bypassAloneFatal(state, 3, delta, 8));
+	}
+
+	@Test
+	void 첫_팀원이_육지에_있으면_물속_두_명_중_첫_보유자가_대표다() {
+		var land = java.util.UUID.randomUUID();
+		var first = java.util.UUID.randomUUID();
+		var second = java.util.UUID.randomUUID();
+		var wet = java.util.Set.of(first, second);
+		assertEquals(first, StatMirror.firstEligible(java.util.List.of(land, first, second), wet::contains));
+	}
 }

@@ -8,7 +8,7 @@ import com.sharedfate.perk.PerkEffectType;
 /**
  * 허기가 쌓이는 속도에 배율을 건다.
  *
- * <p>정의는 {@code { "type": "hunger_drain", "multiplier": 2.0 }} 하나뿐이다. 실버 1
+ * <p>정의는 {@code { "type": "hunger_drain", "multiplier": 2.0 }} 형식이다. movementOnly가 참이면 이동·점프에만 곱한다. 실버 1
  * "무한 회복, 무한 식비" 가 재생 I 의 대가로 이 타입을 쓴다.
  *
  * <h2>무엇에 곱하는가</h2>
@@ -37,9 +37,19 @@ public final class HungerDrainEffect implements PerkEffect {
 	static final double MAX_MULTIPLIER = 16.0;
 
 	private final double multiplier;
+	private final boolean movementOnly;
 
 	public HungerDrainEffect(double multiplier) {
+		this(multiplier, false);
+	}
+
+	private HungerDrainEffect(double multiplier, boolean movementOnly) {
 		this.multiplier = multiplier;
+		this.movementOnly = movementOnly;
+	}
+
+	public boolean movementOnly() {
+		return movementOnly;
 	}
 
 	/** JSON에서 만든다. 정의가 잘못됐으면 경고를 남기고 null. */
@@ -56,7 +66,7 @@ public final class HungerDrainEffect implements PerkEffect {
 					"증강 {}: hunger_drain 의 multiplier 가 1 이라 아무 일도 하지 않습니다", perkId);
 			return null;
 		}
-		return new HungerDrainEffect(multiplier);
+		return new HungerDrainEffect(multiplier, json.has("movementOnly") && json.get("movementOnly").getAsBoolean());
 	}
 
 	/** 소모도에 곱할 배율. */

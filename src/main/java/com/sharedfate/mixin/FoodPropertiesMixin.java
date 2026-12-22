@@ -1,9 +1,7 @@
 package com.sharedfate.mixin;
 
-import com.sharedfate.perk.PerkFoodCapacity;
 import com.sharedfate.perk.PerkFoodRules;
 import com.sharedfate.sync.FoodOverflowBuffer;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.food.FoodData;
 import net.minecraft.world.food.FoodProperties;
@@ -12,9 +10,7 @@ import net.minecraft.world.item.component.Consumable;
 import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * 먹기 처리에 세 가지로 끼어든다.
@@ -45,62 +41,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(FoodProperties.class)
 public abstract class FoodPropertiesMixin {
-	/**
-	 * 먹기가 끝난 뒤의 뒷정리.
-	 *
-	 * <p>먹는 순간에 얹히는 효과({@code food_nutrition} 의 {@code effects}, 예를 들어 상한
-	 * 진수성찬의 독)는 <b>영양이 막혔든 아니든</b> 그대로 걸린다. 그건 회복량의 대가가 아니라
-	 * 먹는 행위의 대가라, 회복이 막혔다고 면제될 이유가 없다.
-	 *
-	 * <p>영양 기록에는 실제로 몸에 들어간 양, 즉 배율을 먹인 값을 적는다. 원래 값을 적으면
-	 * 팀의 남는 허기가 실제보다 적게 쌓여 배율이 반쯤 새어 나간다.
-	 */
-	@Inject(method = "onConsume", at = @At("TAIL"))
-	private void sharedfate$recordNutrition(Level level, LivingEntity entity, ItemStack stack,
-			Consumable consumable, CallbackInfo ci) {
-		if (level.isClientSide() || !(entity instanceof ServerPlayer player)) {
-			return;
-		}
-		PerkFoodRules.grantEatingEffects(player);
-		if (!PerkFoodRules.blocksFoodHunger(player)) {
-			FoodOverflowBuffer.recordConsumption(player,
-					PerkFoodRules.scaleNutrition((FoodProperties) (Object) this, player));
-		}
-	}
-
-	/**
-	 * 영양 섭취 한 줄을 증강에 맞게 바꾼다.
-	 *
-	 * <p>{@code no_food_hunger} 를 가진 팀원이면 통째로 건너뛰고, {@code food_nutrition} 을
-	 * 가진 팀원이면 배율을 먹인 정의를 대신 건넨다. <b>두 증강을 함께 가졌으면 막는 쪽이
-	 * 이긴다.</b> 배수의 대상 자체가 0 이라 몇 배를 곱해도 0 이기 때문이다.
-	 *
-	 * <p>배율을 먹인 정의를 건네도 부르는 것은 바닐라의 {@code eat} 그대로다. 20 상한도,
-	 * 포만감이 허기를 넘지 못하는 규칙도 바닐라가 계산한다. 「먹방」({@code food_capacity})을
-	 * 가진 팀만 예외로, 상한이 20 위라 {@link PerkFoodCapacity#feed} 가 같은 순서로 대신 계산한다.
-	 *
-	 * <p>클라이언트에서는 팀 상태를 볼 수 없어 판정이 언제나 "해당 없음"이라 바닐라처럼 먹기를
-	 * 미리 그린다. 막았을 때는 서버 쪽 허기가 바뀌지 않아 화면이 한 틱 동안 어긋나는데,
-	 * {@link PerkFoodRules#resyncFoodDisplay} 가 다음 틱에 서버 값을 다시 보내게 만들어
-	 * 곧바로 제자리를 찾는다. 배율만 걸렸을 때는 서버 허기가 실제로 달라지므로 바닐라가 알아서
-	 * 새 값을 보내 준다.
-	 */
 	@Redirect(method = "onConsume",
 			at = @At(value = "INVOKE",
 					target = "Lnet/minecraft/world/food/FoodData;eat(Lnet/minecraft/world/food/FoodProperties;)V"))
 	private void sharedfate$skipFoodHunger(FoodData foodData, FoodProperties properties,
 			Level level, LivingEntity entity, ItemStack stack, Consumable consumable) {
-		if (PerkFoodRules.blocksFoodHunger(entity)) {
-			PerkFoodRules.resyncFoodDisplay(entity);
-			return;
-		}
-		FoodProperties scaled = PerkFoodRules.scaleNutrition(properties, entity);
-		// 「먹방」을 가진 팀이면 20 위로 채운다. 바닐라 eat 은 20 에서 자르므로 직접 계산한다.
-		int capacity = PerkFoodCapacity.capacityOf(entity);
-		if (PerkFoodCapacity.eatsWhenFull(capacity)) {
-			PerkFoodCapacity.feed(foodData, scaled.nutrition(), scaled.saturation(), capacity);
-			return;
-		}
-		foodData.eat(scaled);
+		PerkFoodRules.consume(foodData, properties, entity);
 	}
 }

@@ -49,6 +49,13 @@ public final class AirJumpInput {
 	 * @return 이번 틱에 공중 점프를 해야 하면 참. 참을 돌려준 그 순간 한 번을 소비한다.
 	 */
 	public boolean tick(boolean grounded, boolean jumpDown, boolean allowed) {
+		return tick(grounded, jumpDown, allowed, false);
+	}
+
+	public boolean tick(boolean grounded, boolean jumpDown, boolean allowed, boolean screenOpen) {
+		// 화면이 닫힌 뒤 키를 놓기 전까지는 새 누름으로 보지 않는다.
+		jumpDown |= screenOpen;
+		allowed &= !screenOpen;
 		boolean pressedNow = jumpDown && !jumpHeld;
 		jumpHeld = jumpDown;
 

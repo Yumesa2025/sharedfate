@@ -9,10 +9,7 @@ import com.sharedfate.perk.effect.OnKillEffect;
 import com.sharedfate.perk.effect.StatusEffectPerk;
 import com.sharedfate.team.TeamLookup;
 import com.sharedfate.team.TeamState;
-import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.effect.MobEffect;
-import net.minecraft.world.effect.MobEffectInstance;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -169,8 +166,7 @@ public final class TemporaryPerkGrants {
 		for (PerkEffect effect : window.effects()) {
 			if (effect instanceof StatusEffectPerk status) {
 				// 종류째 지우면 다른 증강의 같은 종류 상시분까지 사라진다. 잠깐 건 층만 거둔다.
-				PerkStatusStack.revokeTimed(PerkStatusStack.of(player), status.resolvedEffect(),
-						status.amplifier());
+				PerkStatusStack.revokeTimed(player, status);
 				continue;
 			}
 			if (effect instanceof InvulnerableEffect) {
@@ -184,16 +180,9 @@ public final class TemporaryPerkGrants {
 
 	private static void grantOne(ServerPlayer player, PerkEffect effect, int durationTicks) {
 		if (effect instanceof StatusEffectPerk status) {
-			Holder<MobEffect> resolved = status.resolvedEffect();
-			if (resolved == null) {
-				return;
-			}
-			// 무한이 아니라 정해진 시간만 걸어야 PerkStatusEffects 가 증강분으로 오해하지 않는다.
-			player.addEffect(new MobEffectInstance(
-					resolved, durationTicks, status.amplifier(), false, false, true));
+			PerkStatusStack.grantTimed(player, status, durationTicks);
 			return;
 		}
-		// 무적은 상태이상도 속성도 아니다. 겹치면 시간이 합쳐져야 해서 따로 센다(PerkInvulnerability).
 		if (effect instanceof InvulnerableEffect) {
 			PerkInvulnerability.grant(player, durationTicks);
 			return;

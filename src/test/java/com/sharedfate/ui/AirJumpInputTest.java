@@ -216,4 +216,15 @@ class AirJumpInputTest {
 		releaseFor(input, 3);
 		assertTrue(input.tick(AIR, DOWN, OK));
 	}
+
+	@Test
+	void 화면을_열거나_닫아도_점프를_쓰지_않는다() {
+		AirJumpInput input = new AirJumpInput();
+		for (int i = 0; i < 7; i++) assertFalse(input.tick(false, false, true));
+		assertFalse(input.tick(false, false, true, true));
+		assertFalse(input.tick(false, true, true, false));
+		assertFalse(input.used());
+		assertFalse(input.tick(false, false, true));
+		assertTrue(input.tick(false, true, true));
+	}
 }
