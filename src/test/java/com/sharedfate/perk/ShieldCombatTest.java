@@ -20,6 +20,8 @@ import net.minecraft.world.entity.projectile.arrow.SpectralArrow;
 import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.item.ItemCooldowns;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import com.sharedfate.recipe.ShieldRecipes;
 import org.junit.jupiter.api.*;
 import java.util.UUID;
@@ -191,5 +193,55 @@ class ShieldCombatTest {
 	private static <T extends Entity> T empty(Class<T> type) throws Exception {
 		var field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe"); field.setAccessible(true);
 		return (T) ((sun.misc.Unsafe) field.get(null)).allocateInstance(type);
+	}
+
+	@Test void 돌진은_시작한_방패가_깨지거나_교체되면_끝난다() {
+		ItemStack shield = new ItemStack(Items.SHIELD);
+		assertTrue(PerkShieldCombat.canContinue(shield, shield, true, false));
+		assertFalse(PerkShieldCombat.canContinue(shield, shield.copy(), true, false));
+		shield.shrink(1);
+		assertFalse(PerkShieldCombat.canContinue(shield, shield, true, false));
+	}
+
+	@Test void 돌진은_순간이동과_차원이동에서_멈추고_대각선_모서리를_때리지_않는다() {
+		ItemStack shield = new ItemStack(Items.SHIELD);
+		assertFalse(PerkShieldCombat.canContinue(shield, shield, true, true));
+		assertFalse(PerkShieldCombat.canContinue(shield, shield, false, false));
+		AABB body = new AABB(5, 0, 5, 7, 2, 7);
+		Vec3 movement = new Vec3(6, 0, 6);
+		assertTrue(PerkShieldCombat.crosses(body, movement, new AABB(3, 1, 3, 4, 3, 4)));
+		assertFalse(PerkShieldCombat.crosses(body, movement, new AABB(0, 1, 5, 1, 3, 6)));
+	}
+
+	@Test void 돌진과_살기_자동타격은_반격을_보존한다() throws Exception {
+		ServerPlayer player = empty(ServerPlayer.class);
+		UUID id = UUID.randomUUID();
+		var uuid = Entity.class.getDeclaredField("uuid");
+		uuid.setAccessible(true);
+		uuid.set(player, id);
+		var attack = TestBootstrap.registries().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(DamageTypes.PLAYER_ATTACK);
+		DamageSource source = new DamageSource(attack, player);
+		PerkShieldCombat.arm(id, 100);
+		assertTrue(PerkShieldCombat.automaticHit(() -> PerkShieldCombat.counterMultiplier(source) == 1));
+		assertFalse(PerkShieldCombat.inFollowUp());
+		assertEquals(2, PerkShieldCombat.consume(id, 101, true));
+	}
+
+	@Test void 철벽은_넉백_대가보다_우선하고_폭발도_막는다() {
+		TeamState state = TeamState.fresh(20);
+		state.perksEnabled = true;
+		state.ownedPerks.add("sharedfate:light_step");
+		state.ownedPerks.add("sharedfate:deflated_shield");
+		assertFalse(PerkShieldCombat.ironWall(state, Attributes.KNOCKBACK_RESISTANCE));
+		state.ownedPerks.add("sharedfate:iron_wall");
+		assertTrue(PerkShieldCombat.ironWall(state, Attributes.KNOCKBACK_RESISTANCE));
+		assertTrue(PerkShieldCombat.ironWall(state, Attributes.EXPLOSION_KNOCKBACK_RESISTANCE));
+		assertFalse(PerkShieldCombat.ironWall(state, Attributes.ARMOR));
+	}
+
+	@Test void 설명은_일반_저항과_내구도_소모량을_표시한다() {
+		assertTrue(perk("deflated_shield").description().contains("일반 넉백 저항이 0.2 감소"));
+		assertTrue(perk("shield_counter").description().contains("소모량이 평균 약 11%"));
+		assertTrue(perk("shield_maintenance").description().contains("소모량이 평균 1/3 감소"));
 	}
 }

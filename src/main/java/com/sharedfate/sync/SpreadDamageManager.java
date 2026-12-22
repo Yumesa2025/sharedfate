@@ -48,10 +48,9 @@ import java.util.function.DoubleUnaryOperator;
  * 터졌던 버그 모양 그대로다. 그래서 키는 언제나 {@code teamId} 이고, 팀원 누가 맞았든 몫은 한
  * 큐에 모인다.
  *
- * <h2>겹치면 합친다 — 큐를 쌓지 않는다</h2>
- * <p>분산 중에 또 맞으면 새 큐를 만들지 않고 <b>남은 몫에 더한 뒤 남은 횟수로 다시 나눈다</b>.
- * 남은 시간은 늘리지 않는다. 맞을 때마다 시간을 늘리면 전투가 이어지는 동안 큐가 영원히 끝나지
- * 않아 회복 금지도 영원해지고, 큐를 여러 개 쌓으면 초당 피해가 한없이 커진다.
+ * <h2>피격마다 따로 분산한다</h2>
+ * <p>각 피해는 맞은 사람과 피해원을 기억하고 자기 일정에 따라 나간다.
+ * 팀원 누군가가 몹을 잡으면 모든 일정의 잔액을 함께 지운다.
  *
  * <h2>미뤄 둔 몫을 다시 넣을 때 또 분산하지 않는다</h2>
  * <p>몫을 다시 넣는 자리는 {@code DELIVERING} 표시를 켜 두고 {@code hurtServer} 를 부른다.
@@ -96,7 +95,7 @@ import java.util.function.DoubleUnaryOperator;
  *
  * <p>평화 난이도에서는 {@code Player} 가 몹 피해를 0 으로 만들고 {@code LivingEntity} 에 닿기
  * 전에 끝내므로 애초에 미뤄지지 않는다. 낙하처럼 배율을 안 타는 피해는 처음에도 몫에도 배율이
- * 없다. 남은 어긋남 하나 — 몫이 남은 동안 난이도를 평화로 바꾸면, 마지막 피해원이 몹이었을 때
+ * 없다. 남은 어긋남 하나 — 몫이 남은 동안 난이도를 평화로 바꾸면, 해당 피해원이 몹이었을 때
  * 남은 몫은 {@code Player} 가 0 으로 만들어 들어가지 않는다.
  *
  * <h2>무적시간을 흉내 낸다 — 여기를 빠뜨리면 피해가 몇 배가 된다</h2>
@@ -323,7 +322,7 @@ public final class SpreadDamageManager {
 			spread = new Spread();
 			ACTIVE.put(team.teamId(), spread);
 		}
-		spread.add(player, source, gate, slices);
+		spread.add(player.getUUID(), source, gate, slices);
 		noteDeferredHit(player.getUUID(), gate.accepted());
 		return 0.0F;
 	}
@@ -686,36 +685,19 @@ public final class SpreadDamageManager {
 			}
 			return;
 		}
-		if (--spread.ticksToNextSlice > 0) {
-			return;
+		// 피해 처리 중 처치·전멸로 큐가 지워지거나 다른 피해가 추가될 수 있다.
+		for (Hit hit : List.copyOf(spread.hits)) {
+			if (ACTIVE.get(teamId) != spread || !spread.hits.contains(hit)) return;
+			if (!hit.due()) continue;
+			ShareTeam team = TeamManager.get(server).teamById(teamId);
+			if (team == null) {
+				ACTIVE.remove(teamId);
+				return;
+			}
+			ServerPlayer victim = pickVictim(server, team, hit);
+			// 전원 부재 중에는 잔액을 보존하고 다음 간격에 다시 확인한다.
+			if (victim != null) deliver(victim, hit.source, spread.takeSlice(hit));
 		}
-
-		ShareTeam team = TeamManager.get(server).teamById(teamId);
-		if (team == null) {
-			// 팀이 사라졌다. 받을 사람이 다시 올 일이 없다.
-			ACTIVE.remove(teamId);
-			return;
-		}
-		ServerPlayer victim = pickVictim(server, team, spread);
-		if (victim == null) {
-			// 받을 사람이 아무도 없다(전원 접속 종료). ⚠ 남은 몫을 버리지 않고 들고 기다린다(2026-10-18 검토).
-			// 전에는 여기서 버려 「완충」을 가진 팀이 전원 접속을 끊는 것이 미뤄 둔 피해를 지우는 버튼이었고,
-			// 0.42 부터는 엔드 전투가 끊었다 이어지므로 그 버튼이 전투 한가운데서 그대로 쓰였다. 몫은 줄지 않고
-			// 다음 조각 간격마다 다시 묻는다 — 끊긴 사이에 아무도 맞지 않으니 전멸도 없다. 팀원이 돌아오면 그
-			// 사람이 남은 몫을 이어 받는다. ⚠ 서버 재시작 사이에는 지키지 않는다(reset) — 서버를 내릴 수
-			// 있는 것은 운영자뿐이고 몫은 몇 초 분량이다.
-			spread.ticksToNextSlice = SpreadDamageEffect.SLICE_PERIOD_TICKS;
-			return;
-		}
-
-		float slice = spread.takeSlice();
-		deliver(victim, spread.source, slice);
-
-		if (!spread.pending()) {
-			spread.closeQueue();
-			return;
-		}
-		spread.ticksToNextSlice = SpreadDamageEffect.SLICE_PERIOD_TICKS;
 	}
 
 	/**
@@ -727,17 +709,22 @@ public final class SpreadDamageManager {
 	 * 나지 않는다 — {@link #deliver} 참고.)
 	 */
 	private static @Nullable ServerPlayer pickVictim(MinecraftServer server, ShareTeam team,
-			Spread spread) {
-		ServerPlayer remembered = spread.victimId == null
-				? null : server.getPlayerList().getPlayer(spread.victimId);
-		if (alive(remembered)) {
-			return remembered;
+			Hit hit) {
+		return pickMember(team.members(), hit.victimId, id -> {
+			ServerPlayer player = server.getPlayerList().getPlayer(id);
+			return alive(player) ? player : null;
+		});
+	}
+
+	static <T> @Nullable T pickMember(List<UUID> members, @Nullable UUID preferred,
+			java.util.function.Function<UUID, T> lookup) {
+		if (preferred != null && members.contains(preferred)) {
+			T player = lookup.apply(preferred);
+			if (player != null) return player;
 		}
-		for (UUID memberId : team.members()) {
-			ServerPlayer member = server.getPlayerList().getPlayer(memberId);
-			if (alive(member)) {
-				return member;
-			}
+		for (UUID id : members) {
+			T player = lookup.apply(id);
+			if (player != null) return player;
 		}
 		return null;
 	}
@@ -985,7 +972,7 @@ public final class SpreadDamageManager {
 	/** 이 팀이 아직 넣지 않은 피해의 합계. 없으면 0. 화면 표시와 시험에 쓴다. */
 	public static float remaining(@Nullable UUID teamId) {
 		Spread spread = teamId == null ? null : ACTIVE.get(teamId);
-		return spread == null || !spread.pending() ? 0.0F : spread.remaining;
+		return spread == null || !spread.pending() ? 0.0F : spread.remaining();
 	}
 
 	/**
@@ -1013,16 +1000,19 @@ public final class SpreadDamageManager {
 		if (spread == null || !spread.pending()) {
 			return 0.0F;
 		}
-		ServerPlayer picked = pickVictim(server, team, spread);
-		ServerPlayer victim = picked != null ? picked : viewer;
-		DamageSource source = spread.source;
 		try {
-			return expectedLoss(spread.remaining, spread.slicesLeft,
-					slice -> mitigated(victim, source, (float) slice));
+			float total = 0;
+			for (Hit hit : spread.hits) {
+				ServerPlayer picked = pickVictim(server, team, hit);
+				ServerPlayer victim = picked != null ? picked : viewer;
+				total += expectedLoss(hit.remaining, hit.slicesLeft,
+						slice -> mitigated(victim, hit.source, (float) slice));
+			}
+			return total;
 		} catch (RuntimeException error) {
 			// 예상치 하나 때문에 동기화가 멈추면 안 된다. 깎지 않은 값으로 물러선다.
 			warnOnce(error);
-			return spread.remaining;
+			return spread.remaining();
 		}
 	}
 
@@ -1116,7 +1106,7 @@ public final class SpreadDamageManager {
 		if (spread == null || !spread.pending()) {
 			return 0.0F;
 		}
-		float cleared = spread.remaining;
+		float cleared = spread.remaining();
 		spread.closeQueue();
 		return cleared;
 	}
@@ -1245,16 +1235,14 @@ public final class SpreadDamageManager {
 	 */
 	static void queueForTesting(UUID teamId, float amount, int slices) {
 		Spread spread = new Spread();
-		spread.remaining = amount;
-		spread.slicesLeft = slices;
-		spread.ticksToNextSlice = SpreadDamageEffect.SLICE_PERIOD_TICKS;
+		spread.hits.add(new Hit(null, null, amount, slices));
 		ACTIVE.put(teamId, spread);
 	}
 
 	/** 시험이 「몫 하나가 이미 들어갔다」를 만들 때 쓴다. 실제 진행과 같은 계산을 지난다. */
 	static float takeSliceForTesting(UUID teamId) {
 		Spread spread = ACTIVE.get(teamId);
-		return spread == null ? 0.0F : spread.takeSlice();
+		return spread == null || !spread.pending() ? 0.0F : spread.takeSlice(spread.hits.getFirst());
 	}
 
 	/**
@@ -1292,75 +1280,68 @@ public final class SpreadDamageManager {
 	public record Gate(float accepted, float lastAmount, int invulnerableTicks) {
 	}
 
-	/**
-	 * 팀 하나가 미뤄 둔 몫. 저장하지 않는다 — 서버가 다시 뜨면 미뤄 둔 피해는 사라진다.
-	 *
-	 * <p>필드를 건드리는 것은 피해 처리와 서버 틱뿐이고 둘 다 서버 스레드라, 안쪽에는 평범한
-	 * 자료구조를 쓴다. 팀 사이의 경합만 바깥의 {@code ACTIVE} 가 막는다.
-	 */
-	private static final class Spread {
-		/** 사람마다 흉내 내고 있는 무적시간. 팀 인원만큼만 자란다. */
-		final Map<UUID, Guard> guards = new HashMap<>();
-		/** 마지막으로 맞은 사람. 몫을 받을 첫 후보다. */
-		@Nullable UUID victimId;
-		/** 마지막 피해원. 사망 메시지와 피해 종류가 마지막 한 방을 따라간다. */
-		@Nullable DamageSource source;
-		/** 아직 넣지 않은 몫의 합계. */
+	/** 한 번의 피격에 속한 피해원과 남은 일정. */
+	static final class Hit {
+		final @Nullable UUID victimId;
+		final @Nullable DamageSource source;
 		float remaining;
-		/** 남은 횟수. 맞을 때마다 늘어나지 않는다 — 남은 시간 안에서 다시 나눌 뿐이다. */
 		int slicesLeft;
-		int ticksToNextSlice;
+		int ticksToNextSlice = SpreadDamageEffect.SLICE_PERIOD_TICKS;
 
-		/** 아직 넣을 몫이 남아 있는가. 표가 남아 있는 것과는 다른 물음이다. */
-		boolean pending() {
-			return slicesLeft > 0 && remaining > 0.0F;
+		Hit(@Nullable UUID victimId, @Nullable DamageSource source, float amount, int slices) {
+			this.victimId = victimId;
+			this.source = source;
+			remaining = amount;
+			slicesLeft = Math.max(1, slices);
 		}
 
-		/**
-		 * 이번에 넣을 몫을 떼어 낸다. 남은 몫과 남은 횟수가 함께 줄어든다.
-		 *
-		 * <p>떼어 내는 것과 실제로 넣는 것을 나눠 두어, 넣는 쪽({@link #deliver})이 살아 있는
-		 * 플레이어를 요구해도 이 계산만은 그대로 시험할 수 있다.
-		 */
+		boolean due() {
+			if (--ticksToNextSlice > 0) return false;
+			ticksToNextSlice = SpreadDamageEffect.SLICE_PERIOD_TICKS;
+			return true;
+		}
+
 		float takeSlice() {
 			float slice = sliceAmount(remaining, slicesLeft);
 			remaining -= slice;
 			slicesLeft--;
 			return slice;
 		}
+	}
 
-		/**
-		 * 받아들인 몫을 더하고 흉내 낸 무적시간을 갱신한다.
-		 *
-		 * <p>이미 나누는 중이면 <b>남은 횟수와 다음 차례를 그대로 둔다</b>. 그래야 「남은 몫과
-		 * 합쳐 남은 시간에 다시 나눈다」가 되고, 맞을 때마다 시간이 늘어나지 않는다.
-		 */
-		void add(ServerPlayer victim, @Nullable DamageSource damageSource, Gate gate, int slices) {
-			if (!pending()) {
-				remaining = 0.0F;
-				slicesLeft = Math.max(1, slices);
-				ticksToNextSlice = SpreadDamageEffect.SLICE_PERIOD_TICKS;
-			}
-			remaining += gate.accepted();
-			victimId = victim.getUUID();
-			source = damageSource;
-			Guard guard = guards.computeIfAbsent(victim.getUUID(), key -> new Guard());
+	/**
+	 * 팀 하나가 미뤄 둔 몫. 저장하지 않는다 — 서버가 다시 뜨면 미뤄 둔 피해는 사라진다.
+	 *
+	 * <p>필드를 건드리는 것은 피해 처리와 서버 틱뿐이고 둘 다 서버 스레드라, 안쪽에는 평범한
+	 * 자료구조를 쓴다. 팀 사이의 경합만 바깥의 {@code ACTIVE} 가 막는다.
+	 */
+	static final class Spread {
+		/** 사람마다 흉내 내고 있는 무적시간. 팀 인원만큼만 자란다. */
+		final Map<UUID, Guard> guards = new HashMap<>();
+		final java.util.LinkedHashSet<Hit> hits = new java.util.LinkedHashSet<>();
+
+		boolean pending() { return !hits.isEmpty(); }
+
+		float remaining() {
+			float total = 0;
+			for (Hit hit : hits) total += hit.remaining;
+			return total;
+		}
+
+		float takeSlice(Hit hit) {
+			float amount = hit.takeSlice();
+			if (hit.slicesLeft == 0) hits.remove(hit);
+			return amount;
+		}
+
+		void add(UUID victim, @Nullable DamageSource damageSource, Gate gate, int slices) {
+			hits.add(new Hit(victim, damageSource, gate.accepted(), slices));
+			Guard guard = guards.computeIfAbsent(victim, key -> new Guard());
 			guard.lastAmount = gate.lastAmount();
 			guard.invulnerableTicks = gate.invulnerableTicks();
 		}
 
-		/**
-		 * 몫을 다 넣었다. 나눗셈에서 남은 부스러기를 털고 피해원 참조를 놓아 준다.
-		 *
-		 * <p>표 자체는 흉내 낸 무적시간이 다 흐를 때까지 남는다.
-		 */
-		void closeQueue() {
-			remaining = 0.0F;
-			slicesLeft = 0;
-			ticksToNextSlice = 0;
-			source = null;
-			victimId = null;
-		}
+		void closeQueue() { hits.clear(); }
 
 		/** 흉내 낸 무적시간을 한 틱 흘린다. 다 흐른 사람은 표에서 뺀다. */
 		void tickGuards() {

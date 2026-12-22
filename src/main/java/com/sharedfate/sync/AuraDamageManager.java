@@ -2,6 +2,7 @@ package com.sharedfate.sync;
 
 import com.sharedfate.SharedFateMod;
 import com.sharedfate.perk.Perk;
+import com.sharedfate.perk.PerkShieldCombat;
 import com.sharedfate.perk.PerkChoiceSession;
 import com.sharedfate.perk.PerkEffect;
 import com.sharedfate.perk.PerkRegistry;
@@ -289,7 +290,7 @@ public final class AuraDamageManager {
 			}
 			// 출처를 플레이어로 두어야 전리품·경험치가 나오고 약탈까지 걸린다.
 			DamageSource damageSource = source.damageSources().playerAttack(source);
-			mob.hurtServer(source.level(), damageSource, damage);
+			PerkShieldCombat.automaticHit(() -> mob.hurtServer(source.level(), damageSource, damage));
 		}
 	}
 }
