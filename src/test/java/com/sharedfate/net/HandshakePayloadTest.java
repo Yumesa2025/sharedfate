@@ -39,7 +39,7 @@ class HandshakePayloadTest {
 			SharedFateMod.config.mainInventoryRows = 6;
 			HandshakePayload.CODEC.encode(buffer, HandshakePayload.current());
 			assertEquals(2, buffer.readableBytes());
-			assertEquals(45, buffer.readVarInt());
+			assertEquals(SharedFateNetworking.PROTOCOL_VERSION, buffer.readVarInt());
 			assertEquals(1, buffer.readVarInt());
 			buffer.writeVarInt(42).writeVarInt(0);
 			var legacy = HandshakePayload.CODEC.decode(buffer);

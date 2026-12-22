@@ -68,6 +68,10 @@ public final class BlockSelector {
 	/** 처음 판정할 때 찾아 두는 블록들. 못 찾은 id 는 빠진다. */
 	private volatile @Nullable Set<Block> resolvedBlocks;
 
+	public static BlockSelector fromIds(List<Identifier> tags, List<Identifier> blocks) {
+		return new BlockSelector(tags.stream().map(id -> TagKey.create(Registries.BLOCK, id)).toList(), blocks);
+	}
+
 	private BlockSelector(List<TagKey<Block>> tags, List<Identifier> blockIds) {
 		this.tags = List.copyOf(tags);
 		this.blockIds = List.copyOf(blockIds);

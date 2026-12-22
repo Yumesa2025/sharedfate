@@ -2,6 +2,8 @@ package com.sharedfate.perk;
 
 import com.sharedfate.ops.OpsMode;
 import com.sharedfate.net.PerkClientFeaturesPayload;
+import com.sharedfate.net.PerkClientFeaturesPayload.MiningRule;
+import com.sharedfate.perk.effect.MiningSpeedEffect;
 import com.sharedfate.perk.effect.DoubleJumpEffect;
 import com.sharedfate.perk.effect.HideHudEffect;
 import com.sharedfate.team.TeamLookup;
@@ -15,6 +17,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -111,6 +114,7 @@ public final class PerkClientRules {
 			return PerkClientFeaturesPayload.NONE;
 		}
 
+		List<MiningRule> mining = new ArrayList<>();
 		boolean doubleJump = false;
 		double power = 0.0;
 		Set<HideHudEffect.Element> hidden = EnumSet.noneOf(HideHudEffect.Element.class);
@@ -128,12 +132,14 @@ public final class PerkClientRules {
 					}
 				} else if (effect instanceof HideHudEffect hide) {
 					hidden.addAll(hide.elements());
+				} else if (effect instanceof MiningSpeedEffect speed) {
+					mining.add(MiningRule.of(speed));
 				}
 			}
 		}
 		return PerkClientFeaturesPayload.of(doubleJump, power, hidden,
 				PerkFoodCapacity.capacityOf(active),
-				DragonPrep.held(active, com.sharedfate.perk.effect.DragonPrepEffect.Kind.ENDLESS_QUIVER));
+				DragonPrep.held(active, com.sharedfate.perk.effect.DragonPrepEffect.Kind.ENDLESS_QUIVER), mining);
 	}
 
 	/** 이 팀원이 지금 받아야 할 내용. 서버의 팀원이 아니면 {@code NONE}. */
