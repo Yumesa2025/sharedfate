@@ -88,6 +88,17 @@ class LifestealEffectTest {
 	}
 
 	@Test
+	void 막타와_무적시간_차액만큼_회복하고_흡수된_피해는_제외한다(@TempDir Path dir) throws IOException {
+		PerkRegistry.load(vampirePool(dir));
+		TeamState state = TeamState.fresh(20);
+		state.perksEnabled = true;
+		state.ownedPerks.add("sharedfate:vampire");
+		assertEquals(0.75F, PerkLifesteal.healingFor(state, PerkTriggers.damageBasis(5, 0)), 1e-5F);
+		assertEquals(0.3F, PerkLifesteal.healingFor(state, PerkTriggers.damageBasis(20, 18)), 1e-5F);
+		assertEquals(0F, PerkLifesteal.healingFor(state, PerkTriggers.damageBasis(20, 20)));
+	}
+
+	@Test
 	void 흡혈_증강을_여러_개_가지면_비율을_더한다(@TempDir Path dir) throws IOException {
 		PerkRegistry.load(vampirePool(dir));
 

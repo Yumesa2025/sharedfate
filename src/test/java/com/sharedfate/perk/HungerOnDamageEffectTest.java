@@ -96,9 +96,9 @@ class HungerOnDamageEffectTest {
 	 */
 	@Test
 	void 감산_뒤_실제_피해가_기준이다() {
-		assertEquals(3.0F, PerkTriggers.damageBasis(10.0F, 3.0F), 0.0F,
+		assertEquals(3.0F, PerkTriggers.damageBasis(10.0F, 7.0F), 0.0F,
 				"감산 전(10)이 아니라 실제로 들어간 피해(3)를 센다");
-		assertEquals(0.0F, PerkTriggers.damageBasis(10.0F, 0.0F), 0.0F,
+		assertEquals(0.0F, PerkTriggers.damageBasis(10.0F, 10.0F), 0.0F,
 				"방어구가 다 막아 실제 피해가 0 이면 허기도 안 찬다");
 	}
 
@@ -145,7 +145,7 @@ class HungerOnDamageEffectTest {
 	 */
 	@Test
 	void 남는_소수는_다음_피격으로_넘어간다() {
-		UUID team = UUID.randomUUID();
+		TeamState team = TeamState.fresh(20);
 		int total = 0;
 		for (int i = 0; i < 5; i++) {
 			total += PerkTriggers.takeWholeHunger(team, 1.2F);
@@ -157,7 +157,7 @@ class HungerOnDamageEffectTest {
 	/** 한 칸에 못 미치는 피격은 당장은 아무 일도 없지만 사라지지도 않는다. */
 	@Test
 	void 한_칸에_못_미치면_모아_두었다가_준다() {
-		UUID team = UUID.randomUUID();
+		TeamState team = TeamState.fresh(20);
 
 		assertEquals(0, PerkTriggers.takeWholeHunger(team, 0.4F));
 		assertEquals(0, PerkTriggers.takeWholeHunger(team, 0.4F));
@@ -167,8 +167,8 @@ class HungerOnDamageEffectTest {
 	/** 나머지는 팀별로 따로 쌓인다. 다른 팀의 피격이 우리 허기를 채우면 안 된다. */
 	@Test
 	void 나머지는_팀별로_따로_쌓인다() {
-		UUID first = UUID.randomUUID();
-		UUID second = UUID.randomUUID();
+		TeamState first = TeamState.fresh(20);
+		TeamState second = TeamState.fresh(20);
 
 		assertEquals(0, PerkTriggers.takeWholeHunger(first, 0.6F));
 		assertEquals(0, PerkTriggers.takeWholeHunger(second, 0.6F));
@@ -190,7 +190,7 @@ class HungerOnDamageEffectTest {
 		TeamState state = TeamState.fresh(20.0F);
 		state.foodLevel = 0;
 
-		int food = PerkTriggers.takeWholeHunger(UUID.randomUUID(),
+		int food = PerkTriggers.takeWholeHunger(state,
 				PerkTriggers.hungerGainOf(List.of(new HungerOnDamageEffect(0.4)), 5.0F));
 		PerkTriggers.applyHungerToPool(state, food);
 
@@ -259,5 +259,21 @@ class HungerOnDamageEffectTest {
 				}
 				""", StandardCharsets.UTF_8);
 		return dir;
+	}
+
+	@Test
+	void 회차가_바뀌면_소수_허기를_버린다() {
+		TeamState state = TeamState.fresh(20);
+		assertEquals(0, PerkTriggers.takeWholeHunger(state, 0.8F));
+		state.resetAfterDeath(20, false);
+		assertEquals(0, PerkTriggers.takeWholeHunger(state, 0.4F));
+	}
+
+	@Test
+	void 막타와_무적시간_차액은_체력_감소분만_센다() {
+		assertEquals(5, PerkTriggers.damageBasis(5, 0));
+		assertEquals(5, PerkTriggers.damageBasis(5, -8));
+		assertEquals(2, PerkTriggers.damageBasis(20, 18));
+		assertEquals(0, PerkTriggers.damageBasis(20, 20));
 	}
 }

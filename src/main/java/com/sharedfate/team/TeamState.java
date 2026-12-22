@@ -57,6 +57,8 @@ public class TeamState {
 	public float health;
 	public float absorption;
 	public int foodLevel;
+	/** 생존 세트의 한 칸 미만 허기. 팀 해산과 함께 버리고 저장하지 않는다. */
+	public transient float hungerCarry;
 	public float saturation;
 	public int xpLevel;
 	public float xpProgress;
@@ -345,6 +347,7 @@ public class TeamState {
 		health = this.maxHealth;
 		absorption = 0.0F;
 		foodLevel = 20;
+		hungerCarry = 0;
 		saturation = 5.0F;
 		if (!keepExperience) {
 			xpLevel = 0;

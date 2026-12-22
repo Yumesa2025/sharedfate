@@ -199,7 +199,7 @@ class GearPerkEffectTest {
 		assertFalse(PerkGearRules.slotBanned((TeamState) null, EquipmentSlot.HEAD));
 		assertFalse(PerkGearRules.itemBanned((TeamState) null, new ItemStack(Items.DIAMOND_SWORD)));
 		assertNull(PerkGearRules.offhandLock((TeamState) null));
-		assertNull(PerkGearRules.weaponRule((TeamState) null));
+		assertNull(PerkGearRules.weaponRule(null, ItemStack.EMPTY));
 
 		TeamState empty = TeamState.fresh(20.0F);
 		empty.perksEnabled = true;
@@ -271,7 +271,7 @@ class GearPerkEffectTest {
 		state.ownedPerks.clear();
 
 		assertFalse(PerkGearRules.slotBanned(state, EquipmentSlot.CHEST));
-		assertNull(PerkGearRules.weaponRule(state));
+		assertNull(PerkGearRules.weaponRule(state, ItemStack.EMPTY));
 		assertTrue(PerkGearRules.mayPlaceInOffhand(state, new ItemStack(Items.SHIELD)));
 	}
 
@@ -826,6 +826,9 @@ class GearPerkEffectTest {
 				    { "id": "sharedfate:totem", "rarity": "prism", "name": "손에 쥔 목숨",
 				      "effects": [ { "type": "offhand_lock",
 				        "item": "minecraft:totem_of_undying" } ] },
+				    { "id": "sharedfate:pick", "rarity": "gold", "name": "곡괭이 전사",
+				      "effects": [ { "type": "weapon_damage",
+				        "items": ["minecraft:diamond_pickaxe"], "multiplier": 2.5 } ] },
 				    { "id": "sharedfate:shovel", "rarity": "prism", "name": "삽질의 대가",
 				      "effects": [ { "type": "weapon_damage",
 				        "items": ["minecraft:diamond_shovel"],
@@ -834,5 +837,18 @@ class GearPerkEffectTest {
 				}
 				""", StandardCharsets.UTF_8);
 		return dir;
+	}
+
+	@Test
+	void 주_손과_일치하는_증강부터_적용한다(@TempDir Path dir) throws IOException {
+		TeamState state = teamWith(dir, "sharedfate:shovel");
+		state.ownedPerks.add("sharedfate:pick");
+		for (int i = 0; i < 2; i++) {
+			assertEquals(1.5, PerkWeaponDamage.desired(state, new ItemStack(Items.DIAMOND_PICKAXE), 1).amount());
+			assertEquals(2, PerkWeaponDamage.desired(state, new ItemStack(Items.DIAMOND_SHOVEL), 1).amount());
+			assertEquals(-6, PerkWeaponDamage.desired(state, new ItemStack(Items.DIAMOND_SWORD), 1).amount());
+			state.ownedPerks.remove("sharedfate:shovel");
+			state.ownedPerks.add("sharedfate:shovel");
+		}
 	}
 }

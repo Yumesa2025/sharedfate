@@ -213,14 +213,10 @@ public final class PerkGearRules {
 
 	// ------------------------------------------------------------------ 무기 공격력
 
-	/** 이 팀의 무기 공격력 규칙. 없으면 null. 여러 개면 먼저 얻은 것이 이긴다. */
-	public static @Nullable WeaponDamageEffect weaponRule(@Nullable TeamState state) {
-		return find(state, WeaponDamageEffect.class, effect -> true);
-	}
-
-	/** 이 플레이어의 무기 공격력 규칙. 없으면 null. */
-	public static @Nullable WeaponDamageEffect weaponRule(@Nullable ServerPlayer player) {
-		return weaponRule(activeState(player));
+	/** 주 손에 맞는 규칙이 하나도 없을 때만 다른 무기 고정값을 쓴다. 동률은 획득순이다. */
+	public static @Nullable WeaponDamageEffect weaponRule(@Nullable TeamState state, ItemStack mainHand) {
+		WeaponDamageEffect match = find(state, WeaponDamageEffect.class, effect -> effect.boosts(mainHand));
+		return match != null ? match : find(state, WeaponDamageEffect.class, effect -> effect.othersDamage() != null);
 	}
 
 	/** 이 팀이 "공격력 증가 효과를 못 받는다"({@code no_damage_boost})를 가졌는가. */

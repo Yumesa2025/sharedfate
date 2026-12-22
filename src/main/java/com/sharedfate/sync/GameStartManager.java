@@ -438,6 +438,7 @@ public final class GameStartManager {
 		state.health = state.maxHealth;
 		state.absorption = 0.0F;
 		state.foodLevel = 20;
+		state.hungerCarry = 0;
 		state.saturation = 5.0F;
 		state.xpLevel = 0;
 		state.xpProgress = 0.0F;

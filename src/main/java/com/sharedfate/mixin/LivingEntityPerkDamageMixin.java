@@ -1,5 +1,8 @@
 package com.sharedfate.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.sharedfate.perk.PerkTriggers;
 import com.sharedfate.perk.PerkChoiceSession;
 import com.sharedfate.perk.PerkDamage;
 import com.sharedfate.sync.DifficultyEscalation;
@@ -383,4 +386,15 @@ public abstract class LivingEntityPerkDamageMixin implements SpreadSliceAccess {
 				source.is(DamageTypeTags.BYPASSES_COOLDOWN));
 	}
 
+
+	/** 무적시간 차액과 일반 타격은 서로 배타적이다. 플레이어의 재정의도 같은 호출을 지난다. */
+	@WrapOperation(method = "hurtServer", at = @At(value = "INVOKE", target =
+			"Lnet/minecraft/world/entity/LivingEntity;actuallyHurt(Lnet/minecraft/server/level/ServerLevel;"
+					+ "Lnet/minecraft/world/damagesource/DamageSource;F)V"), require = 2)
+	private void sharedfate$measureLoss(LivingEntity victim, ServerLevel level, DamageSource source,
+			float amount, Operation<Void> original) {
+		float before = victim.getHealth();
+		original.call(victim, level, source, amount);
+		PerkTriggers.onHealthLoss(victim, source, before, victim.getHealth());
+	}
 }

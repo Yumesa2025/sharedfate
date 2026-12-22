@@ -538,7 +538,7 @@
       "id": "sharedfate:hunters_meal",
       "icon": "minecraft:cooked_beef",
       "name": "사냥꾼의 식사",
-      "description": "몹을 처치하면 팀 허기가 2 회복됩니다. 대신 엔더 드래곤을 제외한 몹에게 받는 피해가 ×1.1 이 됩니다.",
+      "description": "몹을 처치하면 팀 허기가 2, 포화도가 1 회복됩니다. 대신 엔더 드래곤을 제외한 몹에게 받는 피해가 ×1.1 이 됩니다.",
       "rarity": "silver",
       "set_types": [
         "hunt"

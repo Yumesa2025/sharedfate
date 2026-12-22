@@ -1,5 +1,11 @@
 package com.sharedfate.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
+import com.sharedfate.team.TeamLookup;
+import net.minecraft.world.entity.Entity;
+import org.spongepowered.asm.mixin.Unique;
 import com.sharedfate.perk.effect.NoSweepFriendlyFireEffect;
 import com.sharedfate.team.ShareTeam;
 import com.sharedfate.team.TeamManager;
@@ -39,13 +45,27 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * <p>또 {@code doSweepAttack} 은 {@code ServerLevel} 이 아니면 첫머리에서 되돌아가므로 이
  * 자리는 언제나 서버 쪽이다. 팀 조회를 마음 놓고 해도 된다.
  *
- * <h2>싸게 끝난다</h2>
- * <p>휩쓸기에 걸리는 것은 거의 언제나 몹이다. 사람이 아니면 {@code instanceof} 한 번으로
- * 끝나고, 팀이 없는 서버에서는 팀 조회 한 번이 더 붙을 뿐이다. 증강 목록을 훑는 데까지
- * 가는 것은 같은 팀 사람이 실제로 휩쓸기 범위에 서 있을 때뿐이다.
  */
 @Mixin(Player.class)
 public abstract class PlayerSweepFriendlyFireMixin {
+	@Unique
+	private float sharedfate$primaryDamage = -1;
+
+	/** 26.4의 10번 지역 변수는 충전·마법 보정까지 끝난 주 대상 hurtOrSimulate 입력이다. */
+	@WrapOperation(method = "attack", at = @At(value = "INVOKE", target =
+			"Lnet/minecraft/world/entity/player/Player;doSweepAttack(Lnet/minecraft/world/entity/Entity;"
+					+ "FLnet/minecraft/world/damagesource/DamageSource;F)V"))
+	private void sharedfate$fullSweep(Player self, Entity target, float base, DamageSource source,
+			float charge, Operation<Void> original, @Local(index = 10) float primary) {
+		float previous = sharedfate$primaryDamage;
+		try {
+			sharedfate$primaryDamage = self.level() instanceof ServerLevel
+					&& NoSweepFriendlyFireEffect.heldBy(TeamLookup.stateOf(self.getUUID())) ? primary : -1;
+			original.call(self, target, base, source, charge);
+		} finally {
+			sharedfate$primaryDamage = previous;
+		}
+	}
 
 	@Redirect(
 			method = "doSweepAttack(Lnet/minecraft/world/entity/Entity;F"
@@ -63,7 +83,8 @@ public abstract class PlayerSweepFriendlyFireMixin {
 			// 거짓 = "안 맞았다". 바닐라가 밀치기와 마법부여 후처리까지 알아서 건너뛴다.
 			return false;
 		}
-		return victim.hurtServer(level, source, amount);
+		return victim.hurtServer(level, source,
+				NoSweepFriendlyFireEffect.sweepDamage(sharedfate$primaryDamage, amount));
 	}
 
 	/** 이 대상이 내 팀 사람이고, 내 팀이 휩쓸기 면제를 가졌는가. */

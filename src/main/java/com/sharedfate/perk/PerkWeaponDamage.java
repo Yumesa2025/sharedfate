@@ -125,7 +125,7 @@ public final class PerkWeaponDamage {
 		}
 
 		boolean banned = PerkGearRules.itemBanned(active, mainHand);
-		WeaponDamageEffect rule = PerkGearRules.weaponRule(active);
+		WeaponDamageEffect rule = PerkGearRules.weaponRule(active, mainHand);
 		if (!banned && rule == null) {
 			return null;
 		}

@@ -13,7 +13,6 @@ import com.sharedfate.perk.PerkHealthRules;
 import com.sharedfate.perk.PerkHolderManager;
 import com.sharedfate.perk.PerkKillRewards;
 import com.sharedfate.perk.PerkLegacyGear;
-import com.sharedfate.perk.PerkLifesteal;
 import com.sharedfate.perk.PerkManager;
 import com.sharedfate.perk.PerkRegistry;
 import com.sharedfate.perk.PerkSetRegistry;
@@ -271,8 +270,6 @@ public class SharedFateMod implements ModInitializer {
 		ServerLivingEntityEvents.AFTER_DAMAGE.register(SharedHurtFeedback::onDamage);
 		// 팀원이 맞았을 때 잠깐 걸리는 증강(on_team_hurt)의 등록 지점.
 		ServerLivingEntityEvents.AFTER_DAMAGE.register(PerkTriggers::onDamage);
-		// 준 피해의 일부를 팀 공유 체력으로 되돌리는 증강(lifesteal)의 등록 지점.
-		ServerLivingEntityEvents.AFTER_DAMAGE.register(PerkLifesteal::onDamage);
 		// 보유자가 맞으면 버프를 넘기는 증강(holder + pass_on_hurt)의 등록 지점.
 		ServerLivingEntityEvents.AFTER_DAMAGE.register(PerkHolderManager::onDamage);
 		// 블록 파괴 증강(bonus_drop / on_break)의 등록 지점. 팀 증강이 없으면 곧바로 빠져나간다.
