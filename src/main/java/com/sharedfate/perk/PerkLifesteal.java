@@ -24,8 +24,7 @@ import org.jetbrains.annotations.Nullable;
  *
  * <h2>어떤 피해가 세어지는가</h2>
  * <ul>
- *   <li>{@code ServerLivingEntityEvents.AFTER_DAMAGE} 를 본다. 방어구·저항·흡수를 모두 지난
- *       <b>실제로 들어간 피해</b>가 넘어오므로 "준 피해"라는 말과 정확히 맞는다.</li>
+ *   <li>막타까지 포함해 실제 체력 차감량만 센다.</li>
  *   <li>가해자가 접속 중이고 살아 있는 팀원이어야 한다. {@code DamageSource.getEntity()} 는
  *       화살을 쏜 사람도 가리키므로 원거리 공격도 함께 세어진다.</li>
  *   <li>맞은 쪽이 <b>같은 팀이 아니어야</b> 한다. 팀원끼리의 오폭이나 자해로 공유 체력을
@@ -53,23 +52,17 @@ public final class PerkLifesteal {
 	private PerkLifesteal() {
 	}
 
-	/**
-	 * {@code ServerLivingEntityEvents.AFTER_DAMAGE} 에 붙는 지점.
-	 *
-	 * <p>피해가 들어가는 모든 자리를 지나므로 어떤 예외도 밖으로 내보내지 않는다.
-	 */
-	public static void onDamage(LivingEntity victim, DamageSource source,
-			float baseDamageTaken, float damageTaken, boolean blocked) {
+	/** 실제 체력 차감 뒤, 사망 처리 전에 한 번 호출한다. */
+	static void onHealthLoss(LivingEntity victim, DamageSource source, float damageTaken) {
 		try {
-			steal(victim, source, damageTaken, blocked);
+			steal(victim, source, damageTaken);
 		} catch (RuntimeException error) {
 			warnOnce(error);
 		}
 	}
 
-	private static void steal(LivingEntity victim, DamageSource source, float damageTaken,
-			boolean blocked) {
-		if (blocked || !(damageTaken > 0.0F) || !Float.isFinite(damageTaken)) {
+	private static void steal(LivingEntity victim, DamageSource source, float damageTaken) {
+		if (!(damageTaken > 0.0F) || !Float.isFinite(damageTaken)) {
 			return;
 		}
 		if (source == null || !(source.getEntity() instanceof ServerPlayer attacker)) {

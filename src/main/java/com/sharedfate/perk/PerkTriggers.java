@@ -14,8 +14,6 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -57,20 +55,6 @@ public final class PerkTriggers {
 	 */
 	static final int MAX_FOOD = 20;
 
-	/**
-	 * 팀별로 아직 한 칸이 되지 못한 허기의 나머지.
-	 *
-	 * <p>「피해 1당 0.4」는 정수로 떨어지지 않는데 {@code TeamState.foodLevel} 은 정수다. 매번
-	 * 버리면 피해 2 이하는 아무 일도 일어나지 않고, 매번 올림하면 한 대에 한 칸씩 차서 값이
-	 * 몇 배가 된다. 그래서 남는 소수를 팀별로 들고 있다가 1 이 될 때 한 칸을 준다. 저장하지
-	 * 않으므로 서버를 껐다 켜면 비어 있고, 잃는 것은 언제나 1 칸 미만이다.
-	 *
-	 * <p>서버 스레드에서만 오간다. 그래도 접속 종료 처리와 겹칠 수 있어 잠그고 쓴다.
-	 * 키는 {@code ShareTeam.teamId} 라 팀 하나에 값도 하나다 — <b>팀원마다 따로 쌓이지
-	 * 않는다.</b> 여기에 사람 UUID 를 넣으면 인원수만큼 허기가 차는 바로 그 사고가 난다.
-	 */
-	private static final Map<UUID, Float> HUNGER_CARRY = new HashMap<>();
-
 	private static volatile boolean warned;
 
 	private PerkTriggers() {
@@ -89,28 +73,37 @@ public final class PerkTriggers {
 	 * 몫 크기로 온다. 그대로 믿으면 <b>맞은 순간엔 안 돌고 몫마다 돌아</b> — 동병상련(2초 저항 II)이
 	 * 몫마다 갱신돼 약 9초 내내 유지되고 그동안의 몫·다른 피해가 40% 깎였다. 반격(8초 힘 II)은 약
 	 * 16초였다(2026-10-06 검토에서 확정된 문제). 지금은 몫이면 건너뛰고, 미룬 첫 피해면 미룬
-	 * 양으로 센다. 허기({@code hunger_on_damage})도 미룬 양으로 맞은 순간에 한 번 찬다 — 바닐라에서
-	 * 그 한 대를 맞았을 때와 같은 양이고, 처치로 남은 몫이 지워져도 이미 찬 허기는 그대로다.
+	 * 양으로 센다. 허기는 별도로 실제 체력이 줄어든 때에만 센다.
 	 */
 	public static void onDamage(LivingEntity victim, DamageSource source,
 			float baseDamageTaken, float damageTaken, boolean blocked) {
 		try {
-			teamHurt(victim, SpreadDamageManager.hurtTaken(victim,
-					damageBasis(baseDamageTaken, damageTaken)), blocked);
+			teamHurt(victim, SpreadDamageManager.hurtTaken(victim, damageTaken), blocked);
 		} catch (RuntimeException error) {
 			warnOnce(error);
 		}
 	}
 
-	/**
-	 * 이 사건을 「얼마만큼의 피해」로 셀 것인가.
-	 *
-	 * <p><b>감산 뒤 실제로 들어간 피해({@code damageTaken})다.</b> 방어구·저항·흡수를 모두 지난
-	 * 값이라 공유 체력에서 실제로 깎인 양과 정확히 같다. {@code baseDamageTaken} 은 그 앞의 원래
-	 * 피해라 여기서는 쓰지 않는다.
-	 */
-	static float damageBasis(float baseDamageTaken, float damageTaken) {
-		return damageTaken;
+	/** 완충으로 미룬 양은 미리 적립하지 않는다. 실제로 차감한 몫만 한 번씩 센다. */
+	public static void onHealthLoss(LivingEntity victim, DamageSource source, float before, float after) {
+		float loss = damageBasis(before, after);
+		if (!(loss > 0)) return;
+		PerkLifesteal.onHealthLoss(victim, source, loss);
+		if (!(victim instanceof ServerPlayer player)) return;
+		try {
+			TeamManager manager = TeamManager.get(player.level().getServer());
+			TeamState state = manager.stateOf(player.getUUID());
+			if (state != null && state.perksEnabled && !state.ownedPerks.isEmpty()) {
+				fillSharedHunger(manager, state, loss);
+			}
+		} catch (RuntimeException error) {
+			warnOnce(error);
+		}
+	}
+
+	static float damageBasis(float before, float after) {
+		return Float.isFinite(before) && Float.isFinite(after)
+				? Math.max(0, before - Math.max(0, after)) : 0;
 	}
 
 	private static void teamHurt(LivingEntity victim, float damageTaken, boolean blocked) {
@@ -147,8 +140,6 @@ public final class PerkTriggers {
 				grantToTeam(server, team, hurt, onHurt, null);
 			}
 		}
-
-		fillSharedHunger(manager, team, state, damageTaken);
 	}
 
 	/**
@@ -192,10 +183,10 @@ public final class PerkTriggers {
 	 *
 	 * <p>같은 원인이 팀원 수만큼 복제되는 경우 — 공유된 독·화상 같은 상태이상 피해 — 는
 	 * {@code SharedEffectDamage} 가 피해 진입점에서 대표 한 명만 남기고 나머지를 버리므로
-	 * {@code AFTER_DAMAGE} 까지 올라오는 사건 자체가 하나다. 팀원 둘이 각각 좀비에게 맞았다면
+	 * 실제 체력 차감도 한 번뿐이다. 팀원 둘이 각각 좀비에게 맞았다면
 	 * 그건 진짜로 두 번이라 두 번 차는 것이 맞다.
 	 */
-	private static void fillSharedHunger(TeamManager manager, ShareTeam team, TeamState state,
+	private static void fillSharedHunger(TeamManager manager, TeamState state,
 			float damageTaken) {
 		// 공유 체력이 이미 0 이면 전멸 처리가 도는 중이다. 그 위에 회복을 얹지 않는다.
 		if (!(state.health > 0.0F)) {
@@ -205,7 +196,7 @@ public final class PerkTriggers {
 		if (!(gain > 0.0F)) {
 			return;
 		}
-		int food = takeWholeHunger(team.teamId(), gain);
+		int food = takeWholeHunger(state, gain);
 		if (food <= 0) {
 			return;
 		}
@@ -260,27 +251,17 @@ public final class PerkTriggers {
 	 * <p>피해 3 에 0.4 면 1.2 다. 이번에 1 칸을 주고 0.2 를 남겨 두면, 같은 피해를 다섯 번 받는
 	 * 동안 정확히 6 칸이 찬다. 「피해 1당 0.4」가 긴 눈으로 보면 그대로 지켜진다.
 	 *
-	 * <p>남는 값은 언제나 1 미만이라 끝없이 불어나지 않는다. 표의 크기는 팀 수로 묶인다.
+	 * <p>남는 값은 언제나 1 미만이라 끝없이 불어나지 않는다. 팀 상태가 사라지면 나머지도 사라진다.
 	 */
-	static int takeWholeHunger(@Nullable UUID teamId, float gain) {
-		if (teamId == null || !(gain > 0.0F) || !Float.isFinite(gain)) {
+	static int takeWholeHunger(@Nullable TeamState state, float gain) {
+		if (state == null || !(gain > 0.0F) || !Float.isFinite(gain)) {
 			return 0;
 		}
-		synchronized (HUNGER_CARRY) {
-			float carried = HUNGER_CARRY.getOrDefault(teamId, 0.0F) + gain;
-			if (!Float.isFinite(carried) || carried <= 0.0F) {
-				HUNGER_CARRY.remove(teamId);
-				return 0;
-			}
-			int whole = (int) Math.min(MAX_FOOD, Math.floor(carried));
-			float rest = carried - whole;
-			if (rest > 0.0F && rest < 1.0F) {
-				HUNGER_CARRY.put(teamId, rest);
-			} else {
-				HUNGER_CARRY.remove(teamId);
-			}
-			return whole;
-		}
+		float carried = state.hungerCarry + gain;
+		int whole = (int) Math.min(MAX_FOOD, Math.floor(carried));
+		float rest = carried - whole;
+		state.hungerCarry = rest > 0 && rest < 1 ? rest : 0;
+		return whole;
 	}
 
 	/**
@@ -354,8 +335,5 @@ public final class PerkTriggers {
 	/** 테스트가 상태를 격리할 때 쓴다. */
 	static void resetForTesting() {
 		warned = false;
-		synchronized (HUNGER_CARRY) {
-			HUNGER_CARRY.clear();
-		}
 	}
 }

@@ -7,7 +7,6 @@ import com.sharedfate.team.TeamState;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import org.junit.jupiter.api.*;
-import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** 번들 정의와 실제 세트 판정 경로가 함께 바뀌었는지 본다. */
@@ -87,9 +86,8 @@ class PerkBalanceUpdateTest {
 		TeamState state = team(PerkSetType.SURVIVAL);
 		state.ownedPerks.add("sharedfate:mukbang");
 		state.foodLevel = 19;
-		UUID team = UUID.randomUUID();
 		for (int i = 0; i < 50; i++) {
-			int food = PerkTriggers.takeWholeHunger(team, PerkTriggers.hungerGainFor(state, 5));
+			int food = PerkTriggers.takeWholeHunger(state, PerkTriggers.hungerGainFor(state, 5));
 			assertEquals(2, food);
 			PerkTriggers.applyHungerToPool(state, food);
 			if (i == 0) assertEquals(21, state.foodLevel);

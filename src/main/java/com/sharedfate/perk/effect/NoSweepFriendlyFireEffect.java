@@ -87,4 +87,9 @@ public final class NoSweepFriendlyFireEffect implements PerkEffect {
 		}
 		return heldBy(state);
 	}
+
+	/** 증강이 없으면 음수 표지를 받아 바닐라 계산을 보존한다. */
+	public static float sweepDamage(float primary, float vanilla) {
+		return primary >= 0 ? primary : vanilla;
+	}
 }

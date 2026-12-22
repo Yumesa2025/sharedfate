@@ -34,7 +34,7 @@ import com.sharedfate.perk.PerkEffectType;
  * {@code TeamState} 다. 팀원 수만큼 도는 고리가 어디에도 없으므로 인원수와 무관하게 언제나
  * 1인분이다. 공유된 상태이상처럼 <em>하나의 원인</em>이 인원수만큼 복제되는 경우는
  * {@code SharedEffectDamage} 가 피해 진입점에서 대표 한 명만 남기고 나머지를 버리므로,
- * {@code AFTER_DAMAGE} 까지 올라오는 사건도 한 번뿐이다.
+ * 실제 체력 차감도 한 번뿐이다.
  *
  * <h2>최상위에만 놓을 수 있다</h2>
  * <p>피격을 아는 자리에서 이 효과를 찾는 {@link com.sharedfate.perk.PerkTriggers} 는 정의의

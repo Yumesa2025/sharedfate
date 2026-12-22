@@ -399,9 +399,9 @@ public final class ConditionalEffect implements PerkEffect {
 	 * 이 사람의 팀이 지금 {@link #distance} 안에 뭉쳐 있는가.
 	 *
 	 * <p>거리는 {@link TeamProximity} 가 1초마다 한 번 재 둔 값을 쓴다. 여기가 하는 일은 팀을
-	 * 찾아 그 값을 물어보는 것뿐이라, {@link ConditionalPerkManager} 가 반 초마다 물어봐도
+	 * 찾아 그 값을 물어보는 것뿐이라, {@link ConditionalPerkManager} 가 매 틱 물어봐도
 	 * 실제로 바뀌는 것은 1초에 한 번이다. 답이 같으면 {@link #refresh} 가 아무 일도 하지 않으므로
-	 * 따로 주기를 두지 않았다 — 나머지 절반은 맵 조회 한 번으로 끝난다.
+	 * 따로 주기를 두지 않았다.
 	 *
 	 * <p>팀 상태를 읽는 중에 무슨 일이 생겨도 밖으로 내보내지 않는다. 이 판정은 서버 틱
 	 * 한가운데서 불리므로, 예외 하나가 남은 증강들의 갱신까지 통째로 멈추면 안 된다.
@@ -556,7 +556,7 @@ public final class ConditionalEffect implements PerkEffect {
 	 * <p>이 메서드에는 플레이어 인자가 없다. 그래서 누구를 위한 조회인지는
 	 * {@link ConditionalPerkManager#multiplierContext()} 로 알아낸다. 배율을 모으는 자리
 	 * ({@code PerkManager.multiplier})가 조회를 시작하면서 대상 플레이어를 적어 두기 때문에,
-	 * 그 UUID 로 팀 상태를 찾아 조건을 그 자리에서 다시 본다.
+	 * 그 UUID 로 능력치에 적용한 조건을 찾는다.
 	 *
 	 * <p>대상을 알 수 없을 때는 {@link #apply}/{@link #refresh} 가 기억해 둔 판정으로 물러선다.
 	 * 팀원끼리는 공유 값을 보므로 판정이 언제나 같고, 기억이 하나도 없거나 팀마다 판정이
@@ -599,25 +599,17 @@ public final class ConditionalEffect implements PerkEffect {
 		return Double.isFinite(total) && total > 0.0 ? total : 1.0;
 	}
 
-	/**
-	 * 지금 조회의 대상이 누구인지 알아내 조건을 판정한다. 알 수 없으면 null.
-	 *
-	 * <p>배율 조회에는 {@code UUID} 만 오고 {@code ServerPlayer} 가 없다. 그래서 사람마다
-	 * 판정하는 조건({@code in_water})은 다시 재지 못하고 <b>마지막 갱신 때 기억해 둔 판정</b>을
-	 * 쓴다. 반 초마다 다시 보므로 그 사이의 어긋남은 최대 반 초다.
-	 */
+	/** 능력치에 반영한 판정을 피해 배율에도 쓴다. 처음 적용하기 전만 팀 값을 직접 읽는다. */
 	private @Nullable Boolean resolveCondition() {
 		UUID target = ConditionalPerkManager.multiplierContext();
 		if (target != null) {
+			Boolean remembered = applied.get(target);
+			if (remembered != null) return remembered;
 			if (!condition.perPlayer()) {
 				TeamState state = TeamLookup.stateOf(target);
 				if (state != null) {
 					return matches(state);
 				}
-			}
-			Boolean remembered = applied.get(target);
-			if (remembered != null) {
-				return remembered;
 			}
 		}
 		return consensus();

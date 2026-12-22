@@ -1,6 +1,7 @@
 package com.sharedfate.perk;
 
 import com.sharedfate.TestBootstrap;
+import com.sharedfate.perk.effect.NoSweepFriendlyFireEffect;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -168,5 +169,12 @@ class SweepAttackTargetTest {
 			}
 			return in.readAllBytes();
 		}
+	}
+
+	@Test
+	void 휩쓸기는_주_대상_피해를_그대로_쓴다() {
+		assertEquals(7F, NoSweepFriendlyFireEffect.sweepDamage(7F, 8F));
+		assertEquals(6F, NoSweepFriendlyFireEffect.sweepDamage(6F, 5.9F));
+		assertEquals(3F, NoSweepFriendlyFireEffect.sweepDamage(-1F, 3F));
 	}
 }
