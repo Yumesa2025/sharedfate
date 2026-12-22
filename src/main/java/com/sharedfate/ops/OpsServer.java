@@ -4,6 +4,8 @@ import com.sharedfate.SharedFateMod;
 import com.sharedfate.net.ClientVersionRegistry;
 import com.sharedfate.net.AbandonPayload;
 import com.sharedfate.perk.PerkRegistry;
+import com.sharedfate.perk.PerkRallyShard;
+import net.minecraft.util.Prediction;
 import com.sharedfate.perk.effect.HolderEffect;
 import com.sharedfate.sync.*;
 import com.sharedfate.team.*;
@@ -368,6 +370,7 @@ public final class OpsServer {
 		ops.syncParticipants();
 		ops.numberPending = true;
 		OpsEvents.fireRunStarted(ops.server, ops.run.id(), ops.run.started);
+		ops.grantRallyShard(team);
 		try {
 			ops.saveNumber();
 			ops.publishStatus(ops.elapsed());
@@ -375,6 +378,16 @@ public final class OpsServer {
 		} catch (IOException e) {
 			SharedFateMod.LOGGER.error("시작 상태 저장 실패", e);
 		}
+	}
+
+	private void grantRallyShard(ShareTeam team) {
+		run.grantRallyShard(team == null ? null : team.leader(), id -> {
+			ServerPlayer player = server.getPlayerList().getPlayer(id);
+			if (player == null || !player.connection.isAcceptingMessages()) return false;
+			var stack = PerkRallyShard.createSingleUseItem();
+			if (!player.addItem(stack)) player.drop(stack, false, Prediction.SERVER_ONLY);
+			return true;
+		});
 	}
 
 	private void commitNumber() throws IOException {
@@ -472,6 +485,7 @@ public final class OpsServer {
 				run.left.remove(id);
 				vote.rejoin(id, elapsed(), this::sendVote);
 				run.names.put(id, player.getPlainTextName());
+				grantRallyShard(TeamManager.get(server).teamOf(id));
 				persist();
 				OpsEvents.firePlayerRejoined(player, run.id());
 			}

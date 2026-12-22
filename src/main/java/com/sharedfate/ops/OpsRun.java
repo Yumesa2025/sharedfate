@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
 import java.util.*;
+import java.util.function.Predicate;
 
 final class OpsRun {
 	private static final DateTimeFormatter UTC = new DateTimeFormatterBuilder().appendInstant(3).toFormatter();
@@ -64,6 +65,8 @@ final class OpsRun {
 	Long lastOnline;
 	Map<UUID, Long> lastSeen;
 	Long startedAt;
+	// 이전 체크포인트에서 이미 시작한 회차는 추가 지급하지 않는다.
+	boolean rallyShardPending;
 	List<UUID> started = List.of();
 	Set<UUID> turnedAway = new LinkedHashSet<>();
 	Set<String> dimensions = new LinkedHashSet<>();
@@ -122,9 +125,24 @@ final class OpsRun {
 		started = assignment.members().stream().filter(online::containsKey).toList();
 		if (started.isEmpty()) throw new IllegalStateException("시작 인원 없음");
 		startedAt = now;
+		rallyShardPending = started.size() >= 2;
 		lastSeen = new HashMap<>();
 		seen(now);
 		for (UUID id : started) names.put(id, online.get(id));
+	}
+
+	void grantRallyShard(UUID leader, Predicate<UUID> giveIfOnline) {
+		if (!rallyShardPending || result != null) return;
+		if (leader != null && started.contains(leader) && giveIfOnline.test(leader)) {
+			rallyShardPending = false;
+			return;
+		}
+		for (UUID id : started) {
+			if (!id.equals(leader) && giveIfOnline.test(id)) {
+				rallyShardPending = false;
+				return;
+			}
+		}
 	}
 
 	static Status status(OpsRun run, boolean ending, String instance, String version, long now, boolean available,

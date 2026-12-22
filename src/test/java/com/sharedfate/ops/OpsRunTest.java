@@ -17,6 +17,46 @@ class OpsRunTest {
 	final UUID a = UUID.randomUUID(), b = UUID.randomUUID();
 	final OpsRun run = new OpsRun(new OpsFiles.Assignment("abc", 0, List.of(a, b), OpsOptions.defaults(20)), 12, 0);
 
+	@Test void 두_명_시작시_팀장에게만_주고_복원해도_다시_주지_않는다() {
+		run.start(Map.of(a, "A", b, "B"), 1);
+		var recipients = new ArrayList<UUID>();
+		run.grantRallyShard(b, recipients::add);
+		var restored = OpsConfig.JSON.fromJson(OpsConfig.JSON.toJson(run), OpsRun.class);
+		restored.restoreOffline();
+		restored.grantRallyShard(a, recipients::add);
+		assertEquals(List.of(b), recipients);
+	}
+
+	@Test void 두_명_배정이어도_혼자_시작하면_주지_않는다() {
+		run.start(Map.of(a, "A"), 1);
+		run.grantRallyShard(a, id -> fail());
+	}
+
+	@Test void 전원_이탈시_복원_뒤에도_첫_접속자에게_한번만_준다() {
+		run.start(Map.of(a, "A", b, "B"), 1);
+		run.grantRallyShard(a, id -> false);
+		var restored = OpsConfig.JSON.fromJson(OpsConfig.JSON.toJson(run), OpsRun.class);
+		restored.restoreOffline();
+		var recipients = new ArrayList<UUID>();
+		restored.grantRallyShard(a, id -> id.equals(b) && recipients.add(id));
+		restored.grantRallyShard(a, recipients::add);
+		assertEquals(List.of(b), recipients);
+	}
+
+	@Test void 명단_밖_팀장_대신_시작_순서로_준다() {
+		run.start(Map.of(a, "A", b, "B"), 1);
+		var recipients = new ArrayList<UUID>();
+		run.grantRallyShard(UUID.randomUUID(), recipients::add);
+		assertEquals(List.of(a), recipients);
+	}
+
+	@Test void 이전_진행중_체크포인트는_추가_지급하지_않는다() {
+		run.start(Map.of(a, "A", b, "B"), 1);
+		var saved = OpsConfig.JSON.toJsonTree(run).getAsJsonObject();
+		saved.remove("rallyShardPending");
+		OpsConfig.JSON.fromJson(saved, OpsRun.class).grantRallyShard(a, id -> fail());
+	}
+
 	@Test void 이전_취소_체크포인트와_결과는_무도착으로_복원한다() {
 		run.cancel("s", "v", 90000, "no_show");
 		var saved = OpsConfig.JSON.toJsonTree(run).getAsJsonObject();
