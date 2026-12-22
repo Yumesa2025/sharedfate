@@ -7,8 +7,6 @@ import com.sharedfate.net.ClientModGate;
 import com.sharedfate.net.HandshakePayload;
 import com.sharedfate.team.*;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.dedicated.DedicatedServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
@@ -22,13 +20,13 @@ import net.minecraft.world.item.*;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.SavedDataStorage;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 import java.util.*;
 
+import static com.sharedfate.inventory.InventoryTestSupport.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ExpandedProjectileTest {
@@ -42,30 +40,6 @@ class ExpandedProjectileTest {
 		@Override public GameType gameMode() { return GameType.SURVIVAL; }
 		boolean started;
 		@Override public void startUsingItem(InteractionHand hand) { started = true; }
-	}
-
-	private static <T> T shell(Class<T> type) throws Exception {
-		var field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-		field.setAccessible(true);
-		return type.cast(((sun.misc.Unsafe) field.get(null)).allocateInstance(type));
-	}
-
-	private static void set(Class<?> owner, Object target, String name, Object value) throws Exception {
-		var field = owner.getDeclaredField(name);
-		field.setAccessible(true);
-		field.set(target, value);
-	}
-
-	private static void prepare(Player p, Level level) throws Exception {
-		set(Entity.class, p, "level", level);
-		set(Entity.class, p, "position", net.minecraft.world.phys.Vec3.ZERO);
-		set(Entity.class, p, "random", net.minecraft.util.RandomSource.create());
-		set(Level.class, level, "random", net.minecraft.util.RandomSource.create());
-		set(Entity.class, p, "uuid", UUID.randomUUID());
-		set(Player.class, p, "abilities", new Abilities());
-		var equipment = new TeamAwareEquipment(p);
-		set(LivingEntity.class, p, "equipment", equipment);
-		set(Player.class, p, "inventory", new Inventory(p, equipment));
 	}
 
 	@BeforeEach
@@ -85,15 +59,7 @@ class ExpandedProjectileTest {
 			bind.setAccessible(true);
 			bind.invoke(holder, arrows.contains(item) ? List.of(ItemTags.ARROWS) : List.of());
 		}
-		var server = shell(DedicatedServer.class);
-		set(MinecraftServer.class, server, "savedDataStorage",
-				new SavedDataStorage(dir, null, TestBootstrap.registries()));
-		var managers = shell(net.minecraft.server.ReloadableServerResources.class);
-		set(managers.getClass(), managers, "fullRegistryHolder",
-				new net.minecraft.server.ReloadableServerRegistries.Holder(TestBootstrap.registries()));
-		var resources = MinecraftServer.class.getDeclaredField("resources").getType().getDeclaredConstructors()[0];
-		resources.setAccessible(true);
-		set(MinecraftServer.class, server, "resources", resources.newInstance(null, managers));
+		var server = server(dir);
 		var level = shell(ServerLevel.class);
 		set(ServerLevel.class, level, "server", server);
 		TeamLookup.setServer(server);
