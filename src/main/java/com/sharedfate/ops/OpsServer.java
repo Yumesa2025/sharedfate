@@ -48,7 +48,7 @@ public final class OpsServer {
 	private OpsPregenerator pregenerator;
 	private final long origin = System.nanoTime();
 	private final OpsRetry retry = new OpsRetry();
-	private long nextPoll, nextStatus, nextSave;
+	private long nextPoll, nextStatus, nextSave, disconnectAt;
 	private final Availability availability = new Availability();
 	private boolean warned, numberPending, statusPending;
 
@@ -203,8 +203,16 @@ public final class OpsServer {
 				initialized = false;
 				accept(assignment, now);
 				initialized = true;
-			}
+			} else files.pollWithdrawals(null, version, clock);
 			return;
+		}
+		if (now >= nextPoll) {
+			nextPoll = now + 1000;
+			if (run.result == null || run.startedAt != null) files.pollWithdrawals(run, version, clock);
+			if (run.result == null && !warned && files.hasPending()) {
+				warned = true;
+				SharedFateMod.LOGGER.warn("회차 중 배정 파일 발견. idle 때만 놓으세요. 수락 시 기한을 검사합니다.");
+			}
 		}
 		if (numberPending) saveNumber();
 		if (run.result == null) {
@@ -217,13 +225,6 @@ public final class OpsServer {
 		if (run.result != null && !run.waitForCelebration(VictoryCelebration.isRunning(),
 				OpsMode.participants(server.getPlayerList().getPlayers()).isEmpty())) finish(now);
 		if (!halted && run != null && now >= nextSave) save();
-		if (run != null && run.result == null && !warned && now >= nextPoll) {
-			if (files.hasPending()) {
-				warned = true;
-				SharedFateMod.LOGGER.warn("회차 중 배정 파일 발견. idle 때만 놓으세요. 수락 시 기한을 검사합니다.");
-			}
-			nextPoll = now + 1000;
-		}
 	}
 
 	static final class Availability {
@@ -271,6 +272,7 @@ public final class OpsServer {
 					DamageLedger.clearAllRecords();
 					DamageLedger.flushIfDirty();
 					replaceTeam(claimed.members());
+					ending = checkWithdrawal();
 				} else {
 					if (state() == null || !state().runStarted) {
 						replaceTeam(run.started);
@@ -312,7 +314,13 @@ public final class OpsServer {
 		DamageLedger.clearAllRecords();
 		DamageLedger.flushIfDirty();
 		replaceTeam(assignment.members());
+		ending = checkWithdrawal();
 		publishStatus(now);
+	}
+
+	private boolean checkWithdrawal() {
+		files.pollWithdrawals(run, version, clock);
+		return run.result != null;
 	}
 
 	private void replaceTeam(List<UUID> ids) throws IOException {
@@ -332,8 +340,9 @@ public final class OpsServer {
 		boolean cancelled = timers.cancel(online.size());
 		if (!cancelled && !online.isEmpty()) timers.arrive();
 		if (cancelled) {
-			run.finish(config.instance, version, "cancelled", clock.millis(), null, 0, null, List.of());
+			if (!checkWithdrawal()) run.cancel(config.instance, version, clock.millis(), "no_show");
 		} else if (timers.start(online.size(), run.assignment.members().size())) {
+			if (checkWithdrawal()) return;
 			var manager = TeamManager.get(server);
 			for (UUID id : run.assignment.members()) if (!online.containsKey(id)) manager.removeMember(id);
 			ServerPlayer leader = server.getPlayerList().getPlayer(online.keySet().iterator().next());
@@ -421,7 +430,7 @@ public final class OpsServer {
 	private void spectate(ServerPlayer player) {
 		player.setGameMode(GameType.SPECTATOR);
 		if (timers != null && timers.connected()) {
-			ServerPlayNetworking.send(player, new ConnectPayload(config.liveServerName));
+			connectLive(player);
 			return;
 		}
 		if (running()) {
@@ -678,10 +687,15 @@ public final class OpsServer {
 			OpsEvents.fireRunEnded(server, run.id(), run.result.outcome());
 		}
 		if (!run.result.resetWorld()) {
+			if ("withdrawn".equals(run.result.cancel_reason())) {
+				if (disconnectAt == 0) files.pollWithdrawals(run, version, clock);
+				if (!returnWithdrawn(now)) return;
+			}
 			files.done(run.id());
 			replaceTeam(List.of());
 			Files.deleteIfExists(checkpoint);
 			setRun(null);
+			disconnectAt = 0;
 			ending = published = false;
 			publishStatus(now);
 			return;
@@ -739,6 +753,28 @@ public final class OpsServer {
 		}
 	}
 
+	// 전환 패킷을 받지 못한 접속이 다음 배정에 섞이지 않도록 잠깐만 기다린다.
+	private boolean returnWithdrawn(long now) {
+		var players = run.assignment.members().stream().map(server.getPlayerList()::getPlayer)
+				.filter(Objects::nonNull).filter(player -> player.connection.isAcceptingMessages()).toList();
+		if (players.isEmpty()) return true;
+		var message = Component.literal("출발이 취소되어 라이브로 돌아갑니다");
+		if (disconnectAt == 0) {
+			disconnectAt = now + 1000;
+			for (var player : players) {
+				player.sendSystemMessage(message);
+				connectLive(player);
+			}
+		}
+		if (now < disconnectAt) return false;
+		for (var player : players) player.connection.disconnect(message);
+		return true;
+	}
+
+	private void connectLive(ServerPlayer player) {
+		ServerPlayNetworking.send(player, new ConnectPayload(config.liveServerName));
+	}
+
 	private void returnPlayers() {
 		var list = server.getPlayerList();
 		for (var player : List.copyOf(list.getPlayers())) revive(player);
@@ -747,7 +783,7 @@ public final class OpsServer {
 			if (timers.inGrace() && run.started.contains(player.getUUID())) {
 				TitleMessenger.showActionBar(player, Component.empty());
 			}
-			ServerPlayNetworking.send(player, new ConnectPayload(config.liveServerName));
+			connectLive(player);
 		}
 	}
 

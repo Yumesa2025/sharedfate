@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
+import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.OffsetDateTime;
 import java.util.*;
@@ -188,11 +189,91 @@ final class OpsFiles {
 		return new Assignment(id, time, List.copyOf(members), options);
 	}
 
+	private final Set<Path> warnedWithdrawals = new HashSet<>();
+
+	private void warnOnce(Path path, String message) {
+		if (warnedWithdrawals.add(path)) SharedFateMod.LOGGER.warn("[OPS] 철회 {}: {}", path, message);
+	}
+
+	private void archiveWithdrawal(Path path) throws IOException {
+		Path done = path.getParent().resolve("done");
+		if (Files.notExists(done)) {
+			Files.createDirectory(done);
+		}
+		var view = Files.getFileAttributeView(done, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
+		if (view != null) {
+			var permissions = view.readAttributes().permissions();
+			if (permissions.addAll(EnumSet.of(PosixFilePermission.GROUP_READ, PosixFilePermission.GROUP_WRITE,
+					PosixFilePermission.GROUP_EXECUTE))) view.setPermissions(permissions);
+		}
+		Path dest = done.resolve(path.getFileName());
+		if (Files.exists(dest)) dest = dest.resolveSibling(UUID.randomUUID() + "-" + path.getFileName());
+		Files.move(path, dest, ATOMIC_MOVE);
+		warnedWithdrawals.remove(path);
+	}
+
+	void pollWithdrawals(OpsRun run, String version, Clock clock) {
+		Path dir = inbox.resolve("withdrawn");
+		try {
+			if (!Files.isDirectory(dir)) return;
+			if (run != null && run.startedAt == null) {
+				Path path = dir.resolve(run.id() + ".json");
+				if (candidate(path)) withdrawal(path, run, version, clock);
+				return;
+			}
+			var paths = candidates(dir);
+			warnedWithdrawals.retainAll(new HashSet<>(paths));
+			for (Path path : paths) withdrawal(path, run, version, clock);
+		} catch (IOException | java.io.UncheckedIOException e) {
+			warnOnce(dir, e.toString());
+		}
+	}
+
+	private void withdrawal(Path path, OpsRun run, String version, Clock clock) {
+		try {
+			var json = read(path);
+			String id = string(json.get("run_id"));
+			if (id == null || !id.matches("[A-Za-z0-9_-]{1,64}") || !path.getFileName().toString().equals(id + ".json")) {
+				warnOnce(path, "run_id 누락 또는 파일 이름 불일치");
+				return;
+			}
+			if (!config.instance.equals(string(json.get("instance")))) {
+				warnOnce(path, "instance 불일치");
+				return;
+			}
+			String reason = string(json.get("reason"));
+			if (run != null && run.id().equals(id)) {
+				if (run.startedAt == null && run.result == null) {
+					run.cancel(config.instance, version, clock.millis(), "withdrawn");
+					SharedFateMod.LOGGER.info("[OPS] 배정 철회 {}: {}", id, reason);
+					// 결과를 공개하기 전에는 재시작에 대비해 철회 원본을 남긴다.
+					return;
+				}
+				if (run.result == null || !"withdrawn".equals(run.result.cancel_reason()))
+					warnOnce(path, "이미 시작하거나 끝난 게임: " + reason);
+			} else {
+				Path name = path.getFileName();
+				if (!Files.exists(results.resolve(name)) && !Files.exists(inbox.resolve("done").resolve(name))
+						&& !Files.exists(inbox.resolve("rejected").resolve(name))) {
+					warnOnce(path, "아직 받지 않은 배정");
+					return;
+				}
+				SharedFateMod.LOGGER.info("[OPS] 처리된 배정의 철회 {}: {}", id, reason);
+			}
+			archiveWithdrawal(path);
+		} catch (Rejection | IOException e) {
+			warnOnce(path, e.toString());
+		}
+	}
+
+	private static boolean candidate(Path path) {
+		String name = path.getFileName().toString();
+		return !name.startsWith(".") && name.endsWith(".json") && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS);
+	}
+
 	private static List<Path> candidates(Path dir) throws IOException {
 		try (var paths = Files.list(dir)) {
-			return paths.filter(p -> !p.getFileName().toString().startsWith(".")
-					&& p.getFileName().toString().endsWith(".json")
-					&& Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS)).sorted().toList();
+			return paths.filter(OpsFiles::candidate).sorted().toList();
 		}
 	}
 

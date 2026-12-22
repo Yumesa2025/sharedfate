@@ -17,6 +17,30 @@ class OpsRunTest {
 	final UUID a = UUID.randomUUID(), b = UUID.randomUUID();
 	final OpsRun run = new OpsRun(new OpsFiles.Assignment("abc", 0, List.of(a, b), OpsOptions.defaults(20)), 12, 0);
 
+	@Test void 이전_취소_체크포인트와_결과는_무도착으로_복원한다() {
+		run.cancel("s", "v", 90000, "no_show");
+		var saved = OpsConfig.JSON.toJsonTree(run).getAsJsonObject();
+		var result = saved.getAsJsonObject("result");
+		assertEquals("no_show", result.remove("cancel_reason").getAsString());
+		var restored = OpsConfig.JSON.fromJson(saved, OpsRun.class);
+		assertEquals(run.result, restored.result);
+		assertEquals(restored.result, OpsConfig.JSON.fromJson(result, OpsRun.Result.class));
+	}
+
+	@Test void 철회_시각과_사유를_남긴다() {
+		run.cancel("s", "v", 1234, "withdrawn");
+		assertEquals("cancelled", run.result.outcome());
+		assertFalse(run.result.counted());
+		assertFalse(run.result.resetWorld());
+		assertEquals(OpsRun.timestamp(1234), run.result.ended_at());
+		assertEquals("withdrawn", OpsConfig.JSON.toJsonTree(run.result).getAsJsonObject().get("cancel_reason").getAsString());
+	}
+
+	@Test void 취소가_아니면_취소_사유는_null이다() {
+		run.finish("s", "v", "reset", 1234, null, 0, 1L, List.of());
+		assertTrue(OpsConfig.JSON.toJsonTree(run.result).getAsJsonObject().get("cancel_reason").isJsonNull());
+	}
+
 	@BeforeAll static void bootstrap() { TestBootstrap.ensureInitialized(); }
 
 	@Test void 단조_시계로_네_타이머를_판정한다() {
@@ -113,7 +137,7 @@ class OpsRunTest {
 	@Test void 취소_결과는_명시적으로_빈값을_쓴다() {
 		run.finish("s", "v", "cancelled", 90000, null, 0, null, List.of());
 		JsonObject json = OpsConfig.JSON.toJsonTree(run.result).getAsJsonObject();
-		assertEquals(26, json.size());
+		assertEquals(27, json.size());
 		assertTrue(json.get("abandon").isJsonNull());
 		assertFalse(run.result.counted());
 		for (String key : List.of("sharedfate_run_number", "started_at", "ended_by", "world_seed", "duration_ms"))

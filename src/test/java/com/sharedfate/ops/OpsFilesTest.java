@@ -32,6 +32,82 @@ class OpsFilesTest {
 		files.prepare();
 	}
 
+	private final java.time.Clock clock = java.time.Clock.fixed(Instant.ofEpochMilli(NOW + 1234), java.time.ZoneOffset.UTC);
+
+	private Path withdraw(String id, String instance) throws IOException {
+		Path dir = Files.createDirectories(files.inbox.resolve("withdrawn"));
+		return Files.writeString(dir.resolve(id + ".json"), """
+				{"schema_version":1,"run_id":"%s","instance":"%s","withdrawn_at":"2026-12-22T09:30:01.204Z",
+				"reason":"departure_short","extra":true}
+				""".formatted(id, instance));
+	}
+
+	@Test void 철회_폴더가_없거나_임시_파일이면_건너뛴다() throws IOException {
+		files.pollWithdrawals(null, "v", clock);
+		assertFalse(Files.exists(files.inbox.resolve("withdrawn")));
+		var file = withdraw("party", "fate1");
+		Files.writeString(files.results.resolve("party.json"), "{}");
+		var hidden = Files.copy(file, file.resolveSibling(".party.json"));
+		var tmp = Files.move(file, file.resolveSibling("party.json.tmp"));
+		files.pollWithdrawals(null, "v", clock);
+		assertTrue(Files.exists(hidden) && Files.exists(tmp));
+		assertFalse(Files.exists(file.resolveSibling("done")));
+	}
+
+	@Test void 접수할_때_이미_철회된_배정은_결과를_쓴_뒤_옮긴다() throws IOException {
+		var file = withdraw("party", "fate1");
+		files.pollWithdrawals(null, "v", clock);
+		assertTrue(Files.exists(file));
+		var run = files.newRun(accept(1, null), 0, NOW);
+		files.pollWithdrawals(run, "v", clock);
+		assertEquals("withdrawn", run.result.cancel_reason());
+		assertEquals(OpsRun.timestamp(clock.millis()), run.result.ended_at());
+		assertTrue(Files.exists(file));
+		OpsFiles.write(files.results.resolve("party.json"), run.result, true);
+		files.pollWithdrawals(run, "v", clock);
+		assertTrue(Files.exists(file.resolveSibling("done/party.json")));
+		assertFalse(Files.exists(file));
+	}
+
+	@Test void 잘못된_철회는_남기고_다시_읽는다() throws IOException {
+		var run = files.newRun(accept(1, null), 0, NOW);
+		var file = withdraw("party", "other");
+		files.pollWithdrawals(run, "v", clock);
+		assertNull(run.result);
+		assertTrue(Files.exists(file));
+		for (String text : List.of("{", "{\"instance\":\"fate1\"}")) {
+			Files.writeString(file, text);
+			files.pollWithdrawals(run, "v", clock);
+			assertNull(run.result);
+			assertTrue(Files.exists(file));
+		}
+		withdraw("party", "fate1");
+		files.pollWithdrawals(run, "v", clock);
+		assertEquals("withdrawn", run.result.cancel_reason());
+	}
+
+	@Test void 시작한_회차와_이미_처리한_배정은_철회만_옮긴다() throws IOException {
+		var run = files.newRun(accept(1, null), 0, NOW);
+		run.start(Map.of(run.assignment.members().getFirst(), "a"), NOW);
+		var file = withdraw("party", "fate1");
+		var unknown = withdraw("unknown", "fate1");
+		Files.writeString(files.results.resolve("old.json"), "{}");
+		Files.writeString(files.inbox.resolve("done/d.json"), "{}");
+		Files.writeString(files.inbox.resolve("rejected/r.json"), "{}");
+		for (String id : List.of("old", "d", "r")) withdraw(id, "fate1");
+		files.pollWithdrawals(run, "v", clock);
+		assertTrue(Files.exists(unknown));
+		assertNull(run.result);
+		Path done = file.resolveSibling("done");
+		for (String id : List.of("party", "old", "d", "r")) assertTrue(Files.exists(done.resolve(id + ".json")));
+		withdraw("party", "fate1");
+		files.pollWithdrawals(run, "v", clock);
+		try (var paths = Files.list(done)) {
+			assertTrue(paths.anyMatch(path -> path.getFileName().toString().matches("[a-f0-9-]{36}-party[.]json")));
+		}
+		assertFalse(Files.exists(file));
+	}
+
 	@Test void observerRequiresOpsModeAndListedId() {
 		var saved = OpsMode.observers;
 		var assigned = OpsMode.assigned;

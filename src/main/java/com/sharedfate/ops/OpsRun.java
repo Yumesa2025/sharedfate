@@ -25,8 +25,11 @@ final class OpsRun {
 			List<UUID> started_with, Set<UUID> turned_away, String assigned_at, String started_at,
 			String ended_at, Long duration_ms, End ended_by, boolean dragon_killed,
 			boolean dragon_trial_reached, Set<String> dimensions_reached, int team_level,
-			Long world_seed, List<Perk> perks, List<Player> per_player, JsonObject options, int rerolls_used, Abandon abandon) {
+			Long world_seed, List<Perk> perks, List<Player> per_player, JsonObject options, int rerolls_used, Abandon abandon,
+			String cancel_reason) {
 		Result {
+			// 예전 체크포인트와 이미 공개한 결과에 같은 기본값을 적용한다.
+			if ("cancelled".equals(outcome) && cancel_reason == null) cancel_reason = "no_show";
 			// 이전 체크포인트의 포기는 전원 오프라인뿐이다.
 			if ("abandoned".equals(outcome) && abandon == null)
 				abandon = new Abandon("offline", null, List.of(), List.of(), null, null);
@@ -146,6 +149,15 @@ final class OpsRun {
 
 	void finish(String instance, String version, String outcome, long end, End by,
 			int level, Long seed, List<Perk> perks, boolean test, Abandon abandon) {
+		finish(instance, version, outcome, end, by, level, seed, perks, test, abandon, null);
+	}
+
+	void cancel(String instance, String version, long end, String reason) {
+		finish(instance, version, "cancelled", end, null, 0, null, List.of(), false, null, reason);
+	}
+
+	private void finish(String instance, String version, String outcome, long end, End by,
+			int level, Long seed, List<Perk> perks, boolean test, Abandon abandon, String cancelReason) {
 		if (result != null) return;
 		boolean testClear = test && "clear".equals(outcome);
 		// 첫 사망 판정 직후 같은 틱에 접속 중인 나머지 팀원도 함께 사망한다.
@@ -162,7 +174,7 @@ final class OpsRun {
 				startedAt == null ? null : timestamp(startedAt), timestamp(end),
 				startedAt == null ? null : end - startedAt, by, outcome.equals("clear"),
 				trial, new LinkedHashSet<>(dimensions), level, seed, perks, players,
-				OpsOptions.values(assignment.options()), rerollsUsed, abandon);
+				OpsOptions.values(assignment.options()), rerollsUsed, abandon, cancelReason);
 	}
 
 	void seen(long now) {
