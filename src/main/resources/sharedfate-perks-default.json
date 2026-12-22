@@ -126,7 +126,7 @@
       "id": "sharedfate:expedition_kit",
       "icon": "minecraft:potion",
       "name": "원정 준비물",
-      "description": "30분짜리 화염 저항 포션과 수중 호흡 포션을 하나씩 얻습니다. 대신 이 뒤로는 실버 증강이 후보에 나오지 않습니다.",
+      "description": "화염 저항·수중 호흡 포션(30분)을 1병씩 얻습니다. 이후 실버가 제외되고 프리즘 확률이 0%보다 크면 골드에서 3%p를 가져옵니다.",
       "rarity": "silver",
       "set_types": [
         "supply",
@@ -2034,7 +2034,7 @@
       "id": "sharedfate:diamond_sundial",
       "icon": "minecraft:clock",
       "name": "엑스레이",
-      "description": "우클릭하면 10초간 32칸 안의 다이아몬드 광석이 보입니다(끝난 뒤 1분 30초). 대신 몹에게 받는 피해가 ×1.15 가 됩니다(엔더 드래곤 제외).",
+      "description": "주 손 시계 우클릭으로 32칸 내 다이아몬드 광석 최대 16개 표시(10초간, 이후 90초 대기). 몹에게 받는 피해 ×1.15(엔더 드래곤 제외).",
       "rarity": "gold",
       "set_types": [
         "mining"

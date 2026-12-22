@@ -5,11 +5,13 @@ import com.sharedfate.inventory.ExpandedInventoryManager;
 import com.sharedfate.perk.effect.BonusDropEffect;
 import com.sharedfate.perk.effect.DropReplaceEffect;
 import com.sharedfate.perk.effect.EchoMiningEffect;
+import com.sharedfate.perk.effect.ExperienceBonusEffect;
 import com.sharedfate.perk.effect.LuckyOreEffect;
 import com.sharedfate.perk.effect.MiningSpeedEffect;
 import com.sharedfate.perk.effect.OnBreakEffect;
 import com.sharedfate.perk.effect.PairedMiningEffect;
 import com.sharedfate.perk.effect.SameKindMiningEffect;
+import com.sharedfate.sync.ExperienceBonus;
 import com.sharedfate.sync.TitleMessenger;
 import com.sharedfate.team.ShareTeam;
 import com.sharedfate.team.TeamLookup;
@@ -25,8 +27,11 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.GameMasterBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
@@ -315,7 +320,7 @@ public final class PerkBlockBreaks {
 	 * <p>다음은 후보에서 뺀다.
 	 * <ul>
 	 *   <li>공기, 로드되지 않은 자리, 캘 수 없는 블록({@code getDestroySpeed} 가 음수)</li>
-	 *   <li>도구가 맞지 않는 블록({@code hasCorrectToolForDrops})</li>
+	 *   <li>도구가 맞지 않거나 거리·보호·게임 모드 제한에 걸리는 블록</li>
 	 *   <li><b>팀원(캔 사람 자신 포함)의 발밑 블록</b> — 까닭은 {@link EchoMiningEffect} 에 적어
 	 *       뒀다. 요약하면 밟고 선 칸이 사라지면 그 사람이 떨어져 죽고, 이 모드는 체력을
 	 *       공유하므로 그 사고가 팀 전체를 죽인다.</li>
@@ -335,8 +340,7 @@ public final class PerkBlockBreaks {
 				origin,
 				pos -> level.isLoaded(pos) ? level.getBlockState(pos) : null,
 				(pos, state) -> !isUnderFoot(pos, protectedFeet)
-						&& state.getDestroySpeed(level, pos) >= 0.0F
-						&& breaker.hasCorrectToolForDrops(state),
+						&& mayBreakExtra(level, breaker, pos, state),
 				sameKindAs);
 		if (candidates.isEmpty()) {
 			return List.of();
@@ -350,6 +354,22 @@ public final class PerkBlockBreaks {
 		return picked;
 	}
 
+	// 바닐라의 시작·파괴 검사를 후보 선정 때와 실제 제거 직전에 각각 거친다.
+	private static boolean mayBreakExtra(ServerLevel level, ServerPlayer breaker, BlockPos pos,
+			BlockState state) {
+		return breaker.isWithinBlockInteractionRange(pos, 1.0)
+				&& state.getDestroySpeed(level, pos) >= 0.0F
+				&& breaker.hasCorrectToolForDrops(state)
+				&& breaker.getMainHandItem().canDestroyBlock(state, level, pos, breaker)
+				&& (!(state.getBlock() instanceof GameMasterBlock) || breaker.canUseGameMasterBlocks())
+				&& permitsExtra(level.mayInteract(breaker, pos),
+						breaker.blockActionRestricted(level, pos, breaker.gameMode.getGameModeForPlayer()));
+	}
+
+	static boolean permitsExtra(boolean mayInteract, boolean restricted) {
+		return mayInteract && !restricted;
+	}
+
 	/**
 	 * 고른 자리를 실제로 지우고 전리품을 그 자리에 떨어뜨린다.
 	 *
@@ -361,30 +381,67 @@ public final class PerkBlockBreaks {
 	 * 않고, 그래서 {@code BlockDropReplaceMixin} 에 걸리지 않는다. 손으로 걸어 주지 않으면
 	 * 「함께 캐진 밀에서는 밀이 나온다」가 되어, 같은 한 번의 채굴 안에서 규칙이 갈린다.
 	 */
-	private static void breakExtraBlocks(ServerLevel level, ServerPlayer breaker,
-			List<BlockPos> targets) {
-		TeamState teamState = TeamLookup.stateOf(breaker.getUUID());
+	private static boolean breakExtraBlocks(ServerLevel level, ServerPlayer breaker,
+			List<BlockPos> targets, BlockState kind) {
+		boolean broken = false;
 		for (BlockPos target : targets) {
-			BlockState targetState = level.getBlockState(target);
-			BlockEntity targetBlockEntity = level.getBlockEntity(target);
-			List<ItemStack> drops = Block.getDrops(
-					targetState, level, target, targetBlockEntity, breaker, breaker.getMainHandItem());
-			level.removeBlock(target, false);
-
-			DropReplaceMatch match = dropReplaceFor(teamState, targetState);
-			if (match == null) {
-				popAll(level, target, drops);
+			if (!level.isLoaded(target)) {
 				continue;
 			}
-			DropReplaceEffect.Outcome outcome = match.effect().filter(drops);
-			popAll(level, target, outcome.kept());
-			if (outcome.removed() > 0) {
-				grantReplacement(level, breaker, teamState, match);
+			BlockState state = level.getBlockState(target);
+			if (!SameKindMiningEffect.isSameKind(kind, state)
+					|| !mayBreakExtra(level, breaker, target, state)) {
+				continue;
 			}
+			BlockEntity entity = level.getBlockEntity(target);
+			ItemStack tool = breaker.getMainHandItem();
+			boolean noDrops = breaker.preventsBlockDrops();
+			List<ItemStack> drops = noDrops ? List.of()
+					: Block.getDrops(state, level, target, entity, breaker, tool);
+			broken |= finishExtra(level.removeBlock(target, false), noDrops,
+					() -> dropExtraItems(level, breaker, target, state, drops),
+					() -> spawnExtraExperience(level, breaker, target, state, tool));
+		}
+		return broken;
+	}
+
+	static boolean finishExtra(boolean removed, boolean noDrops, Runnable items, Runnable experience) {
+		if (removed && !noDrops) {
+			items.run();
+			experience.run();
+		}
+		return removed;
+	}
+
+	private static void spawnExtraExperience(ServerLevel level, ServerPlayer breaker, BlockPos pos,
+			BlockState state, ItemStack tool) {
+		if (!ExperienceBonusEffect.isOre(state)) {
+			return;
+		}
+		// playerDestroy 를 다시 부르면 아이템까지 중복된다. 경험치만 원래 도구로 판정한다.
+		ExperienceBonus.beginBlockExperience(breaker, pos, state);
+		try {
+			state.spawnAfterBreak(level, pos, tool, true, breaker);
+		} finally {
+			ExperienceBonus.endBlockExperience();
 		}
 	}
 
-	/** 비어 있지 않은 묶음만 그 자리에 떨어뜨린다. */
+	private static void dropExtraItems(ServerLevel level, ServerPlayer breaker, BlockPos target,
+			BlockState state, List<ItemStack> drops) {
+		TeamState teamState = TeamLookup.stateOf(breaker.getUUID());
+		DropReplaceMatch match = dropReplaceFor(teamState, state);
+		if (match == null) {
+			popAll(level, target, drops);
+			return;
+		}
+		DropReplaceEffect.Outcome outcome = match.effect().filter(drops);
+		popAll(level, target, outcome.kept());
+		if (outcome.removed() > 0) {
+			grantReplacement(level, breaker, teamState, match);
+		}
+	}
+
 	private static void popAll(ServerLevel level, BlockPos pos, @Nullable List<ItemStack> drops) {
 		if (drops == null) {
 			return;
@@ -432,11 +489,9 @@ public final class PerkBlockBreaks {
 		}
 		List<BlockPos> targets = pickEchoTargets(
 				level, breaker, origin, EchoMiningEffect.EXTRA_BLOCKS, kind);
-		if (targets.isEmpty()) {
-			return;
+		if (breakExtraBlocks(level, breaker, targets, kind)) {
+			spendExtraDurability(breaker, 1);
 		}
-		breakExtraBlocks(level, breaker, targets);
-		spendExtraDurability(breaker, 1);
 	}
 
 	/**
@@ -478,11 +533,9 @@ public final class PerkBlockBreaks {
 		}
 		List<BlockPos> targets = pickTargets(
 				level, breaker, origin, effect.extraBlocks(), kind);
-		if (targets.isEmpty()) {
-			return;
+		if (breakExtraBlocks(level, breaker, targets, kind)) {
+			spendExtraDurability(breaker, effect.extraDurability());
 		}
-		breakExtraBlocks(level, breaker, targets);
-		spendExtraDurability(breaker, effect.extraDurability());
 	}
 
 	/**
@@ -554,7 +607,8 @@ public final class PerkBlockBreaks {
 	 */
 	private static boolean tryBonusDrop(ServerLevel level, ServerPlayer breaker, BlockPos pos,
 			BlockState state, @Nullable BlockEntity blockEntity, BonusDropEffect effect) {
-		if (breaker.preventsBlockDrops() || !breaker.hasCorrectToolForDrops(state)) {
+		if (breaker.preventsBlockDrops() || !breaker.hasCorrectToolForDrops(state)
+				|| !allowsBonus(state, breaker.getMainHandItem())) {
 			return false;
 		}
 		double chance = effect.chanceFor();
@@ -584,10 +638,16 @@ public final class PerkBlockBreaks {
 		return granted > 0;
 	}
 
+	static boolean allowsBonus(BlockState state, ItemStack tool) {
+		// 다시 설치할 수 있는 광석을 덤으로 불리는 두 경로를 막는다.
+		return !state.is(Blocks.ANCIENT_DEBRIS)
+				&& tool.getEnchantments().keySet().stream().noneMatch(key -> key.is(Enchantments.SILK_TOUCH));
+	}
+
 	/**
 	 * 이 블록의 전리품표를 지금 든 도구로 한 번 더 굴려 그중 하나를 개수 1 로 잘라 온다.
 	 *
-	 * <p>전리품표를 쓰므로 섬세한 손길이면 광석 블록이, 아니면 원석이 나온다. 행운은 굴린 값에
+	 * <p>섬세한 손길과 고대 잔해는 추첨 전에 제외한다. 행운은 굴린 값에
 	 * 이미 반영돼 있지만 개수를 1 로 자르기 때문에 증강분이 행운 배수만큼 불어나지는 않는다.
 	 * 증강은 언제나 정확히 "하나 더"다.
 	 */
@@ -793,7 +853,7 @@ public final class PerkBlockBreaks {
 	// ------------------------------------------------------------------ 운수 좋은 날
 
 	/**
-	 * 광물을 캘 때마다 1~3개를 더 떨어뜨리고, 더 나왔을 때만 캔 사람에게 알린다.
+	 * 광물을 캘 때마다 0~2개를 더 떨어뜨리고, 더 나왔을 때만 캔 사람에게 알린다.
 	 *
 	 * <p>{@link #tryBonusDrop} 과 같은 자리·같은 방식이다. 크리에이티브이거나 도구 등급이
 	 * 모자라 바닐라가 아무것도 떨어뜨리지 않을 상황에서는 증강도 아무것도 주지 않고, 난수도
@@ -808,7 +868,8 @@ public final class PerkBlockBreaks {
 	private static void tryLuckyOre(ServerLevel level, ServerPlayer breaker, BlockPos pos,
 			BlockState state, @Nullable BlockEntity blockEntity, String sourceName,
 			LuckyOreEffect effect) {
-		if (breaker.preventsBlockDrops() || !breaker.hasCorrectToolForDrops(state)) {
+		if (breaker.preventsBlockDrops() || !breaker.hasCorrectToolForDrops(state)
+				|| !allowsBonus(state, breaker.getMainHandItem())) {
 			return;
 		}
 		int extra = effect.rollExtra(level.getRandom());
@@ -844,9 +905,7 @@ public final class PerkBlockBreaks {
 	 * <p>{@code PlayerMiningSpeedMixin} 이 부른다. 팀에 속하지 않았거나 보유 증강이 없으면
 	 * 받은 값을 그대로 돌려주므로 바닐라와 완전히 같다.
 	 *
-	 * <p>{@code TeamLookup.serverStateOf} 는 {@code ServerPlayer} 가 아니면 null 이다. 이
-	 * mixin 은 공용 설정에 들어 있어 클라이언트의 {@code LocalPlayer} 에도 걸리지만, 그쪽에서는
-	 * 첫 줄에서 곧바로 원래 값이 나온다.
+	 * <p>클라이언트에서는 서버가 보낸 블록 조건과 배율로 완료 시점을 예측한다.
 	 *
 	 * @param base {@code getDestroySpeed} 의 원래 반환값
 	 * @return 배율을 먹인 값. 해당 없으면 {@code base} 그대로
@@ -870,8 +929,27 @@ public final class PerkBlockBreaks {
 		}
 	}
 
-	/** 이 플레이어가 속한 팀이 이 블록에 걸어 둔 채굴 속도 배율. 팀이 없으면 1.0. */
+	/** 클라이언트가 받은 조건 목록. 서버는 항상 팀 상태를 직접 본다. */
+	private static volatile List<MiningSpeedEffect> clientMining = List.of();
+
+	public static void setClientMining(List<MiningSpeedEffect> effects) {
+		clientMining = List.copyOf(effects);
+	}
+
+	static double clientMultiplier(BlockState state) {
+		double product = 1.0;
+		for (MiningSpeedEffect effect : clientMining) {
+			if (effect.appliesTo(state)) {
+				product *= effect.multiplierFor();
+			}
+		}
+		return product;
+	}
+
 	static double multiplierFor(@Nullable Player player, @Nullable BlockState state) {
+		if (player != null && player.level().isClientSide()) {
+			return clientMultiplier(state);
+		}
 		return multiplierFor(TeamLookup.serverStateOf(player), state);
 	}
 

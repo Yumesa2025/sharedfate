@@ -1,8 +1,12 @@
 package com.sharedfate.net;
 
 import com.sharedfate.SharedFateMod;
+import com.sharedfate.perk.BlockSelector;
 import com.sharedfate.perk.PerkFoodCapacity;
 import com.sharedfate.perk.effect.HideHudEffect;
+import com.sharedfate.perk.effect.MiningSpeedEffect;
+import net.minecraft.resources.Identifier;
+import net.minecraft.tags.TagKey;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -16,7 +20,7 @@ import java.util.Set;
 /**
  * S2C — 클라이언트가 스스로 해야 하는 증강 기능을 알려 준다.
  *
- * <p>서버 혼자서는 할 수 없는 증강이 셋 있다. 공중 점프({@code double_jump})는 서버가
+ * <p>채굴 속도 등은 클라이언트도 계산한다. 공중 점프({@code double_jump})는 서버가
  * 입력을 볼 수 없고, HUD 가림({@code hide_hud})은 서버에 그릴 화면이 없다. 허기 상한
  * ({@code food_capacity}, 「먹방」)은 먹는 동작을 클라이언트가 먼저 시작하므로 클라이언트도
  * 「배가 불러도 먹을 수 있다」를 알아야 하고, 허기 막대 옆의 「57/100」 도 그려야 한다.
@@ -32,7 +36,7 @@ import java.util.Set;
  *                           ({@code ClientboundSetHealthPacket} 의 허기는 VarInt 다)
  */
 public record PerkClientFeaturesPayload(boolean doubleJump, double doubleJumpPower,
-		List<String> hiddenHudElements, int foodCapacity, boolean endlessQuiver)
+		List<String> hiddenHudElements, int foodCapacity, boolean endlessQuiver, List<MiningRule> miningRules)
 		implements CustomPacketPayload {
 
 	/** 가릴 수 있는 칸의 개수 상한. {@link HideHudEffect.Element} 의 개수와 같다. */
@@ -40,7 +44,7 @@ public record PerkClientFeaturesPayload(boolean doubleJump, double doubleJumpPow
 
 	/** 클라이언트가 따로 할 일이 없는 상태. 팀이 없거나 해당 증강이 없을 때 보낸다. */
 	public static final PerkClientFeaturesPayload NONE =
-			new PerkClientFeaturesPayload(false, 0.0, List.of(), PerkFoodCapacity.VANILLA_MAX_FOOD, false);
+			new PerkClientFeaturesPayload(false, 0.0, List.of(), PerkFoodCapacity.VANILLA_MAX_FOOD, false, List.of());
 
 	public static final Type<PerkClientFeaturesPayload> TYPE =
 			new Type<>(SharedFateMod.id("perk_client_features"));
@@ -55,16 +59,36 @@ public record PerkClientFeaturesPayload(boolean doubleJump, double doubleJumpPow
 					// 정하므로 클라이언트도 알아야 한다(DragonPrep.quiverActive). 엔드에 있는지는 클라이언트가
 					// 스스로 본다 — 여기 싣는 것은 「팀이 가졌는가」뿐이다.
 					ByteBufCodecs.BOOL, PerkClientFeaturesPayload::endlessQuiver,
+					MiningRule.CODEC.apply(ByteBufCodecs.list()), PerkClientFeaturesPayload::miningRules,
 					PerkClientFeaturesPayload::new);
+
+	/** 서버 설정의 태그와 개별 블록을 구별해 보내고, 비교할 때는 식별자와 배율만 본다. */
+	public record MiningRule(double multiplier, List<Identifier> tags, List<Identifier> blocks) {
+		static final StreamCodec<RegistryFriendlyByteBuf, MiningRule> CODEC = StreamCodec.composite(
+				ByteBufCodecs.DOUBLE, MiningRule::multiplier,
+				Identifier.STREAM_CODEC.apply(ByteBufCodecs.list(BlockSelector.MAX_ENTRIES)), MiningRule::tags,
+				Identifier.STREAM_CODEC.apply(ByteBufCodecs.list(BlockSelector.MAX_ENTRIES)), MiningRule::blocks,
+				MiningRule::new);
+
+		public static MiningRule of(MiningSpeedEffect effect) {
+			return new MiningRule(effect.multiplierFor(),
+					effect.blocks().tags().stream().map(TagKey::location).toList(), effect.blocks().blockIds());
+		}
+
+		public MiningSpeedEffect effect() {
+			return new MiningSpeedEffect(multiplier, BlockSelector.fromIds(tags, blocks));
+		}
+	}
 
 	/** 화살통 칸이 생기기 전의 네 칸짜리 자리. 화살통은 꺼져 있다. */
 	public PerkClientFeaturesPayload(boolean doubleJump, double doubleJumpPower,
 			List<String> hiddenHudElements, int foodCapacity) {
-		this(doubleJump, doubleJumpPower, hiddenHudElements, foodCapacity, false);
+		this(doubleJump, doubleJumpPower, hiddenHudElements, foodCapacity, false, List.of());
 	}
 
 	public PerkClientFeaturesPayload {
 		hiddenHudElements = List.copyOf(hiddenHudElements);
+		miningRules = List.copyOf(miningRules);
 		// 받은 값이 이상해도 화면과 먹기 판정이 터지지 않게 뜻 있는 범위로 맞춘다.
 		foodCapacity = PerkFoodCapacity.sanitizeCapacity(foodCapacity);
 	}
@@ -89,6 +113,12 @@ public record PerkClientFeaturesPayload(boolean doubleJump, double doubleJumpPow
 
 	public static PerkClientFeaturesPayload of(boolean doubleJump, double doubleJumpPower,
 			Set<HideHudEffect.Element> hidden, int foodCapacity, boolean endlessQuiver) {
+		return of(doubleJump, doubleJumpPower, hidden, foodCapacity, endlessQuiver, List.of());
+	}
+
+	public static PerkClientFeaturesPayload of(boolean doubleJump, double doubleJumpPower,
+			Set<HideHudEffect.Element> hidden, int foodCapacity, boolean endlessQuiver,
+			List<MiningRule> miningRules) {
 		List<String> names = new ArrayList<>(MAX_HIDDEN_ELEMENTS);
 		// 들어온 묶음의 차례에 기대지 않고 선언 순서로 훑는다.
 		for (HideHudEffect.Element element : HideHudEffect.Element.values()) {
@@ -97,7 +127,7 @@ public record PerkClientFeaturesPayload(boolean doubleJump, double doubleJumpPow
 			}
 		}
 		return new PerkClientFeaturesPayload(doubleJump, doubleJump ? doubleJumpPower : 0.0, names,
-				foodCapacity, endlessQuiver);
+				foodCapacity, endlessQuiver, miningRules);
 	}
 
 	/** 패킷에 실린 이름을 칸 묶음으로 되돌린다. 모르는 이름은 버린다. */

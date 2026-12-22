@@ -14,21 +14,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * "blocks": ["#minecraft:base_stone_overworld", "#minecraft:dirt"] }} 는 돌과 흙만 30% 느리게
  * 만든다. 실버 7 광맥 감각의 대가 쪽이 이 타입을 쓴다.
  *
- * <h2>느리게 하는 데만 쓸 수 있다</h2>
- * <p>이 타입은 <b>서버에서만</b> 계산된다. 그런데 26.2 에서 블록이 부서지는 시점을 정하는 것은
- * <b>클라이언트가 보내는 {@code STOP_DESTROY_BLOCK}</b> 이다 — {@code ServerPlayerGameMode.tick}
- * 은 진행도를 세어 금 가는 모습만 보내고 그 결과를 버린다. 그래서
- *
- * <ul>
- *   <li><b>1 미만(느려짐)은 작동한다.</b> 클라이언트가 먼저 끝냈다고 알려도 서버가
- *       {@code hasDelayedDestroy} 로 붙잡아 자기 진행도가 찰 때까지 미룬다</li>
- *   <li><b>1 초과(빨라짐)는 아무 일도 하지 않는다.</b> 서버가 아무리 빨라도 클라이언트가
- *       말해 주기 전에는 부수지 않는다. 유일한 예외는 한 틱 만에 끝나는 즉시 파괴다</li>
- * </ul>
- *
- * <p>빠르게 하려면 <b>{@code minecraft:block_break_speed} 속성</b>을 써야 한다. 그 속성은
- * {@code setSyncable(true)} 라 클라이언트까지 자동으로 내려가 양쪽이 같은 값을 본다.
- * 정의를 읽을 때 1보다 크면 경고를 남긴다.
+ * <p>서버가 블록 조건과 배율을 클라이언트에도 보내 양쪽의 채굴 진행도를 맞춘다.
  *
  * <p>이 효과는 팀원에게 붙였다 떼는 것이 아니므로 {@link #apply}/{@link #remove} 는 아무 일도
  * 하지 않는다. 실제로 속도를 깎는 자리는
@@ -60,15 +46,6 @@ public final class MiningSpeedEffect implements PerkEffect {
 					"증강 {}: mining_speed 의 multiplier 값이 없거나 범위를 벗어났습니다 ({})",
 					perkId, multiplier);
 			return null;
-		}
-
-		if (multiplier > 1.0) {
-			// 정의는 살려 두되 반드시 알린다. 이 타입은 느리게 하는 데만 쓸 수 있다.
-			SharedFateMod.LOGGER.warn(
-					"증강 {}: mining_speed 의 multiplier 가 1 보다 큽니다 ({}). 이 타입은 서버에서만 "
-							+ "계산되고 채굴 완료는 클라이언트가 정하므로 빨라지는 쪽은 효과가 없습니다. "
-							+ "minecraft:block_break_speed 속성으로 적으십시오.",
-					perkId, multiplier);
 		}
 
 		BlockSelector blocks = BlockSelector.fromJson(perkId, "mining_speed", json);

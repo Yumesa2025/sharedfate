@@ -1,11 +1,13 @@
 package com.sharedfate.client.perk;
 
 import com.sharedfate.net.PerkClientFeaturesPayload;
+import com.sharedfate.perk.PerkBlockBreaks;
 import com.sharedfate.perk.PerkFoodCapacity;
 import com.sharedfate.perk.effect.HideHudEffect;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -47,6 +49,8 @@ public final class ClientPerkFeatures {
 		HIDDEN.addAll(payload.hidden());
 		foodCapacity = payload.foodCapacity();
 		endlessQuiver = payload.endlessQuiver();
+		PerkBlockBreaks.setClientMining(payload.miningRules().stream()
+				.map(PerkClientFeaturesPayload.MiningRule::effect).toList());
 		if (!doubleJump) {
 			// 공중 점프가 꺼지면 남아 있던 사용 표시도 뜻이 없어진다.
 			DoubleJumpHandler.reset();
@@ -96,5 +100,6 @@ public final class ClientPerkFeatures {
 		HIDDEN.clear();
 		foodCapacity = PerkFoodCapacity.VANILLA_MAX_FOOD;
 		endlessQuiver = false;
+		PerkBlockBreaks.setClientMining(List.of());
 	}
 }

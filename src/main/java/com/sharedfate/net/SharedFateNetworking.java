@@ -336,7 +336,8 @@ public final class SharedFateNetworking {
 	// 43 — 설정 단계에서 판을 주고받고 팀 잠금 여부를 따로 보낸다.
 	// 44 — 운영 회차 참가 여부와 도전 포기 투표를 주고받는다.
 	// 45 — 참가 여부만 보내고 포기 투표는 명령과 채팅으로 처리한다.
-	public static final int PROTOCOL_VERSION = 45;
+	// 46 — 채굴 속도 배율과 블록 조건을 PerkClientFeaturesPayload 에 추가한다.
+	public static final int PROTOCOL_VERSION = 46;
 
 	private SharedFateNetworking() {
 	}
