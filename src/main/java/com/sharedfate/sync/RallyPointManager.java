@@ -126,10 +126,11 @@ public final class RallyPointManager {
 			}
 			moverIds.add(players.get(index).getUUID());
 			moverOrigins.add(origins.get(index));
-			// 이 자리에서 옮긴 사람은 이 사람 하나뿐이라, 면역도 이 사람 하나로 충분하다.
+		}
+		Set<UUID> immune = PositionSwapManager.rallyImmunity(players.get(anchor).getUUID(), moverIds);
+		for (var origin : moverOrigins) {
 			for (SwapExplosionEffect explosion : explosions) {
-				PositionSwapManager.scheduleSwapExplosion(
-						origins.get(index), Set.of(players.get(index).getUUID()), explosion);
+				PositionSwapManager.scheduleSwapExplosion(origin, immune, explosion);
 			}
 		}
 

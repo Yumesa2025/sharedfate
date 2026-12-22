@@ -72,12 +72,10 @@ public final class PositionSwapManager {
 				continue;
 			}
 			List<ServerPlayer> online = onlineMembers(server, team);
-			// 골드 「열외」를 고른 사람은 자리를 바꾸는 명단에서 빠진다. 최소 인원도 남은 사람
-			// 기준으로 센다 — 열외로 한 명이 빠져 둘 미만이 되면 교환 자체가 일어나지 않고
-			// 1초 뒤 다시 시도한다(TeamState.advancePositionSwapTick).
+			// 열외는 이동만 건너뛴다. 주기와 보상은 접속 인원으로 판정한다.
 			List<ServerPlayer> movers = PerkSwapRules.swapParticipants(state, online);
 			boolean enoughMembers = movers.size() >= MIN_SWAP_MEMBERS;
-			if (state.advancePositionSwapTick(enoughMembers)) {
+			if (advanceCycle(state, online.size())) {
 				swapMoment(online, movers, team, state);
 				continue;
 			}
@@ -98,6 +96,17 @@ public final class PositionSwapManager {
 				announceCountdown(online, secondsLeft);
 			}
 		}
+	}
+
+	static boolean advanceCycle(TeamState state, int onlineCount) {
+		return state.advancePositionSwapTick(onlineCount >= MIN_SWAP_MEMBERS);
+	}
+
+	/** 기준점이나 소환자도 모든 출발지 폭발에서 보호한다. */
+	static Set<UUID> rallyImmunity(UUID anchor, List<UUID> arrivals) {
+		Set<UUID> immune = new HashSet<>(arrivals);
+		immune.add(anchor);
+		return Set.copyOf(immune);
 	}
 
 	/**
@@ -134,11 +143,13 @@ public final class PositionSwapManager {
 	private static void swapMoment(List<ServerPlayer> online, List<ServerPlayer> movers,
 			ShareTeam team, TeamState state) {
 		PerkSwapRules.grantSwapExemptBonus(state, online);
-		if (PerkSwapRules.blocksSwap(state)) {
+		if (movers.size() < MIN_SWAP_MEMBERS) {
+			// 이동과 폭발 없이 아래의 교환 보상만 지급한다.
+		} else if (PerkSwapRules.blocksSwap(state)) {
 			announceBlockedSwap(online);
 		} else if (PerkSwapRules.skipsSwap(state, ThreadLocalRandom.current())) {
 			stayInPlace(online, movers, PerkSwapRules.swapExplosions(state));
-		} else if (PerkSwapRules.rallyPoint(state) && movers.size() >= MIN_SWAP_MEMBERS) {
+		} else if (PerkSwapRules.rallyPoint(state)) {
 			RallyPointManager.beginGather(team, movers, ThreadLocalRandom.current(),
 					PerkSwapRules.swapExplosions(state));
 		} else {

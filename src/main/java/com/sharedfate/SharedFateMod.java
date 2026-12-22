@@ -180,6 +180,7 @@ public class SharedFateMod implements ModInitializer {
 			com.sharedfate.net.StatSnapshotBroadcaster.reset();
 			com.sharedfate.net.PerkSetBroadcaster.reset();
 			com.sharedfate.net.DamageWardBroadcaster.reset();
+			com.sharedfate.perk.DamageWardTracker.reset();
 			EffectSync.reset();
 			com.sharedfate.storage.TeamStorage.reset();
 		});
