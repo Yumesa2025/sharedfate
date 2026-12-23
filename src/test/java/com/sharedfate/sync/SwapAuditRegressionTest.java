@@ -98,7 +98,7 @@ class SwapAuditRegressionTest {
 		String rotation = description("rotating_buff");
 		assertTrue(rotation.contains("10초") && rotation.contains("1분") && rotation.contains("혼자"));
 		assertTrue(description("shifting_home").contains("다음 교환"));
-		assertTrue(description("swap_bomb").contains("9틱"));
+		assertTrue(description("swap_bomb").contains("교환하고 약 반 초 뒤"));
 		assertTrue(description("flight_charm").contains("비행이 끝난 뒤 1분"));
 		assertTrue(description("in_step").contains("적대 몹"));
 	}

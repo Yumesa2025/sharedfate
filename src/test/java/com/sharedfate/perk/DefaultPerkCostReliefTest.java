@@ -91,7 +91,7 @@ class DefaultPerkCostReliefTest {
 				.map(MaxHealthBonusEffect.class::cast)
 				.findFirst().orElseThrow();
 		assertEquals(-4.0F, cost.amount(), 1.0e-6);
-		assertTrue(perk.description().contains("최대 체력이 4 감소"));
+		assertTrue(perk.description().contains("팀 최대 체력이 하트 2개 줄어듭니다"));
 	}
 
 	@Test
