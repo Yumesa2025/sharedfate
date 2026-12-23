@@ -804,7 +804,7 @@
       "id": "sharedfate:rotating_buff",
       "icon": "minecraft:bell",
       "name": "버프 돌리기",
-      "description": "피해 ×2·성급함 II. 1분 경과 또는 보유 10초 뒤 피격 시 무작위 교대하고 2초간 나약함·채굴 피로 I. 혼자면 교대·약화 없음.",
+      "description": "한 명만 주는 피해 2배·성급함 II. 1분 경과 또는 10초 보유 후 피격 시 무작위 교대. 넘긴 이는 나약함·채굴 피로 I 2초. 혼자면 교대 없음.",
       "rarity": "gold",
       "effects": [
         {
@@ -1010,7 +1010,7 @@
       "id": "sharedfate:trophy_shield",
       "icon": "minecraft:gold_ingot",
       "name": "전리품 방패",
-      "description": "몹을 처치하면 8초간 흡수 II 와 재생 I 을 얻습니다. 대신 최대 체력이 2 감소합니다.",
+      "description": "팀 최대 체력이 하트 1개 줄어듭니다. 몹을 처치한 사람은 8초간 노란 하트 4개와 재생 I을 얻습니다.",
       "rarity": "gold",
       "set_types": [
         "hunt"
@@ -1260,7 +1260,7 @@
       "id": "sharedfate:iron_wall",
       "icon": "minecraft:netherite_chestplate",
       "name": "철벽",
-      "description": "방어력이 8 증가하고 넉백을 받지 않습니다. 대신 엔더 드래곤을 제외한 모든 몹의 체력이 ×1.5 가 됩니다.",
+      "description": "방어력이 8 증가하고 공격에 밀리지 않습니다. 대신 엔더 드래곤을 제외한 적대 몹의 최대 체력이 50% 증가합니다.",
       "rarity": "gold",
       "set_types": [
         "defense"
@@ -1292,7 +1292,7 @@
       "id": "sharedfate:assassin",
       "icon": "minecraft:golden_sword",
       "name": "암살자",
-      "description": "이동 속도가 10% 증가하고 주는 피해가 ×1.3 이 됩니다. 대신 크리퍼와 엔더 드래곤을 제외한 모든 몹의 공격력이 ×1.3 이 됩니다.",
+      "description": "이동 속도가 10%, 주는 피해가 30% 증가합니다. 대신 크리퍼와 엔더 드래곤을 제외한 적대 몹에게 받는 피해도 30% 증가합니다.",
       "rarity": "gold",
       "set_types": [
         "power"
@@ -1322,7 +1322,7 @@
       "id": "sharedfate:giant_slayer",
       "icon": "minecraft:bow",
       "name": "거인 사냥꾼",
-      "description": "엔더 드래곤을 제외한 모든 몹의 체력이 ×0.7 이 됩니다. 대신 그 몹들의 공격력이 ×1.2 가 됩니다.",
+      "description": "엔더 드래곤을 제외한 적대 몹의 최대 체력이 30% 줄어듭니다. 대신 그 몹에게 받는 피해가 20% 늘어납니다.",
       "rarity": "gold",
       "set_types": [
         "power"
@@ -1348,7 +1348,7 @@
       "id": "sharedfate:unbroken",
       "icon": "minecraft:enchanted_golden_apple",
       "name": "불굴",
-      "description": "체력이 절반 이하일 때 받는 피해가 30% 감소합니다. 대신 체력이 가득 찼을 때 받는 피해가 ×1.1 이 됩니다.",
+      "description": "팀 체력이 절반 이하면 받는 피해가 30% 줄어듭니다. 반대로 팀 체력이 가득 차면 받는 피해가 10% 늘어납니다.",
       "rarity": "gold",
       "set_types": [
         "defense"
@@ -1382,7 +1382,7 @@
       "id": "sharedfate:excavator",
       "icon": "minecraft:netherite_pickaxe",
       "name": "굴착기",
-      "description": "모든 블록의 채굴 속도가 ×3 이 됩니다. 대신 공격력이 15% 감소합니다.",
+      "description": "모든 블록을 3배 빠르게 캡니다. 대신 공격력이 15% 감소합니다.",
       "rarity": "gold",
       "set_types": [
         "mining"
@@ -1406,7 +1406,7 @@
       "id": "sharedfate:fireproof_skin",
       "icon": "minecraft:magma_cream",
       "name": "타지 않는 살갗",
-      "description": "화염 피해를 받지 않습니다. 대신 받는 피해가 ×1.2 가 됩니다.",
+      "description": "화염 피해는 받지 않습니다. 대신 그 밖의 피해를 20% 더 받습니다.",
       "rarity": "gold",
       "set_types": [
         "survival"
@@ -1429,7 +1429,7 @@
       "id": "sharedfate:price_of_blood",
       "icon": "minecraft:redstone_block",
       "name": "피의 대가",
-      "description": "준 피해의 15% 를 체력으로 회복합니다. 대신 최대 체력이 4 감소합니다.",
+      "description": "팀원이 적의 체력을 깎은 양의 15%만큼 팀 체력을 회복합니다. 대신 팀 최대 체력이 하트 2개 줄어듭니다.",
       "rarity": "gold",
       "set_types": [
         "power",
@@ -1450,7 +1450,7 @@
       "id": "sharedfate:light_armor",
       "icon": "minecraft:leather_boots",
       "name": "경장",
-      "description": "이동 속도가 30% 증가하고 더 높이 뜁니다. 대신 신발 방어구를 착용할 수 없습니다.",
+      "description": "이동 속도가 30% 빨라지고 더 높이 뜁니다. 대신 장화를 신을 수 없습니다.",
       "rarity": "gold",
       "set_types": [
         "mobility"
@@ -1540,7 +1540,7 @@
       "id": "sharedfate:riposte",
       "icon": "minecraft:iron_axe",
       "name": "반격",
-      "description": "팀원이 피해를 받으면 8초간 힘 II 를 얻습니다. 대신 엔더 드래곤을 제외한 몹에게 받는 피해가 ×1.1 이 됩니다.",
+      "description": "팀원 누구든 피해를 받으면 전원이 8초간 힘 II를 얻습니다. 대신 엔더 드래곤을 제외한 적대 몹에게 받는 피해가 10% 늘어납니다.",
       "rarity": "gold",
       "set_types": [
         "power"
@@ -1570,7 +1570,7 @@
       "id": "sharedfate:lone_swordsman",
       "icon": "minecraft:stone_sword",
       "name": "외길 검사",
-      "description": "검의 공격력이 ×1.5 가 됩니다. 대신 방어력이 3 감소합니다.",
+      "description": "주 손에 검을 들면 근접 공격력이 50% 증가합니다. 대신 방어력이 3 감소합니다.",
       "rarity": "gold",
       "set_types": [
         "weapon"
@@ -1595,7 +1595,7 @@
       "id": "sharedfate:pickaxe_fighter",
       "icon": "minecraft:iron_pickaxe",
       "name": "곡괭이 전사",
-      "description": "곡괭이의 공격력이 ×2.5 가 됩니다. 대신 곡괭이가 아닌 도구를 들고 있으면 이동 속도가 10% 감소합니다(도구가 아닌 아이템은 상관없습니다).",
+      "description": "주 손에 곡괭이를 들면 근접 공격력이 150% 증가합니다. 대신 주 손에 곡괭이 외의 도구나 무기를 들면 이동 속도가 10% 줄어듭니다.",
       "rarity": "gold",
       "set_types": [
         "weapon"
@@ -1618,7 +1618,7 @@
       "id": "sharedfate:giant",
       "icon": "minecraft:iron_block",
       "name": "거인",
-      "description": "몸 크기가 1.3배가 되고 최대 체력이 6 증가합니다.",
+      "description": "몸이 30% 커지고 팀 최대 체력이 하트 3개 늘어납니다.",
       "rarity": "gold",
       "set_types": [
         "survival"
@@ -1640,7 +1640,7 @@
       "id": "sharedfate:knockback_blow",
       "icon": "minecraft:piston",
       "name": "밀어내기",
-      "description": "때린 적이 크게 날아갑니다. 대신 엔더 드래곤을 제외한 모든 몹의 체력이 ×1.3 이 됩니다.",
+      "description": "공격할 때 적을 더 멀리 밀어냅니다. 대신 엔더 드래곤을 제외한 적대 몹의 최대 체력이 30% 늘어납니다.",
       "rarity": "gold",
       "set_types": [
         "weapon"
@@ -1683,7 +1683,7 @@
       "id": "sharedfate:offbeat",
       "icon": "minecraft:note_block",
       "name": "엇박자",
-      "description": "15초간 공격력이 3, 이동 속도가 40% 증가합니다. 대신 이어지는 5초간은 아무 효과도 받지 못하고, 이것이 계속 반복됩니다.",
+      "description": "15초간 공격력이 3, 이동 속도가 40% 증가합니다. 5초간 두 효과가 사라진 뒤 다시 시작합니다.",
       "rarity": "gold",
       "set_types": [
         "mobility"
@@ -1742,7 +1742,7 @@
       "id": "sharedfate:hoe_harvester",
       "icon": "minecraft:diamond_hoe",
       "name": "수확자",
-      "description": "다이아몬드 호미로 몹을 잡으면 약탈 V 를 얻은 것처럼 전리품이 늘어납니다.",
+      "description": "주 손에 다이아몬드 호미를 들고 몹을 잡으면 전리품에 약탈 효과가 5단계 더 적용됩니다.",
       "rarity": "gold",
       "set_types": [
         "weapon"
@@ -1762,7 +1762,7 @@
       "min_players": 2,
       "icon": "minecraft:tnt",
       "name": "폭발 교환",
-      "description": "왼쪽 위에 교환까지 남은 시간이 보입니다. 비운 자리에서 9틱(0.45초) 뒤 큰 폭발이 납니다(참여자 피해 면역, 블록 보존).",
+      "description": "왼쪽 위에 위치 교환까지 남은 시간이 뜹니다. 교환하고 약 반 초 뒤 떠난 자리에서 크게 폭발합니다. 참여자는 다치지 않고 블록도 멀쩡합니다.",
       "rarity": "gold",
       "set_types": [
         "swap"
@@ -1824,7 +1824,7 @@
       "id": "sharedfate:haggling_master",
       "icon": "minecraft:emerald",
       "name": "흥정의 달인",
-      "description": "주민 거래 값이 30% 싸지고 재입고가 5배 빨라집니다. 화로·용광로·훈연기가 2배 빨라집니다.",
+      "description": "주민 거래 가격이 30% 내려갑니다. 재입고 속도는 5배, 화로·용광로·훈연기의 작업 속도는 2배가 됩니다.",
       "rarity": "gold",
       "set_types": [],
       "effects": [
@@ -1890,7 +1890,7 @@
       "min_players": 2,
       "icon": "minecraft:campfire",
       "name": "정거장",
-      "description": "위치가 바뀔 때 전원이 무작위로 뽑힌 한 명의 자리로 모였다가 15초 뒤 제자리로 돌아갑니다.",
+      "description": "위치 교환 때 무작위로 뽑힌 한 명에게 모입니다(드래곤 전투 중에는 엔드에 있는 사람 우선). 15초 뒤 모여든 사람들만 원래 자리로 돌아갑니다.",
       "rarity": "gold",
       "set_types": [
         "swap"
@@ -1922,7 +1922,7 @@
       "id": "sharedfate:echo_mining",
       "icon": "minecraft:echo_shard",
       "name": "메아리 채굴",
-      "description": "내가 캔 블록 근처의 같은 블록 두 개가 더 캐집니다(발밑은 캐지 않습니다). 대신 쓰는 도구의 내구도가 2배로 닳습니다.",
+      "description": "주변의 같은 블록을 최대 2개 더 캡니다. 나와 팀원의 발밑은 제외합니다. 추가로 캐면 도구 내구도가 1 더 닳습니다.",
       "rarity": "gold",
       "set_types": [
         "mining"
@@ -1984,7 +1984,7 @@
       "id": "sharedfate:grounded_guard",
       "icon": "minecraft:shield",
       "name": "버티는 방패",
-      "description": "방패로 막는 동안 낙하 피해를 받지 않습니다. 대신 막아 낸 피해의 5배만큼 방패가 닳습니다.",
+      "description": "방패로 막는 동안 낙하 피해를 받지 않습니다. 대신 막아 낸 낙하 피해의 5배만큼 방패 내구도가 닳습니다.",
       "rarity": "gold",
       "set_types": [
         "shield"
@@ -2035,7 +2035,7 @@
       "id": "sharedfate:diamond_sundial",
       "icon": "minecraft:clock",
       "name": "엑스레이",
-      "description": "주 손 시계 우클릭으로 32칸 내 다이아몬드 광석 최대 16개 표시(10초간, 이후 90초 대기). 몹에게 받는 피해 ×1.15(엔더 드래곤 제외).",
+      "description": "주 손 시계 우클릭 시 32칸 내 다이아몬드 광석 최대 16개를 10초간 표시. 이후 90초 대기. 적대 몹에게 받는 피해 +15%(엔더 드래곤 제외).",
       "rarity": "gold",
       "set_types": [
         "mining"
@@ -2112,7 +2112,7 @@
       "id": "sharedfate:gills",
       "icon": "minecraft:nautilus_shell",
       "name": "아가미",
-      "description": "물속에서 재생 I 을 얻고 수중 이동 효율이 0.15 증가하며(최대 1) 산소가 닳지 않습니다. 대신 땅에서는 아무 효과도 없습니다.",
+      "description": "물속에서 산소가 닳지 않고 재생 I을 얻습니다. 수중 이동 효율이 0.15 올라 더 쉽게 움직입니다(최대 1).",
       "rarity": "gold",
       "set_types": [
         "recovery"
@@ -2202,7 +2202,7 @@
       "min_players": 2,
       "icon": "minecraft:ender_pearl",
       "name": "열외",
-      "description": "이 증강을 고른 사람은 위치 교환에서 빠집니다. 그리고 팀원 위치가 바뀔 때마다 10초간 이동 속도가 30% 빨라집니다.",
+      "description": "고른 사람은 위치 교환에서 빠지고 교환 시각마다 10초간 이동 속도가 30% 빨라집니다. 아무도 이동하지 않아도 빨라집니다.",
       "rarity": "gold",
       "set_types": [
         "swap",
@@ -2222,7 +2222,7 @@
       "id": "sharedfate:bodyguard",
       "icon": "minecraft:iron_chestplate",
       "name": "호위",
-      "description": "이 증강을 고른 사람은 6초에 한 번 몹에게 받는 피해를 통째로 막고(방패로 막는 공격 제외), 나머지 팀원은 받는 피해가 10% 감소합니다.",
+      "description": "고른 사람은 몹에게 받는 피해를 6초에 한 번 막습니다. 방패로 막은 공격은 횟수에 들지 않습니다. 다른 팀원은 받는 피해가 10% 감소합니다.",
       "rarity": "gold",
       "set_types": [
         "blessing"
@@ -2298,7 +2298,7 @@
       "id": "sharedfate:shield_wall",
       "icon": "minecraft:heavy_core",
       "name": "방패벽",
-      "description": "팀원 전원이 10칸 안에 있으면 적대 몹이 팀원 쪽으로 쏜 투사체가 사라집니다(엔더 드래곤 제외).",
+      "description": "팀원 간 거리가 모두 10칸 이하면 각자 8칸 안으로 다가오는 적대 몹의 투사체가 사라집니다(엔더 드래곤 제외).",
       "rarity": "gold",
       "set_types": [
         "bond"
@@ -2315,7 +2315,7 @@
       "id": "sharedfate:ripple",
       "icon": "minecraft:conduit",
       "name": "파문",
-      "description": "5초마다 충격파가 퍼져 팀원 각자 주변 2칸의 적대적 몹을 크게 밀어냅니다. 전원이 25칸 안에 있으면 무리 주변 10칸으로 커집니다.",
+      "description": "5초마다 각자 반경 2칸의 적대 몹을 강하게 밀어냅니다(엔더 드래곤 제외). 팀원 간 거리가 모두 25칸 이하면 팀 중심 반경 10칸에 적용됩니다.",
       "rarity": "gold",
       "set_types": [
         "bond"
@@ -2539,7 +2539,7 @@
       "id": "sharedfate:shield_ricochet",
       "icon": "minecraft:shield",
       "name": "튕겨내기",
-      "description": "방패로 막은 스켈레톤 계열의 화살을 쏜 몹에게 되돌립니다. 대신 화살을 막을 때 방패 내구도가 3배로 닳습니다.",
+      "description": "스켈레톤 계열이 쏜 화살을 방패로 막으면 쏜 몹에게 되돌립니다. 대신 누가 쐈든 화살을 막으면 방패 내구도가 3배로 닳습니다.",
       "rarity": "gold",
       "set_types": [
         "shield"
