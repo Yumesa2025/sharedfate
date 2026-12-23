@@ -133,6 +133,64 @@ class SupplyDropEffectTest {
 	// ------------------------------------------------------------------ 정의 읽기 — 정상
 
 	@Test
+	void 초_지정은_분보다_우선하고_범위_밖이나_소수는_거부한다() {
+		String both = TIER_2.replace("\"interval_minutes\"", "\"interval_seconds\": 210, \"interval_minutes\"");
+		assertEquals(4200, supply(both).intervalTicks());
+		for (String invalid : List.of("59", "14401", "210.5")) {
+			assertNull(parse(both.replace("210,", invalid + ",")));
+		}
+	}
+
+	@Test
+	void 같은_주기의_2단계와_3단계는_7분을_이어_센다() {
+		UUID id = UUID.randomUUID();
+		TeamState state = TeamState.fresh(20.0F);
+		assertFalse(PerkSupplyDrops.advanceTeam(null, state, id, 8400, 100));
+		assertFalse(PerkSupplyDrops.advanceTeam(null, state, id, 8400, 8499));
+		assertTrue(PerkSupplyDrops.advanceTeam(null, state, id, 8400, 8500));
+		assertFalse(PerkSupplyDrops.advanceTeam(null, state, id, 8400, 8500));
+	}
+
+	@Test
+	void 지난_차례부터_210초_이상이면_즉시_한번만_주고_재시작해도_이어진다() {
+		for (int elapsed : new int[]{4200, 6000, 8400}) {
+			UUID id = UUID.randomUUID();
+			TeamState state = TeamState.fresh(20.0F);
+			assertFalse(PerkSupplyDrops.advanceTeam(null, state, id, 8400, 100));
+			assertTrue(PerkSupplyDrops.advanceTeam(null, state, id, 8400, 8500));
+			long now = 8500 + elapsed;
+			var expected = new PerkSupplyDrops.Cadence(4200, now);
+			assertEquals(expected, PerkSupplyDrops.preview(id, 4200, now, state.supplyAnchorTick).cadence());
+			assertTrue(PerkSupplyDrops.advanceTeam(null, state, id, 4200, now));
+			assertEquals(now, state.supplyAnchorTick);
+			assertFalse(PerkSupplyDrops.advanceTeam(null, state, id, 4200, now));
+			PerkSupplyDrops.reset();
+			TeamState restored = TeamState.fresh(20.0F);
+			restored.supplyAnchorTick = state.supplyAnchorTick;
+			assertFalse(PerkSupplyDrops.advanceTeam(null, restored, id, 4200, now + 1));
+			assertFalse(PerkSupplyDrops.advanceTeam(null, restored, id, 4200, now + 4199));
+			assertTrue(PerkSupplyDrops.advanceTeam(null, restored, id, 4200, now + 4200));
+		}
+	}
+
+	@Test
+	void 승급과_강등_모두_지난_차례부터_기다린_시간을_이어_센다() {
+		UUID id = UUID.randomUUID();
+		TeamState state = TeamState.fresh(20.0F);
+		assertFalse(PerkSupplyDrops.advanceTeam(null, state, id, 8400, 100));
+		assertTrue(PerkSupplyDrops.advanceTeam(null, state, id, 8400, 8500));
+		assertFalse(PerkSupplyDrops.advanceTeam(null, state, id, 4200, 8500 + 2400));
+		assertEquals(8500, state.supplyAnchorTick);
+		assertFalse(PerkSupplyDrops.advanceTeam(null, state, id, 4200, 12699));
+		assertTrue(PerkSupplyDrops.advanceTeam(null, state, id, 4200, 12700));
+		assertTrue(PerkSupplyDrops.advanceTeam(null, state, id, 4200, 16900));
+		assertFalse(PerkSupplyDrops.advanceTeam(null, state, id, 8400, 18000));
+		assertEquals(16900, state.supplyAnchorTick);
+		assertFalse(PerkSupplyDrops.advanceTeam(null, state, id, 8400, 25299));
+		assertTrue(PerkSupplyDrops.advanceTeam(null, state, id, 8400, 25300));
+	}
+
+	@Test
 	void 주기와_우선순위와_꽝확률과_뽑기횟수를_읽는다() {
 		SupplyDropEffect effect = supply(TIER_2);
 

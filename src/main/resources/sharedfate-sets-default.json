@@ -65,11 +65,11 @@
       "tiers": [
         {
           "count": 2,
-          "description": "10분마다 무작위 보급이 옵니다. 아무것도 안 올 때도 있습니다.",
+          "description": "7분마다 무작위 보급이 옵니다. 아무것도 안 올 때도 있습니다.",
           "effects": [
             {
               "type": "supply_drop",
-              "interval_minutes": 10,
+              "interval_minutes": 7,
               "priority": 2,
               "nothing_chance": 0.3,
               "rolls": 1,
@@ -177,7 +177,7 @@
           "effects": [
             {
               "type": "supply_drop",
-              "interval_minutes": 10,
+              "interval_minutes": 7,
               "priority": 3,
               "nothing_chance": 0,
               "rolls": 2,
@@ -283,11 +283,11 @@
         },
         {
           "count": 4,
-          "description": "보급 주기가 5분으로 줄어들고, 한 번에 보상 5개를 반드시 받습니다.",
+          "description": "보급 주기가 3분 30초로 줄어들고, 한 번에 보상 5개를 반드시 받습니다.",
           "effects": [
             {
               "type": "supply_drop",
-              "interval_minutes": 5,
+              "interval_seconds": 210,
               "priority": 4,
               "nothing_chance": 0,
               "rolls": 5,

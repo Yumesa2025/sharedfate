@@ -54,10 +54,11 @@ class PerkBalanceUpdateTest {
 		assertEquals(4, effect(tier(PerkSetType.HUNT, 3), AlwaysLootingEffect.class).levels());
 		assertEquals(2, effect(tier(PerkSetType.SURVIVAL, 3), MaxHealthBonusEffect.class).amount());
 		assertEquals(3.0, effect(tier(PerkSetType.BOND, 3), ProximityRangeEffect.class).multiplier());
+		assertEquals(8400, effect(tier(PerkSetType.SUPPLY, 2), SupplyDropEffect.class).intervalTicks());
 		for (int n : new int[]{3, 4}) {
 			SupplyDropEffect supply = effect(tier(PerkSetType.SUPPLY, n), SupplyDropEffect.class);
 			assertEquals(0, supply.nothingChance());
-			assertEquals(n == 3 ? 10 : 5, supply.intervalMinutes());
+			assertEquals(n == 3 ? 8400 : 4200, supply.intervalTicks());
 			assertEquals(n == 3 ? 2 : 5, supply.rolls());
 		}
 	}
