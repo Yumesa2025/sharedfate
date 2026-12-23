@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 세트 줄에 마우스를 올렸을 때 뜨는 「아직 없는 것」 목록.
+ * 세트 줄에 마우스를 올렸을 때 뜨는 「아직 모으지 않은 증강」 목록.
  *
  * <p>이 시험이 지키는 것은 둘이다 — <b>이미 가진 것이 목록에 섞이지 않을 것</b>, 그리고
  * <b>잘렸다는 사실을 반드시 말할 것</b>. 채굴에는 증강이 열 개라 말없이 자르면 「채굴은 이게
@@ -102,9 +102,9 @@ class PerkSetTooltipTest {
 
 	@Test
 	void 전부_모았으면_다른_말을_한다() {
-		// 「아직 없는 것」인데 아무것도 안 뜨면 툴팁이 깨진 것처럼 보인다.
+		// 「아직 모으지 않은 증강」인데 아무것도 안 뜨면 툴팁이 깨진 것처럼 보인다.
 		assertEquals("채굴 — 전부 모았습니다", PerkSetTooltip.header("채굴", 0));
-		assertEquals("채굴 — 아직 없는 것", PerkSetTooltip.header("채굴", 3));
+		assertEquals("채굴 — 아직 모으지 않은 증강", PerkSetTooltip.header("채굴", 3));
 	}
 
 	// ------------------------------------------------------------------ 진행도 줄
@@ -126,7 +126,7 @@ class PerkSetTooltipTest {
 	void 전부_켠_뒤_더_모아도_없는_단계를_안_가리킨다() {
 		// 열 개를 모아도 10 단계는 없다. 바로 아래 그리는 단계 줄에는 2·3·4 뿐이라
 		// 「채굴 10/10」 이면 눈앞에서 어긋난다.
-		assertEquals("채굴 10/4", PerkSetTooltip.progress("채굴", 10, 0, miningTiers()));
+		assertEquals("채굴 10개 (최대 단계)", PerkSetTooltip.progress("채굴", 10, 0, miningTiers()));
 	}
 
 	@Test

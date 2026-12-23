@@ -139,10 +139,10 @@ class TrialTimerRowsTest {
 		assertEquals("다가오는 패턴", TrialTimerRows.header(false));
 		assertEquals("패턴 타이머", TrialTimerRows.header(true), "2026-10-18 사람 지시로 「다가오는 것」에서 바꿨다");
 		assertEquals("4개", TrialTimerRows.headerNote(false, 4, Float.NaN));
-		assertEquals("지금 체력 27%", TrialTimerRows.headerNote(true, 3, 0.27F));
-		assertEquals("지금 체력 26%", TrialTimerRows.headerNote(true, 3, 0.2504F),
+		assertEquals("드래곤 체력 27%", TrialTimerRows.headerNote(true, 3, 0.27F));
+		assertEquals("드래곤 체력 26%", TrialTimerRows.headerNote(true, 3, 0.2504F),
 				"올림 — 25% 가 뜨는 때가 곧 오브젝트 파도 문턱");
-		assertEquals("지금 체력 25%", TrialTimerRows.headerNote(true, 3, 0.25F));
+		assertEquals("드래곤 체력 25%", TrialTimerRows.headerNote(true, 3, 0.25F));
 		assertEquals("", TrialTimerRows.headerNote(true, 3, Float.NaN), "드래곤이 안 보이면 비운다");
 	}
 

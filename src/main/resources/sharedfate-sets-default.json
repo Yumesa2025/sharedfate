@@ -12,10 +12,10 @@
       "type": "shield",
       "icon": "minecraft:shield",
       "tiers": [
-        { "count": 1, "description": "방패 1개를 얻습니다.", "effects": [{ "type": "first_shield" }] },
+        { "count": 1, "description": "월드마다 팀이 처음 활성화할 때 공유 인벤토리에 방패 1개가 들어옵니다.", "effects": [{ "type": "first_shield" }] },
         { "count": 2, "description": "방패 내구도가 60% 확률로 닳지 않습니다.", "effects": [{ "type": "shield_durability", "ignore_chance": 0.6 }] },
         { "count": 3, "description": "방패에 마법부여할 수 있습니다.", "effects": [{ "type": "shield_enchanting" }] },
-        { "count": 4, "description": "방패 9개로 다이아몬드 방패 제작이 해금됩니다. 모든 방패로 막으면서 감속 없이 달릴 수 있습니다.", "effects": [{ "type": "diamond_shield_recipe" }, { "type": "shield_free_movement" }] }
+        { "count": 4, "description": "마법 없는 일반 방패 9개로 다이아몬드 방패를 만듭니다. 방패로 막아도 전속력으로 달립니다.", "effects": [{ "type": "diamond_shield_recipe" }, { "type": "shield_free_movement" }] }
       ]
     },
     {
@@ -34,7 +34,7 @@
         },
         {
           "count": 3,
-          "description": "다이아몬드 광석을 캘 때 2개가 더 나옵니다.",
+          "description": "섬세한 손길 없이 알맞은 곡괭이로 다이아몬드 광석을 캐면 다이아몬드가 2개 더 나옵니다.",
           "effects": [
             {
               "type": "bonus_drop",
@@ -50,7 +50,7 @@
         },
         {
           "count": 4,
-          "description": "인챈트 탁자의 다이아몬드 값이 6개에서 1개로 줄어듭니다. 증강 「비술 공방」과 함께여도 1개입니다.",
+          "description": "마법 부여대에서 다이아몬드 6개 대신 1개를 씁니다. 「비술 공방」이 있어도 1개입니다.",
           "effects": [
             {
               "type": "enchant_cost",
@@ -65,7 +65,7 @@
       "tiers": [
         {
           "count": 2,
-          "description": "7분마다 무작위 보급이 옵니다. 아무것도 안 올 때도 있습니다.",
+          "description": "7분마다 70% 확률로 무작위 보급품 한 묶음을 받습니다.",
           "effects": [
             {
               "type": "supply_drop",
@@ -173,7 +173,7 @@
         },
         {
           "count": 3,
-          "description": "보급으로 오는 것이 더 좋아지고, 반드시 보상을 받습니다.",
+          "description": "7분마다 보급품을 반드시 두 묶음 받습니다. 좋은 보상이 나올 확률도 높아집니다.",
           "effects": [
             {
               "type": "supply_drop",
@@ -283,7 +283,7 @@
         },
         {
           "count": 4,
-          "description": "보급 주기가 3분 30초로 줄어들고, 한 번에 보상 5개를 반드시 받습니다.",
+          "description": "3분 30초마다 보급품 다섯 묶음을 받습니다. 같은 보상이 여러 번 나올 수 있습니다.",
           "effects": [
             {
               "type": "supply_drop",
@@ -410,7 +410,7 @@
         },
         {
           "count": 3,
-          "description": "준 피해의 15% 만큼 팀 체력을 회복합니다.",
+          "description": "자신과 팀원을 제외한 대상이 공격으로 잃은 체력의 15%만큼 흡혈로 팀 체력을 회복합니다.",
           "effects": [
             {
               "type": "lifesteal",
@@ -465,7 +465,7 @@
         },
         {
           "count": 3,
-          "description": "가지고 있는 방어 증강들의 대가가 사라집니다.",
+          "description": "보유한 방어 증강의 불리한 효과가 사라집니다.",
           "effects": [
             {
               "type": "no_defense_drawbacks"
@@ -479,7 +479,7 @@
       "tiers": [
         {
           "count": 2,
-          "description": "다시 뽑기 횟수를 5회 받습니다.",
+          "description": "다시 뽑기 기회가 5회 늘어납니다.",
           "effects": [
             {
               "type": "extra_rerolls",
@@ -489,7 +489,7 @@
         },
         {
           "count": 3,
-          "description": "다시 뽑기 횟수를 3회 더 받고, 다시 뽑으면 프리즘 등급만 나옵니다.",
+          "description": "다시 뽑기가 3회 늘어납니다. 「드래곤전 대비」 외에는 다시 뽑으면 프리즘만 나옵니다.",
           "effects": [
             {
               "type": "prism_reroll"
@@ -507,7 +507,7 @@
       "tiers": [
         {
           "count": 2,
-          "description": "몹을 잡을 때 약탈 I 이 붙고, 몹에게서 나오는 경험치가 50% 늘어납니다.",
+          "description": "몹을 잡을 때 약탈 효과가 1레벨 추가됩니다. 몹에게서 얻는 경험치도 50% 늘어납니다.",
           "effects": [
             {
               "type": "always_looting",
@@ -522,7 +522,7 @@
         },
         {
           "count": 3,
-          "description": "약탈이 IV로 오릅니다. 팀원이 적대적인 몹을 처치하면 10% 확률로 다이아몬드 1개가 나옵니다.",
+          "description": "약탈 보너스가 4레벨로 오릅니다. 적대 몹 처치 시 10% 확률로 다이아몬드 1개가 나옵니다.",
           "effects": [
             {
               "type": "always_looting",
@@ -541,7 +541,7 @@
       "tiers": [
         {
           "count": 2,
-          "description": "팀 최대 체력이 6 늘어납니다.",
+          "description": "팀 최대 체력이 하트 3개 늘어납니다.",
           "effects": [
             {
               "type": "max_health_bonus",
@@ -551,7 +551,7 @@
         },
         {
           "count": 3,
-          "description": "잃은 체력 1당 허기 +0.4(소수 이월, 회당 최대 20). 팀 최대 체력 추가 +2.",
+          "description": "팀 최대 체력이 하트 1개 늘고 잃은 하트 5개당 팀 허기 2칸이 찹니다(누적, 최대 10칸씩).",
           "effects": [
             {
               "type": "hunger_on_damage",
@@ -570,7 +570,7 @@
       "tiers": [
         {
           "count": 2,
-          "description": "팀원 위치가 바뀐 뒤 10초간 신속·재생 II·흡수 II·저항 II 를 얻습니다.",
+          "description": "위치 교환 후 10초간 신속 I, 재생 II, 흡수 II(노란 하트 4개), 저항 II를 얻습니다.",
           "effects": [
             {
               "type": "on_swap",
@@ -625,7 +625,7 @@
       "tiers": [
         {
           "count": 2,
-          "description": "음식을 먹을 때마다 체력이 4 회복됩니다.",
+          "description": "팀원이 음식을 먹을 때마다 팀 체력이 하트 2개만큼 회복됩니다.",
           "effects": [
             {
               "type": "food_heal",
@@ -635,7 +635,7 @@
         },
         {
           "count": 3,
-          "description": "흡혈로 되돌리는 양이 30% 늘어납니다.",
+          "description": "흡혈 효과가 있으면 흡혈로 회복하는 팀 체력이 30% 늘어납니다.",
           "effects": [
             {
               "type": "lifesteal_efficiency",
@@ -662,7 +662,7 @@
         },
         {
           "count": 3,
-          "description": "근접 주 대상 몹에 60% 확률로 감산 전 피해의 절반을 한 번 더 줍니다.",
+          "description": "근접 공격한 몹을 60% 확률로 절반 위력으로 한 번 더 칩니다. 방어는 따로 적용됩니다.",
           "effects": [
             {
               "type": "follow_up_strike",
@@ -678,12 +678,12 @@
       "tiers": [
         {
           "count": 3,
-          "description": "가호 증강의 효과가 강화됩니다.",
+          "description": "각 팀원이 보유한 가호의 효과가 그 팀원에게만 더 강하게 적용됩니다.",
           "effects": []
         },
         {
           "count": 4,
-          "description": "강화가 사라지는 대신, 가호 증강의 효과를 팀원 전원이 받습니다.",
+          "description": "3단계 강화가 끝나고 팀원 모두가 각 가호의 기본 효과를 받습니다.",
           "effects": []
         }
       ]
@@ -693,7 +693,7 @@
       "tiers": [
         {
           "count": 3,
-          "description": "결속 증강의 거리가 3배로 늘어납니다.",
+          "description": "결속 효과가 발동하는 팀원 간 거리가 3배로 늘어납니다.",
           "effects": [
             {
               "type": "proximity_range",

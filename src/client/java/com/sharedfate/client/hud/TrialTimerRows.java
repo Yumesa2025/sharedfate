@@ -248,10 +248,10 @@ public final class TrialTimerRows {
 	}
 
 	/**
-	 * 패널 머리줄 오른쪽 작은 글. 일반 전투는 줄 수, 최후의 저항은 「지금 체력 N%」.
+	 * 패널 머리줄 오른쪽 작은 글. 일반 전투는 줄 수, 최후의 저항은 「드래곤 체력 N%」.
 	 *
 	 * <p>체력은 <b>올림</b>이다. 오브젝트 파도 줄이 「체력 25%」라고 적는데, 내리면 25.4% 에서 이미
-	 * 「지금 체력 25%」가 떠 문턱을 넘은 것처럼 읽힌다. 올리면 25% 가 뜨는 때가 곧 문턱이다.
+	 * 「드래곤 체력 25%」가 떠 문턱을 넘은 것처럼 읽힌다. 올리면 25% 가 뜨는 때가 곧 문턱이다.
 	 *
 	 * @param healthRatio 드래곤 체력 비율(0~1). 모르면 {@code NaN} — 그때 최후의 저항은 빈 글자
 	 */
@@ -263,7 +263,7 @@ public final class TrialTimerRows {
 			return "";
 		}
 		int percent = (int) Math.ceil(clamp01(healthRatio) * 100.0F - 1.0E-4F);
-		return "지금 체력 " + percent + "%";
+		return "드래곤 체력 " + percent + "%";
 	}
 
 	/**

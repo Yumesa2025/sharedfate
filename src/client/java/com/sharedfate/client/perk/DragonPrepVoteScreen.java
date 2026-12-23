@@ -304,7 +304,7 @@ public class DragonPrepVoteScreen extends Screen {
 					: votable()
 							? Component.literal("카드를 눌러 표를 던지십시오. 정해지기 전까지 바꿀 수 있습니다")
 							: Component.literal("관전 중이라 표를 던질 수 없습니다");
-			case ROULETTE -> Component.literal("표가 같습니다 — 룰렛으로 정합니다");
+			case ROULETTE -> Component.literal("동점입니다. 룰렛으로 정합니다.");
 			case RESULT -> Component.literal(state.byRoulette()
 					? "룰렛으로 정해졌습니다" : "팀 투표로 정해졌습니다");
 		};
@@ -318,7 +318,7 @@ public class DragonPrepVoteScreen extends Screen {
 			text = String.valueOf(remainingSeconds());
 			color = state.shortened() || remainingSeconds() <= TICK_SOUND_SECONDS ? 0xFFFFD24A : ACCENT;
 		} else if (stage == DragonPrepVote.Stage.RESULT) {
-			text = remainingSeconds() + "초 뒤 다시 시작합니다";
+			text = remainingSeconds() + "초 뒤 게임이 재개됩니다";
 			color = TEXT_SUB;
 		} else {
 			return;

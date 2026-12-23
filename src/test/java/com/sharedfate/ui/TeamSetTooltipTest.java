@@ -80,7 +80,7 @@ class TeamSetTooltipTest {
 		List<PerkSetTooltipLines.Row> rows =
 				PerkSetTooltipLines.build(body(), "채굴", PerkSetTooltip.MAX_ROWS, PALETTE);
 
-		assertEquals("2:  광물에서 나오는 경험치가 50% 늘어납니다", rows.get(1).text());
+		assertEquals("2개 이상 — 광물에서 나오는 경험치가 50% 늘어납니다", rows.get(1).text());
 		assertEquals(TIER_ACTIVE, rows.get(1).color());
 		assertEquals(TIER_IDLE, rows.get(2).color());
 		assertEquals(TIER_IDLE, rows.get(3).color());
@@ -97,9 +97,9 @@ class TeamSetTooltipTest {
 		List<PerkSetTooltipLines.Row> rows =
 				PerkSetTooltipLines.build(body, "채굴", PerkSetTooltip.MAX_ROWS, PALETTE);
 
-		assertTrue(rows.get(1).text().startsWith("2:"));
-		assertTrue(rows.get(2).text().startsWith("3:"));
-		assertTrue(rows.get(3).text().startsWith("4:"));
+		assertTrue(rows.get(1).text().startsWith("2개 이상 — "));
+		assertTrue(rows.get(2).text().startsWith("3개 이상 — "));
+		assertTrue(rows.get(3).text().startsWith("4개 이상 — "));
 	}
 
 	@Test
@@ -108,7 +108,7 @@ class TeamSetTooltipTest {
 				PerkSetTooltipLines.build(body(), "채굴", PerkSetTooltip.MAX_ROWS, PALETTE);
 
 		assertTrue(rows.get(4).blank());
-		assertEquals("채굴 — 아직 없는 것", rows.get(5).text());
+		assertEquals("채굴 — 아직 모으지 않은 증강", rows.get(5).text());
 		assertEquals(MISSING_HEADER, rows.get(5).color());
 	}
 

@@ -1050,7 +1050,7 @@ public class TeamScreen extends Screen {
 		// 기본값이 끔이라 「켜 준 적이 있는가」를 게임 안에서 확인할 자리가 필요하다. 엔드에
 		// 가서 카드가 안 뜨는 것을 보고 여기를 열면 원인이 바로 읽혀야 한다.
 		graphics.text(this.font, "드래곤 시련 " + (ClientTeamState.dragonTrialsEnabled()
-						? "켜짐" : "꺼짐 (바닐라 엔더 드래곤전)"),
+						? "켜짐" : "꺼짐 (기본 엔더 드래곤전)"),
 				left, y, TEXT_MAIN);
 
 		y += ROW_HEIGHT + 6;

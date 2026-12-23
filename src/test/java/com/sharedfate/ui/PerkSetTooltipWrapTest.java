@@ -29,20 +29,20 @@ class PerkSetTooltipWrapTest {
 
 	@Test
 	void 짧은_줄은_그대로다() {
-		assertEquals(List.of("2:  공격 속도가 35% 빨라집니다."),
-				PerkSetTooltipLines.wrap("2:  공격 속도가 35% 빨라집니다.", FakeFont::width, 240));
+		assertEquals(List.of("2개 이상 — 공격 속도가 35% 빨라집니다."),
+				PerkSetTooltipLines.wrap("2개 이상 — 공격 속도가 35% 빨라집니다.", FakeFont::width, 240));
 	}
 
 	@Test
 	void 자가_없으면_접지_않는다() {
-		String text = "3:  아주 긴 설명이 여기에 들어갑니다 아주 긴 설명이 여기에 들어갑니다";
+		String text = "3개 이상 — 아주 긴 설명이 여기에 들어갑니다 아주 긴 설명이 여기에 들어갑니다";
 		assertEquals(List.of(text), PerkSetTooltipLines.wrap(text, null, 50));
 		assertEquals(List.of(text), PerkSetTooltipLines.wrap(text, FakeFont::width, 0));
 	}
 
 	@Test
 	void 긴_줄은_폭_안으로_접고_글자를_잃지_않는다() {
-		String text = "4:  광물을 캘 때 증강 「광부의 직감」처럼 근처의 광물이 함께 캐지고, "
+		String text = "4개 이상 — 광물을 캘 때 증강 「광부의 직감」처럼 근처의 광물이 함께 캐지고, "
 				+ "채굴 속도가 크게 빨라집니다.";
 		List<String> lines = PerkSetTooltipLines.wrap(text, FakeFont::width, 120);
 
@@ -54,16 +54,17 @@ class PerkSetTooltipWrapTest {
 	}
 
 	@Test
-	void 둘째_줄부터는_단계_번호만큼_들여_쓴다() {
+	void 둘째_줄부터는_개수_조건만큼_들여_쓴다() {
 		List<String> lines = PerkSetTooltipLines.wrap(
-				"3:  공격 속도가 30% 더 빨라지고, 지금과 앞으로 얻는 증강의 공격력 감소가 모두 사라집니다.",
+				"3개 이상 — 공격 속도가 30% 더 빨라지고, 지금과 앞으로 얻는 증강의 공격력 감소가 모두 사라집니다.",
 				FakeFont::width, 240);
 
 		assertEquals(2, lines.size());
-		assertTrue(lines.get(0).startsWith("3:  공격"));
-		// "3:  " 는 6 + 6 + 4 + 4 = 20 픽셀이다(FakeFont 는 콜론도 6 으로 잰다). 공백 다섯 칸.
-		assertTrue(lines.get(1).startsWith("     ") && !lines.get(1).startsWith("      "),
-				"들여 쓴 폭이 번호 폭과 다르다: [" + lines.get(1) + "]");
+		assertTrue(lines.get(0).startsWith("3개 이상 — 공격"));
+		int prefixWidth = FakeFont.width("3개 이상 — ");
+		String indent = " ".repeat(Math.ceilDiv(prefixWidth, FakeFont.width(" ")));
+		assertTrue(lines.get(1).startsWith(indent) && !lines.get(1).startsWith(indent + " "),
+				"들여 쓴 폭이 조건 폭과 다르다: [" + lines.get(1) + "]");
 	}
 
 	@Test
