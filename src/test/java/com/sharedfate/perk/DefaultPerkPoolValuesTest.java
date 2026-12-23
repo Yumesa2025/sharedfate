@@ -530,7 +530,7 @@ class DefaultPerkPoolValuesTest {
 		assertEquals(List.of(PerkSetType.POWER), perk.setTypes());
 		assertAttribute(attributeEffect(perk, "minecraft:attack_damage"), "minecraft:attack_damage",
 				AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL, 1.0);
-		assertTrue(perk.description().startsWith("공격력이 2배가 되고 최대 체력이 10 증가합니다."));
+		assertTrue(perk.description().startsWith("공격력이 2배가 되고 팀 최대 체력이 하트 5개 늘어납니다."));
 		assertTrue(perk.effects().stream().anyMatch(e -> e instanceof com.sharedfate.perk.effect.EquipBanEffect),
 				"머리·가슴 금지는 그대로다");
 	}
@@ -542,7 +542,7 @@ class DefaultPerkPoolValuesTest {
 
 		assertEquals(3.0, weapon.multiplier(), 1.0e-9);
 		assertTrue(perk.effects().contains(ToolCraftEffect.SHOVEL_SWORD_ENCHANTING));
-		assertEquals("삽의 공격력이 3배가 되고, 삽에 검 마법부여가 붙습니다.", perk.description());
+		assertEquals("삽의 공격력이 3배가 됩니다. 삽에는 검에 붙일 수 있는 마법만 부여할 수 있습니다.", perk.description());
 	}
 
 	@Test
