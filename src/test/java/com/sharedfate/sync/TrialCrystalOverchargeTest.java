@@ -134,15 +134,15 @@ class TrialCrystalOverchargeTest {
 				TrialCrystalOvercharge.SECOND_TICKS);
 		// 발 간격은 SECOND_TICKS 틱이다. 20 은 게임의 「1초 = 20틱」이다.
 		int gapSeconds = TrialCrystalOvercharge.SECOND_TICKS / 20;
-		float damage = TrialCrystalOvercharge.orbDamage(risk);
-		String perShot = damage == Math.rint(damage) ? String.valueOf((int) damage)
-				: String.valueOf(damage);
 
 		assertTrue(text.contains(fuseSeconds + "초 안에"), "도화선 시간이 빠졌다: " + text);
 		assertTrue(text.contains("한 명"), "노리는 사람이 한 명이라는 것이 빠졌다: " + text);
 		assertTrue(text.contains(gapSeconds + "초마다"), "발 간격이 빠졌다: " + text);
 		assertTrue(text.contains(shots + "발"), "발수가 빠졌다: " + text);
-		assertTrue(text.contains("한 발에 " + perShot + "씩"), "발당 피해가 빠졌다: " + text);
+		String withoutTimingAndShots = text.replace(fuseSeconds + "초 안에", "")
+				.replace(gapSeconds + "초마다", "").replace(shots + "발", "");
+		assertFalse(withoutTimingAndShots.chars().anyMatch(Character::isDigit) || text.contains("하트"),
+				"발당 피해 수치가 적혀 있다: " + text);
 		assertTrue(text.contains("숨으면 막힙니다"), "대응(숨기)이 빠졌다: " + text);
 		assertFalse(text.contains("빔"), "빔은 2026-10-01 에 걷었다: " + text);
 		assertFalse(text.contains("초당"), "초당 피해가 아니라 발당 피해다: " + text);

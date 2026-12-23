@@ -155,9 +155,9 @@ public final class TrialCatalog {
 		 *
 		 * <p>자기가 조준하고 자기가 터뜨린 것이라 원인을 물을 필요가 없다. 곧바로 연다.
 		 */
-		FIRST_CRYSTAL("첫 크리스탈", DELAY_NONE, Reveal.ROULETTE),
+		FIRST_CRYSTAL("첫 크리스탈 파괴", DELAY_NONE, Reveal.ROULETTE),
 		/** 엔드 크리스탈이 모두 깨졌을 때. 첫 크리스탈과 같은 이유로 곧바로 연다. */
-		ALL_CRYSTALS("크리스탈 전멸", DELAY_NONE, Reveal.ROULETTE),
+		ALL_CRYSTALS("크리스탈 전부 파괴", DELAY_NONE, Reveal.ROULETTE),
 		/**
 		 * 드래곤 체력이 80% 아래로 처음 내려갔을 때.
 		 *
@@ -179,7 +179,7 @@ public final class TrialCatalog {
 		 * <b>사람이 그 사실을 알고 고른 것이므로 되돌리지 말 것.</b>
 		 */
 		HEALTH_80("체력 80%", DELAY_NONE, Reveal.SILENT),
-		HEALTH_50("체력 50%", DELAY_NONE, Reveal.ROULETTE),
+		HEALTH_50("드래곤 체력 50%", DELAY_NONE, Reveal.ROULETTE),
 		/**
 		 * 드래곤 체력이 30% 아래로 처음 내려갔을 때 — <b>최후의 저항.</b>
 		 *
@@ -645,7 +645,7 @@ public final class TrialCatalog {
 	 */
 	private static final List<Trial> TRIALS = List.of(
 			new Trial("sharedfate:ground_strike", "자리 폭격",
-					"12초마다 한 사람이 2초 전에 있던 자리가 터집니다. 맞으면 하늘로 떠오릅니다.",
+					"12초마다 무작위 팀원 한 명이 2초 전에 있던 자리가 폭발합니다. 바닥 표시를 피하세요. 맞으면 피해를 받고 공중으로 튕겨 오릅니다.",
 					POOL_ENTRY,
 					// 18 은 맨몸 날값으로 잡은 천장이었다. 실제로 완전무장하고 맞아 보니
 					// 「안 아프다」였다 — 다이아 풀셋 + 보호 IV 를 지나면 18 이 2.5 로 들어와
@@ -682,7 +682,7 @@ public final class TrialCatalog {
 					new Risk.DelayedStrike(Risk.Aim.TRAIL, Risk.Impact.EXPLOSION,
 							240, 40, 35.0F, 2.6, 4.0, 1)),
 			new Trial("sharedfate:pillar_fireball", "기둥 화염구",
-					"10초마다 가장 가까운 흑요석 기둥에서 불덩이가 날아옵니다. 2초 동안 궤적이 보입니다.",
+					"10초마다 팀원 한 명을 노리고 그 사람과 가장 가까운 흑요석 기둥에서 화염구가 날아옵니다. 맞으면 피해를 받으니 2초 안에 바닥 표시에서 벗어나세요.",
 					POOL_ENTRY,
 					// 실제로 맞아 보고 정한 값이다. 궤적 100틱(5초)은 「걸어서 비키면 되는」 속도라
 					// 위협이 아니었고 피해 6 은 「아예 안 아픈」 값이었다. 궤적을 40틱으로 줄여
@@ -700,7 +700,7 @@ public final class TrialCatalog {
 					// 길다. 여기를 30 아래로 내리면 예고가 사후 통보가 된다.
 					new Risk.TracedProjectile(200, 40, 23.0F, 4.35, 1)),
 			new Trial("sharedfate:lightning_storm", "낙뢰",
-					"10초마다 아레나 열 곳에 번개가 떨어집니다. 떨어지기 전에 자리가 보입니다.",
+					"10초마다 전장 곳곳에 번개가 떨어집니다. 맞으면 피해를 받습니다. 바닥에 나타나는 노란 고리를 피하세요. 한 번에 최대 열 곳입니다.",
 					POOL_ALL_CRYSTALS,
 					// 실제로 맞아 보고 정한 값이다. 두 곳은 「비켜야 할 이유」가 거의 없었고 피해 5 는
 					// 약했다. 열 곳으로 늘리고 피해를 12 로 올렸는데, 그러고도 「아직 안 아픈 정도」라
@@ -729,11 +729,11 @@ public final class TrialCatalog {
 					new Risk.DelayedStrike(Risk.Aim.RANDOM_SPOT, Risk.Impact.LIGHTNING,
 							200, 0, 35.0F, 3.0, 0.0, 10)),
 			new Trial("sharedfate:crystal_ward", "크리스탈 보호막",
-					"남은 크리스탈이 화살에 맞지 않습니다. 올라가서 깨야 합니다.",
+					"남은 크리스탈은 화살 등 투사체로는 깰 수 없습니다. 기둥에 올라가 직접 공격하세요.",
 					POOL_FIRST_CRYSTAL,
 					new Risk.CrystalGuard(true, false, false)),
 			new Trial("sharedfate:iron_cage", "다시 선 쇠창살",
-					"남은 크리스탈 중 다섯 개에 쇠창살이 생깁니다. 없던 탑에도 생기고, 부수면 다시 생기지 않습니다.",
+					"남은 크리스탈 최대 다섯 개에 쇠창살이 한 번 생깁니다. 쇠창살이 없는 기둥부터 생기며, 부수면 다시 생기지 않습니다.",
 					POOL_FIRST_CRYSTAL,
 					// ⚠⚠ 이 카드는 효과가 하나뿐이다. 빠뜨린 것이 아니라 사람이 알고 고른
 					// 것이다 — 세 걸음을 밟았다.
@@ -761,7 +761,7 @@ public final class TrialCatalog {
 					// 아니라 설계였다(옛 CAGE_REPAIR_INTERVAL) — TrialCrystalGuard 클래스 설명.
 					new Risk.CrystalGuard(false, true, false)),
 			new Trial("sharedfate:dragon_mark", "표적",
-					"크리스탈을 깬 사람이 10초 동안 표적이 되고 드래곤이 구체를 5발 날립니다. 그다음 20초는 쉽니다.",
+					"드래곤은 마지막으로 크리스탈을 깬 팀원을 우선 노립니다. 대상이 없으면 무작위로 고릅니다. 10초간 구체 5발을 쏘고 20초 쉰 뒤 다시 표적을 고릅니다.",
 					POOL_FIRST_CRYSTAL,
 					// 10초 표적 · 20초 휴식 · 5발 · 발당 6. 다 맞으면 30 이라 팀 체력 20 을 넘지만
 					// 발 사이가 2초씩 벌어져 있고 착탄 자리가 발사 시점에 얼어붙으므로, 전부 맞는
@@ -779,7 +779,7 @@ public final class TrialCatalog {
 					// 이 카드를 다시 잡을 때 사람이 그것을 보고 정해야 한다.
 					new Risk.DragonFocus(Risk.Focus.CRYSTAL_BREAKER, 200, 400, 5, 6.0F)),
 			new Trial("sharedfate:crystal_revival", "부활",
-					"부서진 크리스탈 중 다섯 개가 무작위로 되살아납니다.",
+					"빈 기둥을 무작위로 골라 크리스탈을 최대 다섯 개 되살립니다. 처음 5초 동안은 깰 수 없습니다.",
 					POOL_HEALTH_50,
 					// 2026-10-18 — 사람이 「중앙 상공에서 지켜본다」를 걷고 「모든」을 「5개」로
 					// 줄였다(「이것도 5개만 부활하게. 모든이 아니라」). 다섯은 부서진 자리 중
@@ -787,22 +787,22 @@ public final class TrialCatalog {
 					// 110 과 달라야 실행기의 열쇠가 안 겹친다(TrialEntrance.REVIVE_SHOW_TICKS).
 					new Risk.CrystalRevive(5, 100, 0.0F)),
 			new Trial("sharedfate:ender_pulse", "엔더 파동",
-					"20초마다 중앙에서 바닥 고리가 퍼집니다. 지나갈 때 땅을 딛고 있으면 바깥으로 밀려나고 잠시 묶입니다.",
+					"20초마다 중앙에서 바닥을 따라 고리가 퍼집니다. 고리가 지나갈 때 점프하세요. 땅을 딛고 있으면 바깥으로 밀려나고 3초간 이동 속도가 느려집니다.",
 					POOL_ENTRY,
 					new Risk.EnderPulse(400, 80, 42.0, 60)),
 			new Trial("sharedfate:hotbar_lock", "굳는 손",
-					"1분마다 팀원 모두의 핫바 같은 두 칸이 굳습니다. 굳은 칸의 물건은 휘두를 수도 쓸 수도 없습니다.",
+					"팀원 모두의 핫바에서 같은 두 칸이 잠깁니다. 잠긴 칸으로는 공격하거나 아이템을 쓸 수 없습니다. 1분마다 잠기는 칸이 바뀝니다.",
 					POOL_ENTRY,
 					// 2026-11-04 사람 지시 — 30초(600) → 1분(1200), 사람마다 다르던 칸을 팀 전원 같은 칸으로.
 					new Risk.HotbarLock(1200, 2)),
-			new Trial("sharedfate:crystal_link", "연결된 수정",
-					"크리스탈을 부수면 가장 가까운 다른 크리스탈이 30초 동안 보호막을 두릅니다. 그동안은 어떤 피해도 통하지 않습니다.",
+			new Trial("sharedfate:crystal_link", "연결된 크리스탈",
+					"하나를 깨면 그 자리에서 가장 가까운 크리스탈이 30초간 피해를 받지 않습니다. 보호막이 다른 크리스탈로 옮겨 가면 이전 보호막은 사라집니다.",
 					POOL_FIRST_CRYSTAL,
 					// 8초로 냈더니 순서를 바꿀 만큼의 시간이 아니었다. 30초면 다른 기둥에
 					// 갔다 오는 시간이라, 이 카드가 말하는 「순서를 다시 짜라」가 성립한다.
 					new Risk.CrystalLink(600)),
 			new Trial("sharedfate:crystal_overcharge", "수정 과충전",
-					"크리스탈 하나가 달아오르고, 15초 안에 부수지 못하면 한 명에게 1초마다 보라색 화염구를 10발 던집니다. 한 발에 6씩 피해를 받고 블록 뒤에 숨으면 막힙니다.",
+					"크리스탈 하나가 달아오르고, 15초 안에 부수지 못하면 한 명에게 1초마다 보라색 화염구를 10발 던집니다. 맞으면 피해를 받고, 블록 뒤에 숨으면 막힙니다.",
 					POOL_FIRST_CRYSTAL,
 					// 초당 1 로 냈더니 「딜이 너무 낮다」 — 다 맞아도 10 이라 크리스탈을
 					// 우선할 이유가 안 됐다. 세 배로 올렸다(3). 2026-10-01 에 빔이 구체 열 발로
@@ -822,7 +822,7 @@ public final class TrialCatalog {
 					// 열이고 발당 피해가 이 칸을 그대로 쓰므로 worstCaseTickDamage 의 「6 × 1」이 참이다.
 					new Risk.CrystalOvercharge(300, 200, 400, 6.0F)),
 			new Trial("sharedfate:ender_storm", "엔더폭풍",
-					"가장자리에서 중앙으로 소용돌이 둘이 밀려옵니다. 닿으면 아프고 바깥으로 계속 밀려납니다.",
+					"가장자리에서 중앙으로 소용돌이 두 개가 밀려옵니다. 소용돌이 안에 있으면 계속 피해를 받고 바깥으로 밀려납니다.",
 					POOL_ALL_CRYSTALS,
 					// 배율 1.0 으로 안쪽으로 밀었더니 「한 번 밀쳐지면 끝」이었다 — 폭풍이 오는
 					// 방향으로 떠밀려 들어가니 다음 틱에는 이미 폭풍 뒤였다. 세 배로 올리고
@@ -830,11 +830,11 @@ public final class TrialCatalog {
 					// 섬 밖으로 나가지 않게 하는 것은 이제 실행기의 천장 하나뿐이다.
 					new Risk.EnderStorm(2, 2.0, 2.0F, 3.0, 500)),
 			new Trial("sharedfate:dry_world", "메마른 세계",
-					"엔드의 물과 용암이 증발하고, 그 뒤로는 물·용암·서리눈을 놓을 수 없습니다.",
+					"전장 주변의 물과 용암이 증발합니다. 팀원의 소지품과 엔더 상자에 있는 물·용암·가루눈 양동이도 비워집니다. 전투 중 엔드에서는 이 셋을 놓을 수 없습니다.",
 					POOL_ALL_CRYSTALS,
 					new Risk.DryWorld()),
 			new Trial("sharedfate:night_host", "밤의 군세",
-					"주위 20블록 밖에 엔더맨 다섯 마리가 나타나 20초 동안 쳐다보지 않아도 달려옵니다. 20초가 지나면 사라집니다.",
+					"팀원들로부터 20블록 밖에 엔더맨이 최대 다섯 마리 나타납니다. 눈을 마주치지 않아도 달려들며 20초 뒤 사라집니다.",
 					POOL_HEALTH_50,
 					// 「엔드의 엔더맨 전부」로 냈더니 실제로 해 보고 「너무 빡세다」가 나왔다 —
 					// 엔드는 엔더맨이 끝없이 깔린 곳이라 「전부」가 사실상 무한이었고, 한 번에
@@ -846,7 +846,7 @@ public final class TrialCatalog {
 					// (사람 결정 — 드롭·경험치 없이). 값 셋은 그대로다.
 					new Risk.NightHost(400, 20.0, 5)),
 			new Trial("sharedfate:end_rain", "종말의 비",
-					"30초 동안 아레나 곳곳에 표시가 떴다가 떨어집니다. 표시된 자리에 서 있으면 크게 다칩니다.",
+					"30초 동안 전장 곳곳에 구체가 떨어져 폭발합니다. 표시된 자리에 있으면 피해를 받으니 바닥 표시가 뜨면 바로 벗어나세요.",
 					POOL_HEALTH_50,
 					// 한 볼리 10~15곳으로 냈더니 실제로 해 보고 「종말의 비를 생성이 지금의
 					// 3배여도 괜찮을 것 같다」가 나와 세 배인 30~45곳으로 올렸다. 그것도
@@ -887,7 +887,7 @@ public final class TrialCatalog {
 					//    클래스 설명에 있다.
 					new Risk.EndRain(600, 40, 60, 60, 90, 30, 23.0F, 2.5)),
 			new Trial("sharedfate:landing_shock", "착지 충격",
-					"드래곤이 착지할 때마다 중앙에서 충격이 2초 간격으로 세 번 퍼집니다. 땅을 딛고 있으면 맞고 멀리 밀려납니다.",
+					"드래곤이 착지하면 중앙에서 충격파가 2초 간격으로 세 번 퍼집니다. 충격파가 지나갈 때 땅을 딛고 있으면 피해를 받고 멀리 밀려납니다.",
 					POOL_HEALTH_80,
 					// 반경 15 · 넉백 8 · 고리 하나로 냈더니 실제로 해 보고 「파란고리가 총 3번
 					// 생기고 2초간격으로, 넉백도 지금보다 2배는 줘도 좋을 것 같고 범위도 지금의

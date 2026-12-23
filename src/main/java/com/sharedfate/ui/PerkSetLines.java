@@ -18,10 +18,8 @@ import java.util.List;
  * 쓰면 켜진 세트가 목록 한가운데 끼어 눈에 띄지 않는다.
  *
  * <h2>분모는 있는 단계만 가리킨다</h2>
- * <p>「방어 4/3」처럼 <b>분자가 분모보다 클 수 있다.</b> 방어는 단계가 2·3 둘뿐이라 넷째를
- * 모아도 켜질 것이 없고, 그때 분모에 가진 개수를 놓으면 「방어 4/4」가 되어 <b>있지도 않은
- * 4 단계</b>를 가리킨다. 툴팁을 열면 2·3 두 줄뿐이라 화면끼리 어긋난다. 자세한 규칙은
- * {@link Entry#goal()} 에 있다.
+ * <p>마지막 단계보다 더 모으면 「방어 4개 (최대 단계)」처럼 보유 개수를 표시한다.
+ * 마지막 단계와 개수가 같으면 「방어 3/3」처럼 진행도를 유지한다.
  *
  * <h2>「보급」 줄에만 시계가 붙는다</h2>
  * <p>「◆ 보급 4/4 04:12」처럼 다음 보급까지 남은 시간을 <b>진행도 뒤</b>에 적는다. <b>어느 유형에
@@ -128,9 +126,7 @@ public final class PerkSetLines {
 		 *
 		 * <ul>
 		 *   <li>다음 단계가 있으면 그 개수 — 「채굴 3/4」</li>
-		 *   <li>다 켰으면 <b>가장 높은 단계</b>({@link #activeTier()}) — 방어는 2·3 뿐이라 넷을
-		 *       모으면 「방어 4/3」이다. 분자가 분모보다 큰 것이 그대로 <b>더 모았지만 더 켤 것은
-		 *       없다</b>는 뜻이 된다. 마지막 단계에 꼭 맞게 모았을 때는 예전과 같은 「채굴 3/3」이다</li>
+		 *   <li>다 켰으면 가장 높은 단계({@link #activeTier()}). 이보다 더 모으면 개수와 최대 단계 표시만 쓴다.</li>
 		 *   <li>둘 다 0 이면 0 — 단계가 하나도 정의되지 않은 유형에서 임계값까지 채운 자리다.
 		 *       가리킬 숫자가 없으므로 {@link PerkSetLines#label(Entry, String)} 이 분수를 뺀다</li>
 		 * </ul>
@@ -174,11 +170,20 @@ public final class PerkSetLines {
 		return line(entry, timer).text();
 	}
 
+	static String progressText(int owned, int nextThreshold, int goal) {
+		if (goal <= 0) {
+			return Integer.toString(owned);
+		}
+		if (nextThreshold == 0 && owned > goal) {
+			return owned + "개 (최대 단계)";
+		}
+		return owned + "/" + goal;
+	}
+
 	private static Line line(Entry entry, String timer) {
 		String clock = timer == null || timer.isEmpty() ? "" : " " + timer;
 		int goal = entry.goal();
-		// 가리킬 단계가 없으면 분수를 안 적는다. 없는 숫자를 지어내느니 개수만 적는 것이 낫다.
-		String progress = goal > 0 ? entry.owned() + "/" + goal : Integer.toString(entry.owned());
+		String progress = progressText(entry.owned(), entry.nextThreshold(), goal);
 		String prefix = (entry.active() ? ACTIVE_MARK : PROGRESS_MARK) + " " + entry.displayName() + " ";
 		// 다음 단계가 없을 때만 지금 켜진 단계가 그 세트의 최종 목표다.
 		boolean maximum = entry.nextThreshold() == 0 && entry.active() && entry.owned() >= goal;

@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 세트 줄에 마우스를 올렸을 때 뜨는 「아직 없는 것」 목록의 계산.
+ * 세트 줄에 마우스를 올렸을 때 뜨는 「아직 모으지 않은 증강」 목록의 계산.
  *
  * <p>채굴에는 증강이 <b>열 개</b> 있다. 하나도 안 가진 채로 마우스를 올리면 툴팁이 열 줄이
  * 되어 팀 화면의 절반을 덮고, GUI 배율이 큰 화면에서는 아래가 잘려 <b>무엇이 잘렸는지조차</b>
@@ -104,12 +104,12 @@ public final class PerkSetTooltip {
 	/**
 	 * 툴팁 첫 줄.
 	 *
-	 * <p>전부 모았을 때는 「아직 없는 것」이 거짓말이 된다. 그래서 남은 것이 없으면 다른 말을
+	 * <p>전부 모았을 때는 「아직 모으지 않은 증강」이 거짓말이 된다. 그래서 남은 것이 없으면 다른 말을
 	 * 한다 — 그 유형은 더 집을 것이 없다는 뜻이고, 그것도 알아야 할 정보다.
 	 */
 	public static String header(String displayName, int missingCount) {
 		String name = displayName == null ? "" : displayName;
-		return missingCount <= 0 ? name + " — 전부 모았습니다" : name + " — 아직 없는 것";
+		return missingCount <= 0 ? name + " — 전부 모았습니다" : name + " — 아직 모으지 않은 증강";
 	}
 
 	// ------------------------------------------------------------------ 단계 설명
@@ -164,9 +164,7 @@ public final class PerkSetTooltip {
 	/**
 	 * 「채굴 2/3」 같은 진행도 줄.
 	 *
-	 * <p><b>분모는 실제로 있는 단계만 가리킨다.</b> 더 열 것이 없으면 <b>최고 단계</b>를 적어
-	 * 「채굴 10/4」가 된다. 가진 개수를 분모로 삼으면 「채굴 10/10」이 되어 10단계가 있는 것처럼
-	 * 읽히는데, 바로 아래에 그리는 단계 줄에는 2·3·4 밖에 없어 눈앞에서 어긋난다.
+	 * <p>마지막 단계보다 더 모으면 세트 판과 같이 「채굴 10개 (최대 단계)」로 표시한다.
 	 *
 	 * <p>단계가 하나도 없는 유형에서는 지어낼 숫자가 없으므로 분수를 아예 적지 않는다.
 	 *
@@ -176,7 +174,7 @@ public final class PerkSetTooltip {
 			List<TierEntry> tiers) {
 		String name = displayName == null ? "" : displayName;
 		int goal = nextThreshold > 0 ? nextThreshold : highestCount(tiers);
-		return goal > 0 ? name + " " + owned + "/" + goal : name + " " + owned;
+		return name + " " + PerkSetLines.progressText(owned, nextThreshold, goal);
 	}
 
 	/** 단계들 중 가장 큰 {@code count}. 하나도 없으면 0. */
@@ -195,7 +193,7 @@ public final class PerkSetTooltip {
 	/**
 	 * 툴팁 본문을 한 번에 만든다. 화면은 이것을 받아 그리기만 하면 된다.
 	 *
-	 * @param maxRows 「아직 없는 것」을 몇 줄까지 적을지. 단계 줄은 자르지 않는다 —
+	 * @param maxRows 「아직 모으지 않은 증강」을 몇 줄까지 적을지. 단계 줄은 자르지 않는다 —
 	 *                넷을 넘는 유형이 없고, 단계는 이 툴팁의 본론이라 접으면 뜻이 없다
 	 */
 	public static Body describe(String typeId, String displayName, int owned, int nextThreshold,

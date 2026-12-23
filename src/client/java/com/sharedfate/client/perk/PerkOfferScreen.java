@@ -72,7 +72,7 @@ import java.util.Optional;
  *
  * <h2>화면 왼쪽의 세트 판</h2>
  * <p>고르는 동안 <b>내가 무슨 세트를 모으고 있는지</b>가 보여야 판단이 된다. 그래서 왼쪽에
- * 「지금 켜진 세트」를 세로로 세운다. 자리는 {@link PerkSetPanelLayout} 이 정하는데,
+ * 「세트 진행도」를 세로로 세운다. 자리는 {@link PerkSetPanelLayout} 이 정하는데,
  * <b>카드 자리를 먼저 잡고 남은 폭만</b> 넘기므로 판이 카드를 가리는 일은 없다.
  *
  * <p>대신 카드를 놓을 때 <b>판이 쓸 폭을 먼저 뗀다</b>({@link PerkOfferCardRow}). 떼지 않고
@@ -256,7 +256,7 @@ public class PerkOfferScreen extends Screen {
 	private static final long ENTRY_STAGGER_MILLIS = 45L;
 
 	/** 왼쪽 세트 판의 머리글. */
-	private static final String PANEL_TITLE = "지금 켜진 세트";
+	private static final String PANEL_TITLE = "세트 진행도";
 	/**
 	 * 세트 판에 그릴 줄 수의 상한.
 	 *
@@ -974,7 +974,7 @@ public class PerkOfferScreen extends Screen {
 	}
 
 	/**
-	 * 화면 왼쪽의 「지금 켜진 세트」 판.
+	 * 화면 왼쪽의 「세트 진행도」 판.
 	 *
 	 * <p>여기는 {@link #extractRenderState} 안이므로 <b>배경 흐림보다 뒤에 그려진다</b> —
 	 * 판은 또렷하다. 자세한 것은 이 클래스 머리글에 적어 두었다.

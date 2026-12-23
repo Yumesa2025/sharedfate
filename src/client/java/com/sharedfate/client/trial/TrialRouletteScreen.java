@@ -376,8 +376,8 @@ public class TrialRouletteScreen extends Screen {
 		}
 		int seconds = spin.remainingSeconds(elapsedTicks);
 		return Component.literal(seconds > 0
-				? seconds + "초 뒤 계속합니다"
-				: "계속합니다");
+				? seconds + "초 뒤 전투가 재개됩니다"
+				: "전투가 재개됩니다");
 	}
 
 	/**

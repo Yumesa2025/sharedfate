@@ -18,12 +18,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class PerkSetLinesTest {
 	@Test
-	void 최고_단계부터_숫자만_프리즘색을_쓴다() {
+	void 최고_단계부터_진행도만_프리즘색을_쓴다() {
 		int normal = PerkRarityStyle.GOLD.color();
 		for (int owned : List.of(3, 4, 5)) {
 			var entry = new PerkSetLines.Entry("mining", "채굴", owned, owned < 4 ? 4 : 0, Math.min(owned, 4));
 			var line = PerkSetLines.visible(List.of(entry), 1).getFirst();
-			assertEquals(owned + "/4", line.progress());
+			assertEquals(owned > 4 ? "5개 (최대 단계)" : owned + "/4", line.progress());
 			assertEquals(owned < 4 ? normal : PerkRarityStyle.PRISM.color(), line.progressColor(normal));
 		}
 		var shortSet = new PerkSetLines.Entry("short", "짧은 세트", 3, 0, 3);
@@ -56,18 +56,14 @@ class PerkSetLinesTest {
 	}
 
 	/**
-	 * <b>단계를 전부 켠 뒤에 더 모아도 분모는 안 따라 올라간다.</b>
-	 *
-	 * <p>방어는 단계가 2·3 둘뿐이라 넷째를 모아도 켜질 것이 없다. 여기서 「방어 4/4」가 뜨면 4
-	 * 단계가 있는 것으로 읽히는데, 툴팁을 열면 2·3 두 줄뿐이라 화면끼리 어긋난다. 분자가 분모보다
-	 * 큰 것이 그대로 <b>더 모았지만 더 켤 것은 없다</b>는 뜻이다.
+	 * 마지막 단계보다 더 모으면 현재 개수와 최대 단계 표시를 함께 적는다.
 	 */
 	@Test
 	void 전부_켠_뒤_더_모아도_없는_단계를_안_가리킨다() {
 		// 방어 — 단계가 2·3 인데 넷을 모았다.
-		assertEquals("◆ 방어 4/3", PerkSetLines.label(entry("defense", "방어", 4, 0, 3)));
+		assertEquals("◆ 방어 4개 (최대 단계)", PerkSetLines.label(entry("defense", "방어", 4, 0, 3)));
 		// 채굴 — 단계가 2·3·4 인데 열을 모았다.
-		assertEquals("◆ 채굴 10/4", PerkSetLines.label(entry("mining", "채굴", 10, 0, 4)));
+		assertEquals("◆ 채굴 10개 (최대 단계)", PerkSetLines.label(entry("mining", "채굴", 10, 0, 4)));
 	}
 
 	/** 아직 오를 곳이 있으면 예전 그대로다. 이 고침이 건드리는 것은 다 켠 뒤뿐이다. */
@@ -82,13 +78,13 @@ class PerkSetLinesTest {
 	 * 단계가 하나뿐인 기동.
 	 *
 	 * <p>기동은 3 단계 하나뿐이다. 둘까지는 아무것도 안 켜진 채 3 을 가리키고, 셋에서 켜지고,
-	 * 그 뒤로는 모은 만큼 분자만 올라간다.
+	 * 그 뒤로는 개수 옆에 최대 단계라고 적는다.
 	 */
 	@Test
 	void 단계가_하나뿐인_유형도_없는_단계를_안_가리킨다() {
 		assertEquals("◇ 기동 2/3", PerkSetLines.label(entry("mobility", "기동", 2, 3, 0)));
 		assertEquals("◆ 기동 3/3", PerkSetLines.label(entry("mobility", "기동", 3, 0, 3)));
-		assertEquals("◆ 기동 5/3", PerkSetLines.label(entry("mobility", "기동", 5, 0, 3)));
+		assertEquals("◆ 기동 5개 (최대 단계)", PerkSetLines.label(entry("mobility", "기동", 5, 0, 3)));
 	}
 
 	/**
@@ -203,8 +199,7 @@ class PerkSetLinesTest {
 	/**
 	 * 다 켠 뒤에 더 모은 보급 줄도 시계와 나란히 읽힌다.
 	 *
-	 * <p>보급은 단계가 2·3·4 인데 증강은 일곱 개다. 「보급 7/4 04:00」에서 슬래시가 두 숫자
-	 * 덩어리를 갈라 준다 — 분수를 지우고 「보급 7 04:00」으로 적으면 개수와 시계가 맞붙어 읽힌다.
+	 * <p>최대 단계 표시가 보유 개수와 남은 시간을 구분해 준다.
 	 */
 	@Test
 	void 다_켠_보급_줄도_시계와_나란히_읽힌다() {
@@ -213,7 +208,7 @@ class PerkSetLinesTest {
 		List<PerkSetLines.Line> lines =
 				PerkSetLines.visible(List.of(supply(7, 0, 4, FIVE_MINUTES)), 10, time);
 
-		assertEquals("◆ 보급 7/4 04:00", lines.getFirst().text());
+		assertEquals("◆ 보급 7개 (최대 단계) 04:00", lines.getFirst().text());
 	}
 
 	/**
@@ -347,8 +342,7 @@ class PerkSetLinesTest {
 	/**
 	 * 다 켠 보급 줄에서도 한 주기 내내 구분선 길이가 그대로다.
 	 *
-	 * <p>분수가 「7/4」로 굳어 있어 흔들릴 것은 시계뿐이다. 위 시험과 같은 것을 보되 <b>다 켠
-	 * 상태</b>로 본다.
+	 * <p>최대 단계 표시 뒤의 시계만 변한다.
 	 */
 	@Test
 	void 다_켠_보급_줄에서도_구분선_길이가_변하지_않는다() {

@@ -159,7 +159,7 @@ class TrialEntranceScreenTest {
 	/**
 	 * ⚠⚠ <b>새 문구 세 줄이 480×270 에서 판 안에 들어간다.</b>
 	 *
-	 * <p>사람이 적어 준 글은 셋이다 — 「시련이 곧 시작됩니다.」·「엔더드래곤」·「취소할 수
+	 * <p>사람이 적어 준 글은 셋이다 — 「시련이 곧 시작됩니다.」·「엔더 드래곤」·「취소할 수
 	 * 없습니다.」. 6장의 사고(78px 자리에 104px 짜리 줄을 그리려다 <b>아무것도 안 그리고
 	 * 빠져나갔다</b>)가 바로 이 값을 안 재서 난 것이라, 글꼴 없이 재는 자리를 떼어 두고 여기서
 	 * 값으로 묻는다.
@@ -204,8 +204,8 @@ class TrialEntranceScreenTest {
 		int ascii = 6;
 		// 「시련이 곧 시작됩니다.」 — 한글 아홉 자 · 빈칸 둘 · 마침표 하나
 		int headline = 9 * hangul + 3 * ascii;
-		// 「엔더드래곤」 — 한글 다섯 자
-		int boss = 5 * hangul;
+		// 「엔더 드래곤」 — 한글 다섯 자 · 빈칸 하나
+		int boss = 5 * hangul + ascii;
 		// 「취소할 수 없습니다.」 — 한글 여덟 자 · 빈칸 둘 · 마침표 하나
 		int warning = 8 * hangul + 3 * ascii;
 
@@ -273,7 +273,7 @@ class TrialEntranceScreenTest {
 				"src/client/java/com/sharedfate/client/trial/TrialEntranceScreen.java");
 
 		assertTrue(source.contains("Component.literal(\"시련이 곧 시작됩니다.\")"), "첫 줄이 없다");
-		assertTrue(source.contains("Component.literal(\"엔더드래곤\")"), "보스 이름 줄이 없다");
+		assertTrue(source.contains("Component.literal(\"엔더 드래곤\")"), "보스 이름 줄이 없다");
 		// ⚠ 사람이 「취소할수」로 적었지만 띄어쓰기를 바르게 넣었다.
 		assertTrue(source.contains("Component.literal(\"취소할 수 없습니다.\")"),
 				"경고 줄이 없거나 띄어쓰기가 틀렸다");
@@ -299,7 +299,7 @@ class TrialEntranceScreenTest {
 				"src/client/java/com/sharedfate/client/trial/TrialEntranceScreen.java");
 
 		assertTrue(source.contains("Component.literal(\"확인\")"), "「확인」 단추 글자가 사라졌다");
-		assertTrue(source.contains("의 확인을 기다립니다"),
+		assertTrue(source.contains("who + \"의 확인을 기다립니다\""),
 				"리더가 아닌 사람의 기다림 줄이 사라졌다 — 넷이 서로 상대를 기다리게 된다");
 		assertTrue(source.contains("renderCountdownBar"),
 				"남은 시간 막대가 사라졌다 — 끝이 있다는 사실을 말하는 것이 그것뿐이다");

@@ -19,8 +19,8 @@ import java.util.function.ToIntFunction;
  * 흐리게 준다.
  */
 public final class PerkSetTooltipLines {
-	/** 단계 번호와 설명 사이. {@code "2:  광물에 …"}. */
-	public static final String TIER_SEPARATOR = ":  ";
+	/** 개수 조건과 설명 사이. {@code "2개 이상 — 광물에 …"}. */
+	public static final String TIER_SEPARATOR = "개 이상 — ";
 	/** 「아직 없는 것」 이름 앞에 붙는 점. */
 	public static final String MISSING_BULLET = "· ";
 
@@ -86,7 +86,7 @@ public final class PerkSetTooltipLines {
 		}
 	}
 
-	/** 단계 한 줄의 글자. {@code "3:  다이아몬드 광석을 …"}. */
+	/** 단계 한 줄의 글자. {@code "3개 이상 — 다이아몬드 광석을 …"}. */
 	public static String tierLine(PerkSetTooltip.TierEntry tier) {
 		if (tier == null) {
 			return "";
@@ -111,8 +111,8 @@ public final class PerkSetTooltipLines {
 	 * 한 줄을 {@code maxWidth} 안에 들어가게 접는다.
 	 *
 	 * <p>띄어쓰기에서 끊고, 띄어쓰기 없이 한 덩어리가 한 줄보다 길면 글자 단위로 끊는다. 단계
-	 * 번호({@code "3:  "})로 시작하는 줄이면 둘째 줄부터 그 폭만큼 들여 써서 번호 아래가 비어
-	 * 보이게 한다 — 그래야 다음 단계 번호와 섞여 읽히지 않는다.
+	 * 개수 조건({@code "3개 이상 — "})로 시작하는 줄이면 둘째 줄부터 그 폭만큼 들여 써서 조건 아래가 비어
+	 * 보이게 한다 — 그래야 다음 개수 조건과 섞여 읽히지 않는다.
 	 *
 	 * @param width 글자 폭을 재는 자. {@code null} 이면 접지 않는다
 	 * @return 접힌 줄들. 접을 것이 없으면 원래 줄 하나
@@ -176,7 +176,7 @@ public final class PerkSetTooltipLines {
 	}
 
 	/**
-	 * 둘째 줄부터 앞에 붙일 공백. 단계 번호({@code "3:  "})의 폭만큼이고, 번호가 없으면 빈 문자열.
+	 * 둘째 줄부터 앞에 붙일 공백. 개수 조건({@code "3개 이상 — "})의 폭만큼이고, 번호가 없으면 빈 문자열.
 	 */
 	private static String hangingIndent(String line, ToIntFunction<String> width) {
 		int separator = line.indexOf(TIER_SEPARATOR);
@@ -222,7 +222,7 @@ public final class PerkSetTooltipLines {
 	/**
 	 * 툴팁 줄들을 만들되, 단계 설명이 {@code maxWidth} 를 넘으면 여러 줄로 접는다.
 	 *
-	 * <p>접힌 줄은 단계 번호 뒤 글머리에 맞춰 들여 쓴다({@link #wrap}). 색은 원래 줄과 같다 —
+	 * <p>접힌 줄은 개수 조건 뒤 글머리에 맞춰 들여 쓴다({@link #wrap}). 색은 원래 줄과 같다 —
 	 * 켜진 단계가 두 줄이면 두 줄 다 밝아야 「어디까지가 한 단계인가」가 읽힌다.
 	 *
 	 * @param width    글자 폭을 재는 자. 화면이 {@code font::width} 를 넘긴다. {@code null} 이면 접지 않는다

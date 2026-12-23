@@ -67,15 +67,15 @@ class PerkSetTooltipLinesTest {
 		assertEquals(PROGRESS, rows.getFirst().color());
 	}
 
-	/** 단계 줄은 {@code "2:  광물에 …"} 꼴이다 — 단계 번호, 콜론, 두 칸, 그 단계의 설명. */
+	/** 단계 줄은 {@code "2개 이상 — 광물에 …"} 꼴이다 — 필요한 증강 수와 해당 단계의 설명. */
 	@Test
 	void 단계_줄은_개수와_설명을_잇는다() {
 		List<PerkSetTooltipLines.Row> rows =
 				PerkSetTooltipLines.build(body(missing(0, 0)), "채굴", 6, PALETTE);
 
-		assertEquals("2:  광물에서 나오는 경험치가 50% 늘어납니다.", rows.get(1).text());
-		assertEquals("3:  다이아몬드 광석을 캘 때 2개가 더 나옵니다.", rows.get(2).text());
-		assertEquals("4:  바로 옆의 같은 블록이 함께 캐집니다.", rows.get(3).text());
+		assertEquals("2개 이상 — 광물에서 나오는 경험치가 50% 늘어납니다.", rows.get(1).text());
+		assertEquals("3개 이상 — 다이아몬드 광석을 캘 때 2개가 더 나옵니다.", rows.get(2).text());
+		assertEquals("4개 이상 — 바로 옆의 같은 블록이 함께 캐집니다.", rows.get(3).text());
 	}
 
 	/** 켜진 단계와 아직인 단계는 반드시 다른 색으로 나가야 한다. */
@@ -96,11 +96,11 @@ class PerkSetTooltipLinesTest {
 				PerkSetTooltipLines.build(body(missing(2, 0)), "채굴", 6, PALETTE);
 
 		assertTrue(rows.get(4).blank());
-		assertEquals("채굴 — 아직 없는 것", rows.get(5).text());
+		assertEquals("채굴 — 아직 모으지 않은 증강", rows.get(5).text());
 		assertEquals(MISSING_HEADER, rows.get(5).color());
 	}
 
-	// ------------------------------------------------------------------ 아직 없는 것
+	// ------------------------------------------------------------------ 아직 모으지 않은 증강
 
 	@Test
 	void 아직_없는_것은_등급색으로_적는다() {
@@ -143,13 +143,13 @@ class PerkSetTooltipLinesTest {
 		assertEquals(3, texts(rows).stream().filter(text -> text.startsWith("· ")).count());
 	}
 
-	/** 「아직 없는 것」의 개수는 <b>자르기 전</b>의 수여야 한다. 자른 뒤 수를 적으면 거짓말이다. */
+	/** 「아직 모으지 않은 증강」의 개수는 <b>자르기 전</b>의 수여야 한다. 자른 뒤 수를 적으면 거짓말이다. */
 	@Test
 	void 머리글은_자르기_전_개수를_본다() {
 		List<PerkSetTooltipLines.Row> rows =
 				PerkSetTooltipLines.build(body(missing(2, 8)), "채굴", 1, PALETTE);
 
-		assertTrue(texts(rows).contains("채굴 — 아직 없는 것"));
+		assertTrue(texts(rows).contains("채굴 — 아직 모으지 않은 증강"));
 		assertTrue(texts(rows).contains("… 외 9개"));
 	}
 

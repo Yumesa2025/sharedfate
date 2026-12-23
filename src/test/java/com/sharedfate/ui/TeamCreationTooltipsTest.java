@@ -57,9 +57,9 @@ class TeamCreationTooltipsTest {
 	 * 수밖에 없다. 문구를 다듬다 이 말이 빠지면 그 사고가 그대로 돌아온다.
 	 */
 	@Test
-	void 드래곤_시련_설명은_기본값이_끔이라는_것과_끄면_바닐라라는_것을_적는다() {
+	void 드래곤_시련_설명은_기본값이_끔이라는_것과_끄면_기본_드래곤전이라는_것을_적는다() {
 		String text = TeamCreationTooltips.DRAGON_TRIAL;
 		assertTrue(text.contains("기본값"), "기본값이 끔이라는 말이 빠졌다: " + text);
-		assertTrue(text.contains("바닐라"), "끄면 바닐라 드래곤전이라는 말이 빠졌다: " + text);
+		assertTrue(text.contains("기본 드래곤"), "끄면 기본 드래곤전이라는 말이 빠졌다: " + text);
 	}
 }

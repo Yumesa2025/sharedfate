@@ -52,7 +52,7 @@ import java.util.UUID;
  *   <li><b>시각이 정해지지 않은 것</b> — 착지(바닐라 주사위)와 「착지 충격」(착지할 때). 숫자를
  *       띄우면 거짓말이다</li>
  *   <li><b>한 번으로 끝나는 카드</b> — 크리스탈 보호막 · 다시 선 쇠창살 · 부활 · 메마른 세계</li>
- *   <li>⚠ 「연결된 수정」은 <b>보호막이 서 있는 동안만</b> 「수정 보호막 · 진행 중」으로 넣는다.
+ *   <li>⚠ 「연결된 크리스탈」은 <b>보호막이 서 있는 동안만</b> 「연결 보호막 · 진행 중」으로 넣는다.
  *       깨면 30초 동안 다른 수정이 안 깨지는데, 그 30초가 언제 끝나는지가 곧 「언제 다시 쏘는가」라
  *       사람이 쓸 수 있는 값이다. 「밤의 군세」의 적대 20초와 「종말의 비」의 30초도 같은 까닭으로
  *       진행 중 줄로 넣는다</li>
@@ -534,7 +534,7 @@ public final class TrialTimers {
 	 * <ul>
 	 *   <li>「수정 과충전」 — 도화선이 타는 동안은 「과충전까지」(사람 화면 그대로), 구체가 날아오는
 	 *       동안은 카드 이름</li>
-	 *   <li>「연결된 수정」 — 줄이 서는 것은 보호막이 서 있는 동안뿐이라 「수정 보호막」</li>
+	 *   <li>「연결된 크리스탈」 — 줄이 서는 것은 보호막이 서 있는 동안뿐이라 「연결 보호막」</li>
 	 * </ul>
 	 */
 	static String labelOf(TrialCatalog.Trial trial, TrialCatalog.Risk risk, Clock clock) {
@@ -542,7 +542,7 @@ public final class TrialTimers {
 			return clock.active() ? trial.name() : "과충전까지";
 		}
 		if (risk instanceof TrialCatalog.Risk.CrystalLink) {
-			return "수정 보호막";
+			return "연결 보호막";
 		}
 		return trial.name();
 	}
@@ -680,10 +680,10 @@ public final class TrialTimers {
 	/** 시전 바 아래 대처법 한 줄. 문구는 2026-10-18 사람이 정한 문구다. */
 	static String hintOf(DragonLastStand.Pattern pattern) {
 		return switch (pattern) {
-			case WING_BEAT -> "넉백 버티기";
-			case CONE_BREATH -> "즉사급 정면 브레스";
-			case VOID_SUCTION -> "흡입에 저항하기 · 결계 속 피해";
-			case CROSS_FISSURE -> "바닥 주의";
+			case WING_BEAT -> "밀려날 때 보라색 표식 피하기";
+			case CONE_BREATH -> "정면의 빨간 구역 피하기";
+			case VOID_SUCTION -> "검은 원 밖으로 달리기";
+			case CROSS_FISSURE -> "바닥의 십자 표시 피하기";
 		};
 	}
 

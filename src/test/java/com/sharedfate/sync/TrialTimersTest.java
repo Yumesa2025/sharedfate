@@ -437,7 +437,7 @@ class TrialTimersTest {
 		assertEquals("공허 브레스", warning.title());
 		assertEquals(50, warning.remainingTicks(), "발동까지");
 		assertEquals(80, warning.totalTicks());
-		assertEquals("즉사급 정면 브레스", warning.hint());
+		assertEquals("정면의 빨간 구역 피하기", warning.hint());
 		assertEquals(Kind.DAMAGE, warning.kind());
 
 		Cast running = TrialTimers.castOf(view(false, 0L, 0L, breath, until), picked + 85)
@@ -455,15 +455,15 @@ class TrialTimersTest {
 				.orElseThrow();
 		assertEquals(Cast.STATE_RUNNING, cast.state());
 		assertEquals(Kind.SHOVE, cast.kind());
-		assertEquals("넉백 버티기", cast.hint());
+		assertEquals("밀려날 때 보라색 표식 피하기", cast.hint());
 	}
 
 	/** 대처법 문구는 2026-10-18 사람이 정한 문구다. */
 	@Test
 	void 흡입과_십자의_대처법은_사람이_정한_문구다() {
-		assertEquals("흡입에 저항하기 · 결계 속 피해",
+		assertEquals("검은 원 밖으로 달리기",
 				TrialTimers.hintOf(DragonLastStand.Pattern.VOID_SUCTION));
-		assertEquals("바닥 주의",
+		assertEquals("바닥의 십자 표시 피하기",
 				TrialTimers.hintOf(DragonLastStand.Pattern.CROSS_FISSURE));
 		assertEquals(Kind.DISRUPT, TrialTimers.kindOf(DragonLastStand.Pattern.VOID_SUCTION));
 	}

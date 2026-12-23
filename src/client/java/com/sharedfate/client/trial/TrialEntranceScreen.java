@@ -23,7 +23,7 @@ import java.util.List;
  * <pre>
  * 시련이 곧 시작됩니다.
  *
- * 엔더드래곤
+ * 엔더 드래곤
  * 취소할 수 없습니다.
  * </pre>
  *
@@ -46,7 +46,7 @@ import java.util.List;
  * <ol>
  *   <li><b>「시련이 곧 시작됩니다.」</b> — 가장 큰 배율({@link #HEADLINE_SCALES}) · 굵게 ·
  *       <b>흰색</b>. 흰색은 바닐라 기본 글자색이라 새 색을 만들지 않는다</li>
- *   <li><b>「엔더드래곤」</b> — 보스 이름 줄이다. <b>배율은 1 로 두고 굵게 + 색으로</b> 층을
+ *   <li><b>「엔더 드래곤」</b> — 보스 이름 줄이다. <b>배율은 1 로 두고 굵게 + 색으로</b> 층을
  *       만든다. ⚠ 배율로 가르지 않은 것은 값 때문이다 — 1080p 기본 GUI 배율 4 에서 판 안쪽이
  *       244px 뿐이라 <b>3배가 들어가는 글이 없고</b>, 머리글이 2 면 그 아래 칸은 1 하나뿐이다.
  *       색은 {@link TrialWarning.Colors#MARKED} 보라를 쓴다 — 26.3 바이트코드에서
@@ -152,7 +152,7 @@ public class TrialEntranceScreen extends Screen {
 	/** 첫 줄. 사람이 적어 준 그대로다. */
 	private static final Component HEADLINE = Component.literal("시련이 곧 시작됩니다.");
 	/** 보스 이름 줄. */
-	private static final Component BOSS_NAME = Component.literal("엔더드래곤");
+	private static final Component BOSS_NAME = Component.literal("엔더 드래곤");
 	/** 경고 줄. 사람 글의 「취소할수」를 띄어쓰기만 바르게 고쳤다. */
 	private static final Component WARNING = Component.literal("취소할 수 없습니다.");
 	private static final Component CONFIRM_LABEL = Component.literal("확인");
@@ -454,7 +454,7 @@ public class TrialEntranceScreen extends Screen {
 	/** 리더 이름을 모를 때는 「리더」로 적는다. 빈 이름으로 「 의 확인을」이 되면 안 된다. */
 	private Component waitingLine() {
 		String who = leaderName.isEmpty() ? "리더" : leaderName;
-		return Component.literal(who + " 의 확인을 기다립니다");
+		return Component.literal(who + "의 확인을 기다립니다");
 	}
 
 	/**

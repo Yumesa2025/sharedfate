@@ -194,7 +194,7 @@ class DragonLastStandWingRainTest {
 	@Test
 	void 이름과_대처법이_그대로다() {
 		assertEquals("폭풍 날갯짓", TrialTimers.nameOf(DragonLastStand.Pattern.WING_BEAT));
-		assertEquals("넉백 버티기", TrialTimers.hintOf(DragonLastStand.Pattern.WING_BEAT));
+		assertEquals("밀려날 때 보라색 표식 피하기", TrialTimers.hintOf(DragonLastStand.Pattern.WING_BEAT));
 		assertEquals(0, TrialTimers.warnTicksOf(DragonLastStand.Pattern.WING_BEAT),
 				"시전 바는 그대로 「진행 100틱」이다");
 	}
