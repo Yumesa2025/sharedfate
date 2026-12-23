@@ -81,7 +81,7 @@
       "id": "sharedfate:glass_world",
       "icon": "minecraft:glass",
       "name": "유리 세계",
-      "description": "엔더 드래곤을 제외한 모든 몹의 체력이 ×0.4 가 됩니다. 대신 그 몹들에게 받는 피해가 ×2 가 됩니다.",
+      "description": "엔더 드래곤을 제외한 적대 몹의 최대 체력이 60% 줄어듭니다. 대신 이들에게 받는 피해가 2배가 됩니다.",
       "rarity": "prism",
       "effects": [
         {
@@ -323,7 +323,7 @@
       "id": "sharedfate:vampire",
       "icon": "minecraft:glow_berries",
       "name": "흡혈귀",
-      "description": "준 피해의 30%를 체력으로 회복하고, 첫 적용 시와 월드 시간 기준 5분마다 흡수 방패를 최소 4하트까지 채웁니다. 자연 회복은 막힙니다.",
+      "description": "준 피해의 30%만큼 팀 체력을 회복합니다. 자연 회복은 멈춥니다. 첫 적용 시와 월드 시간 기준 5분마다 노란 하트를 최소 4개까지 채웁니다.",
       "rarity": "prism",
       "set_types": [
         "recovery"
@@ -369,7 +369,7 @@
       "id": "sharedfate:blind_giant",
       "icon": "minecraft:heart_of_the_sea",
       "name": "장님 거인",
-      "description": "최대 체력이 20 증가합니다. 대신 체력 표시가 가려집니다.",
+      "description": "팀 최대 체력이 하트 10개 늘어납니다. 대신 체력 표시가 가려집니다.",
       "rarity": "prism",
       "set_types": [
         "survival"
@@ -391,7 +391,7 @@
       "id": "sharedfate:forbidden_ore",
       "icon": "minecraft:netherite_ingot",
       "name": "금기의 광석",
-      "description": "네더라이트 주괴 1개를 얻습니다. 네더라이트 장비의 내구도가 3배가 되고, 다이아몬드 9개로 네더라이트 주괴를 만들 수 있습니다.",
+      "description": "네더라이트 주괴 1개를 얻고 다이아몬드 9개로 주괴 1개를 만들 수 있습니다. 네더라이트 장비는 평균 3배 오래갑니다.",
       "rarity": "prism",
       "set_types": [
         "supply"
@@ -422,7 +422,7 @@
       "id": "sharedfate:berserker",
       "icon": "minecraft:netherite_sword",
       "name": "광전사",
-      "description": "공격력이 2배가 되고 최대 체력이 10 증가합니다. 대신 머리와 가슴 칸에 장비를 착용할 수 없습니다. 레깅스와 부츠는 착용할 수 있습니다.",
+      "description": "공격력이 2배가 되고 팀 최대 체력이 하트 5개 늘어납니다. 대신 머리와 가슴 칸에는 장비를 착용할 수 없습니다.",
       "rarity": "prism",
       "set_types": [
         "power"
@@ -451,7 +451,7 @@
       "id": "sharedfate:life_in_hand",
       "icon": "minecraft:totem_of_undying",
       "name": "손에 쥔 목숨",
-      "description": "불사의 토템을 3개 얻습니다. 대신 왼손 칸에 고정되어 다른 아이템을 둘 수 없습니다.",
+      "description": "불사의 토템 3개를 얻습니다. 보조 손은 토템 전용이며, 비면 공유 인벤토리에서 토템을 하나씩 꺼내 자동으로 듭니다.",
       "rarity": "prism",
       "set_types": [
         "supply"
@@ -476,7 +476,7 @@
       "id": "sharedfate:shovel_master",
       "icon": "minecraft:diamond_shovel",
       "name": "삽질의 대가",
-      "description": "삽의 공격력이 3배가 되고, 삽에 검 마법부여가 붙습니다.",
+      "description": "삽의 공격력이 3배가 됩니다. 삽에는 검에 붙일 수 있는 마법만 부여할 수 있습니다.",
       "rarity": "prism",
       "set_types": [
         "weapon"
@@ -610,7 +610,7 @@
       "id": "sharedfate:brink",
       "icon": "minecraft:redstone",
       "name": "벼랑 끝",
-      "description": "체력이 80% 이하일 때 공격력이 6, 이동 속도가 20% 증가하고 받는 피해가 20% 감소합니다. 대신 80% 를 넘으면 공격력이 15% 감소합니다.",
+      "description": "팀 체력이 80% 이하면 공격력 +6, 이동 속도 +20%, 받는 피해 −20%가 적용됩니다. 그보다 높으면 공격력만 15% 줄어듭니다.",
       "rarity": "prism",
       "set_types": [
         "power"
@@ -653,7 +653,7 @@
       "id": "sharedfate:devour",
       "icon": "minecraft:beef",
       "name": "포식",
-      "description": "몹을 처치하면 허기가 10, 체력이 8 회복됩니다. 대신 음식으로는 허기가 회복되지 않습니다.",
+      "description": "몹을 처치하면 허기 5칸과 포화도 2를 회복하고 팀 체력이 하트 4개 찹니다. 대신 음식을 먹어도 허기는 차지 않습니다.",
       "rarity": "prism",
       "set_types": [
         "recovery"
@@ -674,7 +674,7 @@
       "id": "sharedfate:overload",
       "icon": "minecraft:blaze_powder",
       "name": "과부하",
-      "description": "공격력이 6, 이동 속도가 40% 상시 증가합니다. 대신 30초마다 둘 다 사라지고 3초간 공격력이 6, 이동 속도가 10% 감소합니다.",
+      "description": "평소엔 공격력 +6, 이동 속도 +40%입니다. 월드 시간 기준 30초 주기의 첫 3초간은 공격력 −6, 이동 속도 −10%로 바뀝니다.",
       "rarity": "prism",
       "set_types": [
         "mobility"
@@ -751,7 +751,7 @@
       "min_players": 2,
       "icon": "minecraft:mangrove_roots",
       "name": "뿌리내린 발",
-      "description": "팀원 위치가 바뀌지 않습니다.",
+      "description": "정기 위치 교환 때 팀원끼리 자리를 바꾸지 않습니다. 위치 교환 효과는 그대로 받습니다.",
       "rarity": "prism",
       "effects": [
         {
@@ -764,7 +764,7 @@
       "id": "sharedfate:shared_fate_bond",
       "icon": "minecraft:lead",
       "name": "운명 공동체",
-      "description": "최대 체력이 4 증가합니다. 20칸 안에 뭉치면 공격력 +50%·받는 피해 −15%·주변 몹 감속을 얻습니다.",
+      "description": "팀 최대 체력 하트 2개 증가. 전원이 서로 20칸 이내면 공격력 +50%·받는 피해 −15%·주변 32칸 적대 몹 15% 감속(엔더 드래곤 제외).",
       "rarity": "prism",
       "effects": [
         {
@@ -849,7 +849,7 @@
       "min_players": 2,
       "icon": "minecraft:golden_helmet",
       "name": "제왕과 신하",
-      "description": "이 증강을 고른 사람의 공격력이 100% 증가하고 받는 피해가 ×0.8 이 됩니다. 대신 나머지 팀원은 공격력이 15% 감소합니다.",
+      "description": "이 증강을 고른 사람은 공격력이 2배가 되고 받는 피해가 20% 줄어듭니다. 대신 다른 팀원은 공격력이 15% 줄어듭니다.",
       "rarity": "prism",
       "effects": [
         {
@@ -897,7 +897,7 @@
       "id": "sharedfate:void_step",
       "icon": "minecraft:wind_charge",
       "name": "허공답보",
-      "description": "점프력이 50% 증가하고 공중에서 한 번 더 뜁니다(뜬 뒤 0.35초간 불가). 두 번째 점프는 첫 점프와 높이가 같고 가던 방향으로 밀어 줍니다.",
+      "description": "점프력이 50% 늘어납니다. 뜬 지 0.35초 뒤부터 한 번 더 뛸 수 있습니다. 두 번째 점프는 첫 점프와 높이가 같고 가던 방향으로 밀어 줍니다.",
       "rarity": "prism",
       "set_types": [
         "mobility"
@@ -1856,7 +1856,7 @@
       "id": "sharedfate:gambler",
       "icon": "minecraft:emerald",
       "name": "요행",
-      "description": "등급에 상관없이 무작위 증강 2개를 더 얻습니다.",
+      "description": "아직 갖지 않은 실버·골드·프리즘 증강 중 무작위로 2개를 더 얻습니다.",
       "rarity": "prism",
       "set_types": [
         "gamble"
@@ -1971,7 +1971,7 @@
       "id": "sharedfate:golden_rebirth",
       "icon": "minecraft:gold_block",
       "name": "환골탈태",
-      "description": "가진 증강 전부가 무작위 골드 증강으로 바뀝니다.",
+      "description": "이 증강까지 포함해 보유한 증강 수만큼 무작위 골드 증강을 뽑아 기존 증강을 교체합니다. 후보가 부족하면 있는 만큼만 얻습니다.",
       "rarity": "prism",
       "effects": [
         {
@@ -1999,7 +1999,7 @@
       "id": "sharedfate:arcane_workshop",
       "icon": "minecraft:enchanting_table",
       "name": "비술 공방",
-      "description": "인챈트 탁자와 서고 30개를 얻고 인챈트 값이 다이아몬드 3개(채굴 4단계면 1개)가 됩니다. 대신 몹 체력이 ×1.2 가 됩니다(엔더 드래곤 제외).",
+      "description": "마법 부여대 1개와 책장 30개 획득. 마법 부여에 다이아몬드 3개 소모(채굴 세트 4단계는 1개). 적대 몹 최대 체력 +20%(엔더 드래곤 제외).",
       "rarity": "prism",
       "set_types": [
         "supply"
@@ -2061,7 +2061,7 @@
       "id": "sharedfate:final_movement",
       "icon": "minecraft:netherite_pickaxe",
       "name": "종결곡",
-      "description": "효율 V · 내구성 X · 행운 I 이 붙은 네더라이트 곡괭이를 얻습니다. 대신 엔더 드래곤을 제외한 모든 몹의 모든 행동이 20% 빨라집니다.",
+      "description": "효율 V·내구성 X·행운 I이 붙은 네더라이트 곡괭이를 얻습니다. 대신 적대 몹의 행동이 20% 빨라집니다(엔더 드래곤 제외).",
       "rarity": "prism",
       "set_types": [
         "mining"
@@ -2095,7 +2095,7 @@
       "min_players": 2,
       "icon": "minecraft:echo_shard",
       "name": "소집의 조각",
-      "description": "「소집의 조각」을 얻습니다. 우클릭하면 팀원 전원이 3초 뒤 내 자리로 끌려오고 교환 효과가 납니다(4분, 팀 공유).",
+      "description": "조각을 얻습니다. 우클릭하면 다른 팀원은 3초간 발이 묶인 뒤 내게 오고 위치 교환 효과가 발동합니다. 소집 성공 후 팀 전체가 4분간 쓸 수 없습니다.",
       "rarity": "prism",
       "set_types": [
         "swap"
@@ -2144,7 +2144,7 @@
       "id": "sharedfate:bloodlust",
       "icon": "minecraft:wither_skeleton_skull",
       "name": "살기",
-      "description": "팀원 주변 10칸 안의 적대적 몹이 초당 1의 피해를 받습니다. 팀원이 겹쳐 있으면 그만큼 곱해집니다. 대신 네더와 엔드에서는 아무 효과도 없습니다.",
+      "description": "적대 몹은 10칸 안에 있는 팀원 한 명당 매초 하트 반 개씩 피해를 받습니다(엔더 드래곤 제외). 네더와 엔드에서는 발동하지 않습니다.",
       "rarity": "prism",
       "set_types": [
         "hunt"
@@ -2165,7 +2165,7 @@
       "id": "sharedfate:cushion",
       "icon": "minecraft:honey_block",
       "name": "완충",
-      "description": "받는 피해가 8초에 걸쳐 나뉘어 들어오고, 적을 처치하면 남은 피해가 사라집니다. 대신 나뉘어 들어오는 동안 체력이 자연 회복되지 않습니다.",
+      "description": "피해를 8초에 걸쳐 나눠 받는 동안 자연 회복이 멈춥니다. 팀원 누구든 몹을 처치하면 남은 피해가 사라집니다.",
       "rarity": "prism",
       "set_types": [
         "defense"
@@ -2251,7 +2251,7 @@
       "id": "sharedfate:flight_charm",
       "icon": "minecraft:phantom_membrane",
       "name": "비행 부적",
-      "description": "선택자가 부적을 우클릭하면 10초간 납니다. 비행이 끝난 뒤 1분 후 다시 쓸 수 있습니다. 핫바 맨 왼쪽 칸은 부적 전용입니다.",
+      "description": "고른 사람이 부적을 들고 허공을 우클릭하면 10초간 날 수 있습니다. 비행이 끝난 뒤 1분 후 다시 쓸 수 있습니다. 핫바 첫 칸은 부적 전용입니다.",
       "rarity": "prism",
       "set_types": [
         "blessing"
@@ -2335,7 +2335,7 @@
       "id": "sharedfate:sanctuary",
       "icon": "minecraft:beacon",
       "name": "성역",
-      "description": "팀원 전원이 25칸 안에 있으면 주변 25칸의 적대적 몹이 모든 행동을 80% 느리게 합니다. 대신 떨어져 있는 동안에는 적대적 몹이 10% 빨라집니다.",
+      "description": "전원이 서로 25칸 이내면 각 팀원 주변 25칸 내 적대 몹이 80% 느려집니다. 흩어지면 적대 몹이 10% 빨라집니다(엔더 드래곤 제외).",
       "rarity": "prism",
       "set_types": [
         "bond"
@@ -2588,7 +2588,7 @@
       "id": "sharedfate:turtle_shell",
       "icon": "minecraft:shield",
       "name": "거북 등껍질",
-      "description": "방패로 모든 방향의 공격을 막습니다. 일반 적대 몹에게 막은 피해의 50%를 돌려줍니다(보스 제외).",
+      "description": "방패로 어느 방향에서 오는 공격이든 막을 수 있습니다. 보스가 아닌 적대 몹의 공격을 막으면 막은 피해의 절반을 그 몹에게 돌려줍니다.",
       "rarity": "prism",
       "set_types": [
         "shield"
@@ -2603,7 +2603,7 @@
       "id": "sharedfate:shield_rush",
       "icon": "minecraft:shield",
       "name": "방패 돌진",
-      "description": "오른손 방패로 창처럼 돌진해 길 위의 적에게 방어력만큼 피해를 주고 일반 몹을 5초 경직시킵니다. 맞힌 적마다 내구도 10(6초).",
+      "description": "주 손에 방패를 들고 우클릭하면 돌진합니다. 적대 몹에 내 방어력만큼 피해, 보스 외에는 5초 경직. 한 마리당 내구도 10 소모. 6초 후 재사용.",
       "rarity": "prism",
       "set_types": [
         "shield",
