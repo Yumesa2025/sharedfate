@@ -3,6 +3,7 @@ package com.sharedfate.ops;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import net.minecraft.commands.CommandSource;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -19,6 +20,10 @@ public final class OpsMode {
 	static volatile Set<UUID> observers = Set.of();
 
 	static volatile Set<UUID> assigned = Set.of();
+
+	public static boolean shouldHideAdminBroadcast(CommandSource recipient, CommandSource source, CommandSource server) {
+		return enabled && recipient != source && recipient != server;
+	}
 
 	public static boolean isObserver(UUID id) {
 		return enabled && id != null && observers.contains(id) && !assigned.contains(id);
