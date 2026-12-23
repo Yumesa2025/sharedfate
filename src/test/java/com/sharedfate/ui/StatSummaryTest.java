@@ -13,6 +13,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <b>무엇이 얼마나 바뀌었다고 적는가</b>다.
  */
 class StatSummaryTest {
+	@Test
+	void 체력은_하트로_표시하고_홀수는_반_개까지_보인다() {
+		assertEquals("하트 반 개", StatSummary.hearts(1));
+		assertEquals("팀 최대 체력  하트 10개 → 하트 9개 반  (하트 반 개 감소)",
+				StatSummary.line("팀 최대 체력", 20, 19, StatSummary.Unit.HEARTS));
+	}
+
 
 	@Test
 	void 기본값과_지금_값을_나란히_적고_증감을_붙인다() {

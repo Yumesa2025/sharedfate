@@ -81,13 +81,7 @@ public final class ClientStatRows {
 		if (player == null) {
 			return rows;
 		}
-		int before = rows.size();
-		add(rows, player, "최대 체력", "체력", Attributes.MAX_HEALTH, StatSummary.Unit.RAW, false);
-		if (rows.size() > before) {
-			// 숫자만으로는 몇 칸인지 세어 봐야 안다. 자리가 넉넉한 화면에서만 덧붙는다.
-			rows.set(before, rows.get(before).withSuffix(
-					"  (하트 " + StatSummary.number(player.getMaxHealth() / 2.0) + "개)"));
-		}
+		add(rows, player, "팀 최대 체력", "체력", Attributes.MAX_HEALTH, StatSummary.Unit.HEARTS, false);
 		if (ClientStatSnapshot.known()) {
 			rows.add(StatRow.of("공격력", "공격", ClientStatSnapshot.attackDamageBase(),
 					ClientStatSnapshot.attackDamageCurrent(), StatSummary.Unit.RAW,

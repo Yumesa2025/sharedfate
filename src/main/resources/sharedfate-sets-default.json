@@ -14,7 +14,7 @@
       "tiers": [
         { "count": 1, "description": "월드마다 팀이 처음 활성화할 때 공유 인벤토리에 방패 1개가 들어옵니다.", "effects": [{ "type": "first_shield" }] },
         { "count": 2, "description": "방패 내구도가 60% 확률로 닳지 않습니다.", "effects": [{ "type": "shield_durability", "ignore_chance": 0.6 }] },
-        { "count": 3, "description": "방패에 마법부여할 수 있습니다.", "effects": [{ "type": "shield_enchanting" }] },
+        { "count": 3, "description": "방패에 마법 부여를 할 수 있습니다.", "effects": [{ "type": "shield_enchanting" }] },
         { "count": 4, "description": "마법 없는 일반 방패 9개로 다이아몬드 방패를 만듭니다. 방패로 막아도 전속력으로 달립니다.", "effects": [{ "type": "diamond_shield_recipe" }, { "type": "shield_free_movement" }] }
       ]
     },
@@ -605,7 +605,7 @@
         },
         {
           "count": 3,
-          "description": "팀원 위치가 바뀐 뒤 10초간 피해를 받지 않습니다.",
+          "description": "위치 교환 후 10초간 피해를 받지 않습니다.",
           "effects": [
             {
               "type": "on_swap",

@@ -59,7 +59,7 @@
       "id": "sharedfate:bottomless_jar",
       "icon": "minecraft:decorated_pot",
       "name": "밑 빠진 독",
-      "description": "재생 II 를 상시 얻습니다. 대신 허기 III 도 상시 얻습니다.",
+      "description": "항상 재생 II와 허기 III 효과를 받습니다.",
       "rarity": "prism",
       "set_types": [
         "survival"
@@ -323,7 +323,7 @@
       "id": "sharedfate:vampire",
       "icon": "minecraft:glow_berries",
       "name": "흡혈귀",
-      "description": "준 피해의 30%만큼 팀 체력을 회복합니다. 자연 회복은 멈춥니다. 첫 적용 시와 월드 시간 기준 5분마다 노란 하트를 최소 4개까지 채웁니다.",
+      "description": "팀원이 공격으로 깎은 체력의 30%만큼 팀 체력을 회복합니다. 자연 회복은 멈춥니다. 처음과 월드 시간 기준 5분마다 노란 하트를 4개까지 채웁니다.",
       "rarity": "prism",
       "set_types": [
         "recovery"
@@ -586,7 +586,7 @@
       "id": "sharedfate:flawless",
       "icon": "minecraft:diamond",
       "name": "무결점",
-      "description": "체력이 가득 차 있으면 공격력이 35% 증가합니다.",
+      "description": "팀 체력이 가득 차 있으면 공격력이 35% 증가합니다.",
       "rarity": "gold",
       "set_types": [
         "power"
@@ -653,7 +653,7 @@
       "id": "sharedfate:devour",
       "icon": "minecraft:beef",
       "name": "포식",
-      "description": "몹을 처치하면 허기 5칸과 포화도 2를 회복하고 팀 체력이 하트 4개 찹니다. 대신 음식을 먹어도 허기는 차지 않습니다.",
+      "description": "몹을 처치하면 허기 5칸과 포화도 2를 회복하고 팀 체력도 하트 4개만큼 회복합니다. 대신 음식을 먹어도 허기는 차지 않습니다.",
       "rarity": "prism",
       "set_types": [
         "recovery"
@@ -764,7 +764,7 @@
       "id": "sharedfate:shared_fate_bond",
       "icon": "minecraft:lead",
       "name": "운명 공동체",
-      "description": "팀 최대 체력 하트 2개 증가. 전원이 서로 20칸 이내면 공격력 +50%·받는 피해 −15%·주변 32칸 적대 몹 15% 감속(엔더 드래곤 제외).",
+      "description": "팀 최대 체력이 하트 2개 늘어납니다. 서로 20칸 이내면 공격력 +50%·받는 피해 −15%·32칸 내 적대 몹 15% 감속(엔더 드래곤 제외)입니다.",
       "rarity": "prism",
       "effects": [
         {
@@ -804,7 +804,7 @@
       "id": "sharedfate:rotating_buff",
       "icon": "minecraft:bell",
       "name": "버프 돌리기",
-      "description": "한 명만 주는 피해 2배·성급함 II. 1분 경과 또는 10초 보유 후 피격 시 무작위 교대. 넘긴 이는 나약함·채굴 피로 I 2초. 혼자면 교대 없음.",
+      "description": "한 명이 성급함 II를 얻고 피해를 2배로 줍니다. 1분 경과나 10초 후 피격 시 무작위 교대합니다(혼자면 유지, 넘기면 나약함·채굴 피로 I 2초).",
       "rarity": "gold",
       "effects": [
         {
@@ -995,7 +995,7 @@
       "id": "sharedfate:woodcutters_greed",
       "icon": "minecraft:oak_log",
       "name": "나무꾼의 욕심",
-      "description": "나무 도끼(주 손) 우클릭으로 원목류 25개 교환(판자 제외). 다이아 10%, 금 15%, 철 13%, 구리·석탄 각 30%, 다이아 128개 2%.",
+      "description": "나무 도끼(주 손) 우클릭으로 원목류 25개(판자 제외)를 바꿉니다(다이아 10%·금 15%·철 13%·구리·석탄 각 30%·다이아 128개 2%).",
       "rarity": "silver",
       "set_types": [
         "supply"
@@ -1043,7 +1043,7 @@
       "id": "sharedfate:in_step",
       "icon": "minecraft:goat_horn",
       "name": "발맞춰 걷기",
-      "description": "팀원 간 거리가 모두 30칸 이내면 이동 속도·공격력이 15% 오르고 재생 I을 얻습니다. 적대 몹 체력은 항상 30% 늘어납니다(엔더 드래곤 제외).",
+      "description": "전원이 서로 30칸 이내면 이동 속도·공격력이 15% 오르고 재생 I을 얻습니다. 적대 몹 최대 체력은 항상 30% 늘어납니다(엔더 드래곤 제외).",
       "rarity": "silver",
       "effects": [
         {
@@ -1429,7 +1429,7 @@
       "id": "sharedfate:price_of_blood",
       "icon": "minecraft:redstone_block",
       "name": "피의 대가",
-      "description": "팀원이 적의 체력을 깎은 양의 15%만큼 팀 체력을 회복합니다. 대신 팀 최대 체력이 하트 2개 줄어듭니다.",
+      "description": "팀원이 공격으로 깎은 체력의 15%만큼 팀 체력을 회복합니다. 대신 팀 최대 체력이 하트 2개 줄어듭니다.",
       "rarity": "gold",
       "set_types": [
         "power",
@@ -1999,7 +1999,7 @@
       "id": "sharedfate:arcane_workshop",
       "icon": "minecraft:enchanting_table",
       "name": "비술 공방",
-      "description": "마법 부여대 1개와 책장 30개 획득. 마법 부여에 다이아몬드 3개 소모(채굴 세트 4단계는 1개). 적대 몹 최대 체력 +20%(엔더 드래곤 제외).",
+      "description": "마법 부여대 1개와 책장 30개를 얻습니다. 마법 부여 비용은 다이아 3개(채굴 4단계 1개), 적대 몹 최대 체력은 +20%(엔더 드래곤 제외)입니다.",
       "rarity": "prism",
       "set_types": [
         "supply"
@@ -2035,7 +2035,7 @@
       "id": "sharedfate:diamond_sundial",
       "icon": "minecraft:clock",
       "name": "엑스레이",
-      "description": "주 손 시계 우클릭 시 32칸 내 다이아몬드 광석 최대 16개를 10초간 표시. 이후 90초 대기. 적대 몹에게 받는 피해 +15%(엔더 드래곤 제외).",
+      "description": "주 손 시계 우클릭 시 32칸 내 다이아 광석 최대 16개가 10초간 보입니다(90초 대기). 적대 몹에게 받는 피해 +15%입니다(엔더 드래곤 제외).",
       "rarity": "gold",
       "set_types": [
         "mining"
@@ -2354,7 +2354,7 @@
       "id": "sharedfate:undying_oath",
       "icon": "minecraft:totem_of_undying",
       "name": "불사의 맹세",
-      "description": "게임당 한 번, 팀이 죽을 피해를 받으면 살아남습니다. 팀 최대 체력이 게임이 끝날 때까지 절반이 되고, 줄어든 최대치까지 회복합니다.",
+      "description": "게임당 한 번, 팀 체력이 바닥나면 전멸을 막습니다. 이번 게임이 끝날 때까지 팀 최대 체력이 절반으로 줄고 팀 체력이 새 최대치까지 회복됩니다.",
       "rarity": "trial",
       "weight": 0.5,
       "effects": [
@@ -2478,7 +2478,7 @@
       "id": "sharedfate:wing_break",
       "icon": "minecraft:phantom_membrane",
       "name": "날개 꺾기",
-      "description": "드래곤 시련에서 착지한 드래곤이 8초 대신 10초 동안 날아오르지 못합니다.",
+      "description": "드래곤 시련에서 착지한 엔더 드래곤이 8초 대신 10초 동안 날아오르지 못합니다.",
       "rarity": "trial",
       "effects": [
         {
@@ -2603,7 +2603,7 @@
       "id": "sharedfate:shield_rush",
       "icon": "minecraft:shield",
       "name": "방패 돌진",
-      "description": "주 손에 방패를 들고 우클릭하면 돌진합니다. 적대 몹에 내 방어력만큼 피해, 보스 외에는 5초 경직. 한 마리당 내구도 10 소모. 6초 후 재사용.",
+      "description": "주 손 방패로 우클릭해 돌진합니다(6초 대기). 적대 몹에게 방어력만큼 피해를 주고 보스 외에는 5초간 경직시킵니다. 한 마리당 내구도 10이 닳습니다.",
       "rarity": "prism",
       "set_types": [
         "shield",
@@ -2649,7 +2649,7 @@
       "id": "sharedfate:easy_mode",
       "icon": "minecraft:feather",
       "name": "이지모드",
-      "description": "다음 시련은 나오지 않습니다. 엔드 입장 때 「굳는 손」, 첫 크리스탈 파괴 때 「다시 선 쇠창살」, 엔더 드래곤 체력 절반 때 「부활」.",
+      "description": "엔드 입장 때 「굳는 손」, 첫 크리스탈 파괴 때 「다시 선 쇠창살」, 엔더 드래곤 체력이 절반일 때 「부활」이 나오지 않습니다.",
       "rarity": "trial",
       "weight": 1.0,
       "set_types": [],

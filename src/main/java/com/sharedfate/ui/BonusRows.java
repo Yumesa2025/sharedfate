@@ -60,11 +60,8 @@ public final class BonusRows {
 	public static List<PanelRow> playerRows(StatBonuses bonuses, double damageTaken,
 			boolean armorMasked) {
 		List<PanelRow> rows = new ArrayList<>(8);
-		BonusRow health = BonusRow.flat("최대 체력", "체력", bonuses.maxHealth(),
-				StatRow.Sense.HIGHER_IS_BETTER);
-		// 체력 2 가 하트 한 칸이다. 숫자만으로는 몇 칸인지 세어 봐야 안다.
-		addIfSet(rows, health.withSuffix(
-				"  (하트 " + StatSummary.number(bonuses.maxHealth() / 2.0) + "개)"));
+		addIfSet(rows, new BonusRow("팀 최대 체력", "체력", bonuses.maxHealth(), BonusRow.Kind.HEARTS,
+				StatRow.Sense.HIGHER_IS_BETTER, ""));
 		addIfSet(rows, BonusRow.percent("추가 공격력", "공격", bonuses.attack(),
 				StatRow.Sense.HIGHER_IS_BETTER));
 		// 더하기는 비율로 바꾸지 않는다. 맨손 1 에 +2 는 +200% 지만 검 7 에 +2 는 +29% 라

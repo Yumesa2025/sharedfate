@@ -143,7 +143,7 @@ class TrialCrystalOverchargeTest {
 				.replace(gapSeconds + "초마다", "").replace(shots + "발", "");
 		assertFalse(withoutTimingAndShots.chars().anyMatch(Character::isDigit) || text.contains("하트"),
 				"발당 피해 수치가 적혀 있다: " + text);
-		assertTrue(text.contains("숨으면 막힙니다"), "대응(숨기)이 빠졌다: " + text);
+		assertTrue(text.contains("블록 뒤에 숨으면 막을 수 있습니다"), "대응(숨기)이 빠졌다: " + text);
 		assertFalse(text.contains("빔"), "빔은 2026-10-01 에 걷었다: " + text);
 		assertFalse(text.contains("초당"), "초당 피해가 아니라 발당 피해다: " + text);
 		assertEquals(2, text.split("\\. ").length, "다른 카드처럼 짧은 두 문장이어야 한다: " + text);

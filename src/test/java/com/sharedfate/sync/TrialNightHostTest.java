@@ -320,9 +320,9 @@ class TrialNightHostTest {
 	void 카드_설명이_소환과_사라짐을_말한다() {
 		TrialCatalog.Trial trial = TrialCatalog.byId("sharedfate:night_host");
 		assertNotNull(trial);
-		assertTrue(trial.description().contains("20블록 밖"), trial.description());
+		assertTrue(trial.description().contains("20칸 넘게 떨어진 곳"), trial.description());
 		assertTrue(trial.description().contains("사라집니다"), trial.description());
-		assertFalse(trial.description().contains("20블록 안"), trial.description());
+		assertFalse(trial.description().contains("20칸 안"), trial.description());
 	}
 
 	/**

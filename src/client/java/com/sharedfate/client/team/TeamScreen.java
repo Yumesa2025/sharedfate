@@ -15,6 +15,7 @@ import com.sharedfate.ui.PerkSetLines;
 import com.sharedfate.ui.PerkSetTooltip;
 import com.sharedfate.ui.PerkSetTooltipLines;
 import com.sharedfate.ui.StatRow;
+import com.sharedfate.ui.StatSummary;
 import com.sharedfate.ui.TeamDisbandWarning;
 import com.sharedfate.ui.TeamNameInput;
 import com.sharedfate.ui.TeamCreationCycle;
@@ -444,7 +445,7 @@ public class TeamScreen extends Screen {
 
 			// 숫자 셋은 누를 때마다 다음 값으로 굴러간다. 위 끝을 넘으면 아래 끝으로 돌아온다.
 			addRenderableWidget(cycle(left, formRowY(2), half,
-					"최대 체력 — " + newTeamMaxHealth, TeamCreationTooltips.MAX_HEALTH,
+					"팀 최대 체력 — " + StatSummary.hearts(newTeamMaxHealth), TeamCreationTooltips.MAX_HEALTH,
 					() -> newTeamMaxHealth = TeamCreationCycle.nextMaxHealth(
 							newTeamMaxHealth, MIN_HEALTH, MAX_HEALTH, HEALTH_STEP)));
 			Button swap = addRenderableWidget(cycle(right, formRowY(2), half,
@@ -943,8 +944,7 @@ public class TeamScreen extends Screen {
 		// 「장님 거인」처럼 체력 표시를 가리는 증강이 있어도 이 줄은 그대로 둔다. 그 증강이
 		// 감추는 것은 <b>지금 체력</b>이고, 상한은 어차피 설정 탭에서도 그냥 보인다.
 		// 여기만 「???」로 가리면 두 탭이 서로 다른 말을 하게 된다.
-		graphics.text(this.font, "공유 최대 체력 " + trimZero(ClientTeamState.maxHealth())
-				+ "  (하트 " + trimZero(ClientTeamState.maxHealth() / 2) + "개)",
+		graphics.text(this.font, "팀 최대 체력 " + StatSummary.hearts(ClientTeamState.maxHealth()),
 				left, y, TEXT_MAIN);
 		y += ROW_HEIGHT;
 		graphics.text(this.font, "위치 교환 " + (ClientTeamState.swapEnabled()
@@ -980,7 +980,7 @@ public class TeamScreen extends Screen {
 			// 위치 교환은 두 명이 있어야 돈다. 팀을 만드는 순간에는 언제나 혼자이므로 막지는
 			// 않고, 「지금은 안 돈다」는 사실만 알린다 — 막으면 위치 교환을 쓰는 길이 없어진다.
 			if (newTeamSwapMinutes != TeamCreationCycle.SWAP_OFF) {
-				graphics.text(this.font, "⚠ 위치 교환은 팀원이 둘 이상이어야 돕니다. 혼자면 멈춰 있습니다.",
+				graphics.text(this.font, "⚠ 위치 교환은 팀원이 둘 이상일 때만 작동합니다. 혼자면 멈춰 있습니다.",
 						left, noteY + ROW_HEIGHT * 2, TEXT_WARN);
 			}
 			return;
@@ -1000,7 +1000,7 @@ public class TeamScreen extends Screen {
 		} else if (invitableNames().isEmpty()) {
 			graphics.text(this.font, "초대할 수 있는 접속자가 없습니다.", left, y + 4, TEXT_DIM);
 		} else {
-			graphics.text(this.font, "누르면 곧바로 팀에 들어옵니다. 상대의 개인 아이템은 드랍됩니다.",
+			graphics.text(this.font, "누르면 곧바로 팀에 들어옵니다. 상대의 개인 아이템은 떨어집니다.",
 					left, y + 4, TEXT_WARN);
 		}
 
@@ -1031,8 +1031,7 @@ public class TeamScreen extends Screen {
 			graphics.text(this.font, "설정은 리더만 볼 수 있습니다.", left, y, TEXT_DIM);
 			return;
 		}
-		graphics.text(this.font, "최대 체력 " + trimZero(ClientTeamState.maxHealth())
-				+ "  (하트 " + trimZero(ClientTeamState.maxHealth() / 2) + "개)", left, y, TEXT_MAIN);
+		graphics.text(this.font, "팀 최대 체력 " + StatSummary.hearts(ClientTeamState.maxHealth()), left, y, TEXT_MAIN);
 		y += ROW_HEIGHT;
 		graphics.text(this.font, "위치 교환 " + (ClientTeamState.swapEnabled()
 						? ClientTeamState.swapIntervalMinutes() + "분 주기" : "꺼짐"),
@@ -1073,7 +1072,7 @@ public class TeamScreen extends Screen {
 	// ------------------------------------------------------------------ 능력치
 
 	/**
-	 * 능력치 탭. <b>증강이 무엇을 얼마나 바꿨는지</b>를 바닐라 기본값과 나란히 보여 준다.
+	 * 능력치 탭. <b>증강이 무엇을 얼마나 바꿨는지</b>를 기본값과 나란히 보여 준다.
 	 *
 	 * <p>인벤토리 화면(E) 왼쪽에도 능력치가 뜨지만 그쪽은 「추가 공격력 +35%」처럼 증강·세트가
 	 * 얹은 <b>보정치</b>만 적는다({@link ClientStatRows#bonusGroups}). 이 탭은 무기까지 얹힌
@@ -1101,7 +1100,7 @@ public class TeamScreen extends Screen {
 			return;
 		}
 
-		graphics.text(this.font, "바닐라 기본값 → 지금 값  (증감)", left, y, TEXT_DIM);
+		graphics.text(this.font, "기본값 → 지금 값  (증감)", left, y, TEXT_DIM);
 		y += ROW_HEIGHT + 4;
 
 		y = statRows(graphics, left, y, ClientStatRows.playerRows(player));
@@ -1122,7 +1121,7 @@ public class TeamScreen extends Screen {
 		graphics.text(this.font, "받는 피해·몹 줄은 오를수록 불리해 색이 반대입니다.",
 				left, y, TEXT_DIM);
 		y += ROW_HEIGHT;
-		graphics.text(this.font, "공격력에는 마법부여와 치명타가 빠져 있습니다.", left, y, TEXT_DIM);
+		graphics.text(this.font, "공격력에는 마법 부여와 치명타가 빠져 있습니다.", left, y, TEXT_DIM);
 	}
 
 	/** 줄 묶음 하나를 그리고 다음 줄의 y 를 돌려준다. */
@@ -1314,13 +1313,6 @@ public class TeamScreen extends Screen {
 			}
 		}
 		return count;
-	}
-
-	/** 20.0 처럼 소수점이 의미 없는 값을 "20" 으로 보여 준다. */
-	private static String trimZero(float value) {
-		return value == Math.rint(value)
-				? String.valueOf((long) value)
-				: String.format(java.util.Locale.ROOT, "%.1f", value);
 	}
 
 	/** {@code /shareteam <rest>} 를 서버로 보낸다. */
