@@ -8,7 +8,7 @@
       "id": "sharedfate:light_step",
       "icon": "minecraft:feather",
       "name": "가벼운 발걸음",
-      "description": "낙하 피해가 40% 감소합니다. 대신 넉백을 2배로 받습니다.",
+      "description": "낙하 피해를 40% 덜 받습니다. 대신 일반 공격에 밀리는 힘이 기본 저항 기준으로 2배가 됩니다.",
       "rarity": "silver",
       "set_types": [
         "mobility"
@@ -32,7 +32,7 @@
       "id": "sharedfate:deflated_shield",
       "icon": "minecraft:shield",
       "name": "바람 빠진 방패",
-      "description": "폭발에 받는 피해가 ×0.5 가 됩니다. 대신 일반 넉백 저항이 0.2 감소합니다.",
+      "description": "폭발 피해를 절반만 받습니다. 대신 일반 공격에 밀리는 힘이 기본 저항 기준으로 20% 커집니다.",
       "rarity": "silver",
       "set_types": [
         "defense",
@@ -126,7 +126,7 @@
       "id": "sharedfate:expedition_kit",
       "icon": "minecraft:potion",
       "name": "원정 준비물",
-      "description": "화염 저항·수중 호흡 포션(30분)을 1병씩 얻습니다. 이후 실버가 제외되고 프리즘 확률이 0%보다 크면 골드에서 3%p를 가져옵니다.",
+      "description": "화염 저항·수중 호흡 포션(30분)을 한 병씩 얻습니다. 이후 실버는 골드로 바뀌고, 프리즘이 나올 수 있으면 골드 확률 3%p가 프리즘으로 옮겨갑니다.",
       "rarity": "silver",
       "set_types": [
         "supply",
@@ -159,7 +159,7 @@
       "id": "sharedfate:endless_recovery",
       "icon": "minecraft:ghast_tear",
       "name": "무한 회복, 무한 식비",
-      "description": "재생 I 을 상시 얻습니다. 자연 회복을 제외한 허기 소모가 1.5배가 됩니다.",
+      "description": "항상 재생 I 효과를 받습니다. 대신 자연 회복을 제외한 행동과 효과로 배가 50% 더 빨리 고픕니다.",
       "rarity": "silver",
       "set_types": [
         "survival",
@@ -213,7 +213,7 @@
       "id": "sharedfate:greedy_pickaxe",
       "icon": "minecraft:diamond_pickaxe",
       "name": "욕심 많은 곡괭이",
-      "description": "광물을 캘 때 30% 확률로 하나 더 나옵니다. 대신 성공할 때 도구 내구도가 추가로 닳습니다.",
+      "description": "광석을 캐면 30% 확률로 아이템이 하나 더 나옵니다. 이때만 도구 내구도가 1 더 닳습니다.",
       "rarity": "silver",
       "set_types": [
         "mining"
@@ -244,7 +244,7 @@
       "id": "sharedfate:vein_sense",
       "icon": "minecraft:raw_iron",
       "name": "광맥 감각",
-      "description": "성급함 I 을 상시 얻습니다. 대신 흙과 잔디 블록의 채굴 속도가 감소합니다.",
+      "description": "항상 성급함 I 효과를 받습니다. 대신 흙 종류와 잔디 블록을 캘 때는 채굴 속도가 30% 감소합니다.",
       "rarity": "silver",
       "set_types": [
         "mining"
@@ -269,7 +269,7 @@
       "id": "sharedfate:shared_suffering",
       "icon": "minecraft:iron_chain",
       "name": "동병상련",
-      "description": "팀원이 피해를 받으면 2초간 저항 I 을 얻습니다. 대신 같은 시간 동안 공격력이 5% 감소합니다.",
+      "description": "팀원 한 명이 피해를 받으면 맞은 사람을 포함한 팀 전원이 2초간 저항 I을 얻고 공격력이 5% 감소합니다.",
       "rarity": "silver",
       "set_types": [
         "defense"
@@ -347,7 +347,7 @@
       "id": "sharedfate:health_over_helmet",
       "icon": "minecraft:red_dye",
       "name": "뚝배기 대신 피통",
-      "description": "최대 체력이 6 증가합니다. 대신 머리 방어구를 착용할 수 없습니다.",
+      "description": "팀 최대 체력이 하트 3개 늘어납니다. 대신 머리 방어구를 착용할 수 없습니다.",
       "rarity": "silver",
       "set_types": [
         "survival"
@@ -498,7 +498,7 @@
       "id": "sharedfate:overclock",
       "icon": "minecraft:sugar",
       "name": "오버클럭",
-      "description": "30초마다 10초간 이동 속도가 20% 증가합니다. 대신 그 뒤 5초간 이동 속도가 15% 감소합니다.",
+      "description": "30초마다 이동 속도가 10초간 20% 빨라집니다. 이어서 5초간 평소보다 15% 느려집니다.",
       "rarity": "silver",
       "set_types": [
         "mobility"
@@ -538,7 +538,7 @@
       "id": "sharedfate:hunters_meal",
       "icon": "minecraft:cooked_beef",
       "name": "사냥꾼의 식사",
-      "description": "몹을 처치하면 팀 허기가 2, 포화도가 1 회복됩니다. 대신 엔더 드래곤을 제외한 몹에게 받는 피해가 ×1.1 이 됩니다.",
+      "description": "몹을 처치하면 팀의 허기 1칸과 포화도 1을 회복합니다. 대신 적대 몹에게 받는 피해가 10% 늘어납니다(엔더 드래곤 제외).",
       "rarity": "silver",
       "set_types": [
         "hunt"
@@ -724,7 +724,7 @@
       "min_players": 2,
       "icon": "minecraft:ender_pearl",
       "name": "본진이 바뀐다",
-      "description": "팀원 위치가 바뀔 때 3초간 무적이 됩니다(다른 무적과 시간이 합쳐집니다). 대신 다음 교환부터 교환 주기가 1분으로 고정됩니다.",
+      "description": "팀원끼리 위치를 교환하면 무적 시간이 3초 늘어납니다. 다음 교환부터는 1분마다 위치를 바꿉니다.",
       "rarity": "silver",
       "set_types": [
         "swap"
@@ -944,7 +944,7 @@
       "id": "sharedfate:arrow_guard",
       "icon": "minecraft:arrow",
       "name": "화살막이",
-      "description": "화살과 던진 것에 받는 피해가 ×0.5 가 됩니다. 대신 폭발 피해를 ×1.2 로 받습니다.",
+      "description": "화살 등 투사체 피해를 절반만 받습니다. 대신 폭발 피해를 20% 더 받습니다.",
       "rarity": "silver",
       "set_types": [
         "defense"
@@ -995,7 +995,7 @@
       "id": "sharedfate:woodcutters_greed",
       "icon": "minecraft:oak_log",
       "name": "나무꾼의 욕심",
-      "description": "나무 도끼를 들고 우클릭하면 나무 25개로 무작위 광물을 얻습니다(다이아 10%·금 15%·철 13%·구리 30%·석탄 30%). 2%로 대박이 납니다.",
+      "description": "나무 도끼(주 손) 우클릭으로 원목류 25개 교환(판자 제외). 다이아 10%, 금 15%, 철 13%, 구리·석탄 각 30%, 다이아 128개 2%.",
       "rarity": "silver",
       "set_types": [
         "supply"
@@ -1043,7 +1043,7 @@
       "id": "sharedfate:in_step",
       "icon": "minecraft:goat_horn",
       "name": "발맞춰 걷기",
-      "description": "팀원 전원이 30칸 안에 있으면 이동 속도·공격력이 15% 증가하고 재생 I 을 얻습니다. 대신 적대 몹 체력이 ×1.3 이 됩니다(엔더 드래곤 제외).",
+      "description": "팀원 간 거리가 모두 30칸 이내면 이동 속도·공격력이 15% 오르고 재생 I을 얻습니다. 적대 몹 체력은 항상 30% 늘어납니다(엔더 드래곤 제외).",
       "rarity": "silver",
       "effects": [
         {
@@ -1086,7 +1086,7 @@
       "id": "sharedfate:light_disguise",
       "icon": "minecraft:dried_kelp",
       "name": "가벼운 위장",
-      "description": "움직일 때 허기 소모가 100% 줄어듭니다. 대신 엔더 드래곤을 제외한 몹에게 받는 피해가 ×1.1 이 됩니다.",
+      "description": "이동하거나 점프해도 허기가 줄지 않습니다. 대신 적대 몹에게 받는 피해가 10% 늘어납니다(엔더 드래곤 제외).",
       "rarity": "silver",
       "set_types": [
         "recovery"
@@ -1110,7 +1110,7 @@
       "id": "sharedfate:mukbang",
       "icon": "minecraft:pumpkin_pie",
       "name": "먹방",
-      "description": "배가 불러도 음식을 먹을 수 있고, 허기를 100 까지 쌓아 둘 수 있습니다. 100 이 차도 계속 먹을 수 있습니다.",
+      "description": "허기를 평소의 5배인 50칸까지 채울 수 있습니다. 한도까지 배가 불러도 계속 먹을 수 있습니다.",
       "rarity": "silver",
       "set_types": [
         "recovery"
@@ -1126,7 +1126,7 @@
       "id": "sharedfate:bare_skin_resolve",
       "icon": "minecraft:leather",
       "name": "맨살의 각오",
-      "description": "방어력이 4 증가합니다. 대신 채굴 속도가 25% 감소합니다.",
+      "description": "방어력이 4(갑옷 2칸) 오릅니다. 대신 채굴 속도가 25% 감소합니다.",
       "rarity": "silver",
       "set_types": [
         "defense"
@@ -1151,7 +1151,7 @@
       "id": "sharedfate:small_frame",
       "icon": "minecraft:rabbit_foot",
       "name": "작아진 몸",
-      "description": "몸 크기가 0.85배가 됩니다. 대신 공격 속도가 35% 빨라집니다.",
+      "description": "몸이 15% 작아지고 공격 속도가 35% 빨라집니다.",
       "rarity": "silver",
       "set_types": [
         "power"
@@ -1202,7 +1202,7 @@
       "id": "sharedfate:hushed_step",
       "icon": "minecraft:chainmail_boots",
       "name": "숨죽인 걸음",
-      "description": "웅크린 채로 달리기보다 50% 빠르게 움직입니다. 대신 기본 이동 속도가 10% 감소합니다.",
+      "description": "웅크리고 움직이면 달릴 때보다 50% 빠릅니다. 대신 기본 이동 속도가 10% 감소합니다.",
       "rarity": "silver",
       "set_types": [
         "mobility"
@@ -1480,7 +1480,7 @@
       "id": "sharedfate:trophy_hunter",
       "icon": "minecraft:bone",
       "name": "전리품 사냥꾼",
-      "description": "몹을 처치하면 3초간 처치한 사람의 이동 속도가 20%, 공격력이 3 증가합니다. 대신 엔더 드래곤을 제외한 모든 몹의 체력이 ×1.3 이 됩니다.",
+      "description": "몹을 처치한 사람은 3초간 이동 속도가 20%, 공격력이 3 오릅니다. 적대 몹의 최대 체력은 항상 30% 늘어납니다(엔더 드래곤 제외).",
       "rarity": "silver",
       "set_types": [
         "hunt"
@@ -1872,7 +1872,7 @@
       "min_players": 2,
       "icon": "minecraft:comparator",
       "name": "본진이 바뀔까?",
-      "description": "위치 교환 시점마다 50% 확률로 교환이 일어나지 않습니다. 그래도 교환 때 받는 효과는 그대로 받습니다.",
+      "description": "위치 교환 시간이 되면 50% 확률로 자리를 바꾸지 않습니다. 이때도 위치 교환 효과는 발동합니다.",
       "rarity": "silver",
       "set_types": [
         "swap"
@@ -1907,7 +1907,7 @@
       "min_players": 2,
       "icon": "minecraft:copper_pickaxe",
       "name": "공명",
-      "description": "팀원과 같은 종류 블록을 캐면 둘 다 성급함 III 을 5초 얻습니다.",
+      "description": "팀원이 마지막으로 캔 블록과 같은 종류를 5초 안에 캐면 둘 다 5초간 성급함 III을 얻습니다.",
       "rarity": "silver",
       "set_types": [
         "mining"
@@ -2181,7 +2181,7 @@
       "id": "sharedfate:cudgel",
       "icon": "minecraft:stick",
       "name": "몽둥이찜질",
-      "description": "이 증강을 고른 사람이 막대기로 때리면 넉백이 10 이 됩니다(플레이어에게는 걸리지 않습니다).",
+      "description": "이 증강을 고른 사람이 막대기로 때리면 밀치기 10레벨의 힘으로 밀어냅니다. 플레이어에게는 적용되지 않습니다.",
       "rarity": "silver",
       "set_types": [
         "weapon",
@@ -2269,7 +2269,7 @@
       "id": "sharedfate:porter",
       "icon": "minecraft:chest",
       "name": "짐꾼",
-      "description": "팀 공유 인벤토리가 한 줄(9칸) 늘어나 9×7 이 됩니다.",
+      "description": "팀 공유 인벤토리가 한 줄(9칸) 늘어나 총 63칸이 됩니다.",
       "rarity": "silver",
       "set_types": [
         "blessing"
@@ -2285,7 +2285,7 @@
       "id": "sharedfate:callus",
       "icon": "minecraft:leather",
       "name": "굳은살",
-      "description": "증강으로 늘어난 받는 피해의 증가분이 절반이 됩니다.",
+      "description": "증강 때문에 추가로 받는 피해만 절반으로 줄어듭니다. 예를 들어 20% 더 받던 피해를 10%만 더 받습니다.",
       "rarity": "silver",
       "effects": [
         {
@@ -2354,7 +2354,7 @@
       "id": "sharedfate:undying_oath",
       "icon": "minecraft:totem_of_undying",
       "name": "불사의 맹세",
-      "description": "게임당 한 번, 팀이 죽을 피해를 받아도 죽지 않고 체력이 가득 찹니다. 대신 그 뒤로 이번 게임이 끝날 때까지 최대 체력이 절반이 됩니다.",
+      "description": "게임당 한 번, 팀이 죽을 피해를 받으면 살아남습니다. 팀 최대 체력이 게임이 끝날 때까지 절반이 되고, 줄어든 최대치까지 회복합니다.",
       "rarity": "trial",
       "weight": 0.5,
       "effects": [
@@ -2396,7 +2396,7 @@
       "id": "sharedfate:ender_kinship",
       "icon": "minecraft:ender_pearl",
       "name": "엔더 동화",
-      "description": "엔더맨과 눈이 마주쳐도 적대하지 않습니다. 시련이 달려들게 한 엔더맨은 그대로 덤빕니다.",
+      "description": "엔더맨과 눈이 마주쳐도 공격받지 않습니다. 먼저 때린 엔더맨이나 시련으로 적대하게 된 엔더맨은 여전히 공격합니다.",
       "rarity": "trial",
       "effects": [
         {
@@ -2409,7 +2409,7 @@
       "id": "sharedfate:anchor",
       "icon": "minecraft:heavy_core",
       "name": "닻",
-      "description": "드래곤 시련에서 엔더 파동·착지 충격·엔더폭풍·폭풍 날갯짓의 밀어내는 힘과 공허 흡입의 끌어당기는 힘이 20% 줄어듭니다.",
+      "description": "드래곤 시련에서 엔더 파동·착지 충격·엔더폭풍·폭풍 날갯짓에 밀리는 힘이 20% 줄어듭니다. 공허 흡입에 끌리는 힘도 20% 줄어듭니다.",
       "rarity": "trial",
       "effects": [
         {
@@ -2423,7 +2423,7 @@
       "id": "sharedfate:first_seal",
       "icon": "minecraft:end_crystal",
       "name": "첫 봉인",
-      "description": "드래곤 시련의 「첫 크리스탈」 자리에서 시련이 나오지 않습니다.",
+      "description": "첫 엔드 크리스탈을 부술 때 발동하는 드래곤 시련을 건너뜁니다.",
       "rarity": "trial",
       "weight": 0.5,
       "effects": [
@@ -2437,7 +2437,7 @@
       "id": "sharedfate:landing_ambush",
       "icon": "minecraft:mace",
       "name": "착지 노리기",
-      "description": "드래곤 시련에서 드래곤이 착지해 있는 동안 근접 공격 피해가 15% 증가합니다. 최후의 저항에서는 빠집니다.",
+      "description": "드래곤 시련에서 착지한 엔더 드래곤에게 주는 근접 피해가 15% 늘어납니다. 최후의 저항 중에는 적용되지 않습니다.",
       "rarity": "trial",
       "effects": [
         {
@@ -2451,7 +2451,7 @@
       "id": "sharedfate:sky_archer",
       "icon": "minecraft:bow",
       "name": "하늘 사수",
-      "description": "드래곤 시련에서 날고 있는 드래곤에게 주는 화살 등 투사체 피해가 30% 증가합니다.",
+      "description": "드래곤 시련에서 공중에 있는 엔더 드래곤에게 화살 등 투사체로 30% 더 큰 피해를 줍니다. 최후의 저항 중에도 적용됩니다.",
       "rarity": "trial",
       "effects": [
         {
@@ -2492,7 +2492,7 @@
       "id": "sharedfate:end_adaptation",
       "icon": "minecraft:end_stone",
       "name": "엔드 적응",
-      "description": "팀원이 엔드에 있는 동안 최대 체력이 6 증가합니다.",
+      "description": "팀원 중 한 명이라도 엔드에 있으면 팀 최대 체력이 하트 3개 늘어납니다.",
       "rarity": "trial",
       "effects": [
         {
@@ -2506,7 +2506,7 @@
       "id": "sharedfate:last_rally",
       "icon": "minecraft:goat_horn",
       "name": "결전의 함성",
-      "description": "최후의 저항이 시작될 때 팀이 90초간 지속되는 흡수 III를 한 번 얻습니다.",
+      "description": "최후의 저항이 시작될 때 한 번, 팀이 90초간 흡수 III 효과로 노란 하트 6개를 얻습니다.",
       "rarity": "trial",
       "effects": [
         {
@@ -2520,7 +2520,7 @@
       "id": "sharedfate:shield_counter",
       "icon": "minecraft:shield",
       "name": "반격 자세",
-      "description": "방패로 막으면 3초 안에 막은 사람의 다음 근접 공격이 2배가 됩니다. 대신 방패 내구도 소모량이 평균 약 11% 늘어납니다.",
+      "description": "방패로 막은 뒤 3초 안에 가하는 첫 근접 공격은 피해가 2배가 됩니다. 대신 방패 내구도 소모량이 평균 약 11% 늘어납니다.",
       "rarity": "silver",
       "set_types": [
         "shield"
@@ -2554,7 +2554,7 @@
       "id": "sharedfate:shield_maintenance",
       "icon": "minecraft:shield",
       "name": "방패 손질",
-      "description": "방패 내구도 소모량이 평균 1/3 감소합니다. 방패와 나무 판자를 조합하면 판자 하나당 내구도를 15% 회복합니다.",
+      "description": "방패 내구도 소모량이 평균 1/3 감소합니다. 방패와 나무 판자를 조합하면 판자를 놓은 칸마다 최대 내구도의 15%씩 수리됩니다.",
       "rarity": "silver",
       "set_types": [
         "shield"
@@ -2618,8 +2618,8 @@
     {
       "id": "sharedfate:cracked_crystal",
       "icon": "minecraft:amethyst_shard",
-      "name": "금 간 수정",
-      "description": "최후의 저항에서 회복 크리스탈의 체력이 1이 됩니다.",
+      "name": "금 간 크리스탈",
+      "description": "최후의 저항에서 회복 크리스탈의 체력이 하트 반 개로 줄어듭니다.",
       "rarity": "trial",
       "weight": 1.0,
       "set_types": [],
@@ -2634,7 +2634,7 @@
       "id": "sharedfate:battle_supply",
       "icon": "minecraft:golden_apple",
       "name": "결전 보급",
-      "description": "엔드에 처음 입장하면 황금 사과 10개와 화살 120개를 얻습니다. 이미 입장했다면 즉시 받습니다(게임마다 팀당 한 번).",
+      "description": "게임당 팀에 한 번, 첫 엔드 입장 때 황금 사과 10개와 화살 120개를 받습니다. 팀원이 이미 입장했다면 즉시 받습니다.",
       "rarity": "trial",
       "weight": 1.0,
       "set_types": [],
@@ -2649,7 +2649,7 @@
       "id": "sharedfate:easy_mode",
       "icon": "minecraft:feather",
       "name": "이지모드",
-      "description": "입장 시련의 굳는 손, 첫 크리스탈 시련의 다시 선 쇠창살, 체력 절반 시련의 부활이 나오지 않습니다.",
+      "description": "다음 시련은 나오지 않습니다. 엔드 입장 때 「굳는 손」, 첫 크리스탈 파괴 때 「다시 선 쇠창살」, 엔더 드래곤 체력 절반 때 「부활」.",
       "rarity": "trial",
       "weight": 1.0,
       "set_types": [],

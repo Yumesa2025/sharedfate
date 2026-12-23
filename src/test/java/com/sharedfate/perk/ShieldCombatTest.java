@@ -240,7 +240,7 @@ class ShieldCombatTest {
 	}
 
 	@Test void 설명은_일반_저항과_내구도_소모량을_표시한다() {
-		assertTrue(perk("deflated_shield").description().contains("일반 넉백 저항이 0.2 감소"));
+		assertTrue(perk("deflated_shield").description().contains("일반 공격에 밀리는 힘이 기본 저항 기준으로 20% 커집니다"));
 		assertTrue(perk("shield_counter").description().contains("소모량이 평균 약 11%"));
 		assertTrue(perk("shield_maintenance").description().contains("소모량이 평균 1/3 감소"));
 	}

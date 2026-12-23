@@ -134,8 +134,8 @@ class MiningAuditRegressionTest {
 	void 원정_준비물은_프리즘_확률_조건과_증가폭을_알린다() {
 		PerkRegistry.loadBundled();
 		String text = PerkRegistry.byId("sharedfate:expedition_kit").orElseThrow().description();
-		assertTrue(text.contains("프리즘 확률이 0%보다 크면"));
-		assertTrue(text.contains("골드에서 3%p"));
+		assertTrue(text.contains("프리즘이 나올 수 있으면"));
+		assertTrue(text.contains("골드 확률 3%p가 프리즘으로 옮겨갑니다"));
 	}
 
 	@Test
