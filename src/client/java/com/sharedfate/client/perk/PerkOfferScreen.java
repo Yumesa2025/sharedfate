@@ -1563,7 +1563,7 @@ public class PerkOfferScreen extends Screen {
 								: roundRarity.displayName() + " 라운드"));
 			}
 			return Component.literal(
-					"공유 레벨 " + milestone + " 달성 · 증강 하나를 고르십시오");
+					"공유 레벨 " + milestone + " 달성 · 증강 하나를 고르세요");
 		}
 		String chooser = PerkClientState.chooserName();
 		if (chooser.isEmpty()) {

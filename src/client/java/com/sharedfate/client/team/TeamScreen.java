@@ -908,7 +908,7 @@ public class TeamScreen extends Screen {
 		int y = PANEL_TOP;
 		if (!ClientTeamState.inTeam()) {
 			graphics.text(this.font, "팀에 속해 있지 않습니다.", left, y, TEXT_DIM);
-			graphics.text(this.font, "'팀' 탭에서 새로 만들거나, 리더에게 초대를 받으십시오.",
+			graphics.text(this.font, "'팀' 탭에서 새로 만들거나, 리더에게 초대를 받으세요.",
 					left, y + ROW_HEIGHT, TEXT_DIM);
 			return;
 		}
@@ -965,12 +965,12 @@ public class TeamScreen extends Screen {
 	private void renderTeam(GuiGraphicsExtractor graphics, int left) {
 		int y = PANEL_TOP;
 		if (!ClientTeamState.inTeam()) {
-			graphics.text(this.font, "새 팀 이름을 적고 여덟 가지를 정한 뒤 만드십시오.",
+			graphics.text(this.font, "새 팀 이름을 적고 여덟 가지를 정한 뒤 만드세요.",
 					left, y, TEXT_DIM);
 			// 「팀 만들기」 단추 바로 아래. 여덟 가지 전부 되돌릴 수 없으므로 눈에 띄는 색으로
 			// 적고, 줄 수를 둘로 줄여 창이 낮을 때 닫기 단추와 겹치지 않게 한다.
 			int noteY = formRowY(4) + 4 + FORM_BUTTON_HEIGHT + 6;
-			graphics.text(this.font, "여덟 가지 모두 팀을 만들 때만 정합니다. 바꾸려면 팀을 해체하십시오.",
+			graphics.text(this.font, "여덟 가지 모두 팀을 만들 때만 정합니다. 바꾸려면 팀을 해체하세요.",
 					left, noteY, TEXT_WARN);
 			// 단추가 꺼져 있으면 왜 꺼져 있는지를 늘 보이는 한 줄로 적는다.
 			boolean nameReady = TeamNameInput.valid(newTeamName);
@@ -1150,7 +1150,7 @@ public class TeamScreen extends Screen {
 		}
 		boolean overflows = PanelScroll.overflows(perkContentHeight, perkViewHeight);
 		graphics.text(this.font, "보유 증강 " + owned.size() + "개"
-				+ (overflows ? "  (휠로 넘겨 보십시오)" : ""), left, y, TEXT_MAIN);
+				+ (overflows ? "  (휠로 넘겨 보세요)" : ""), left, y, TEXT_MAIN);
 
 		renderSets(graphics, left);
 
