@@ -16,8 +16,10 @@ public final class StatSummary {
 
 	/** 값을 어떤 모습으로 적을지. */
 	public enum Unit {
-		/** 숫자를 그대로. 방어력·최대 체력처럼 이미 익은 단위에 쓴다. */
+		/** 숫자를 그대로. 방어력처럼 이미 익은 단위에 쓴다. */
 		RAW,
+		/** 팀 체력 2를 하트 하나로 환산한다. */
+		HEARTS,
 		/** 기본값을 100 으로 놓은 백분율. 이동 속도처럼 단위가 낯선 값에 쓴다. */
 		PERCENT
 	}
@@ -71,7 +73,7 @@ public final class StatSummary {
 		if (unit == Unit.PERCENT && Math.abs(base) > EPSILON) {
 			return Math.round(amount / base * 100.0) + "%";
 		}
-		return number(amount);
+		return unit == Unit.HEARTS ? hearts(amount) : number(amount);
 	}
 
 	/** 증감. 부호를 반드시 붙인다 — 「6」과 「+6」은 뜻이 다르다. */
@@ -81,10 +83,21 @@ public final class StatSummary {
 			return (percent > 0 ? "+" : "") + percent + "%";
 		}
 		double difference = current - base;
+		if (unit == Unit.HEARTS) {
+			return hearts(Math.abs(difference)) + (difference > 0 ? " 증가" : difference < 0 ? " 감소" : "");
+		}
 		return (difference > 0 ? "+" : "") + number(difference);
 	}
 
 	/** 20.0 처럼 소수점이 의미 없는 값을 "20" 으로 적는다. 팀 화면의 표기와 같아야 한다. */
+	/** 체력 2가 하트 하나다. 방패의 체력 증가 등으로 반 개가 붙을 수 있다. */
+	public static String hearts(double health) {
+		if (health % 2 == 1) {
+			return health == 1 ? "하트 반 개" : "하트 " + (long) (health / 2) + "개 반";
+		}
+		return "하트 " + number(health / 2) + "개";
+	}
+
 	public static String number(double value) {
 		double rounded = Math.rint(value * 10.0) / 10.0;
 		if (Math.abs(rounded - Math.rint(rounded)) < EPSILON) {

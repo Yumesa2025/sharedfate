@@ -26,6 +26,7 @@ public record BonusRow(String label, String shortLabel, double amount, Kind kind
 		PERCENT,
 		/** 고정값 — 「+2」. 소수 한 자리까지. */
 		FLAT,
+		HEARTS,
 		/** 증강이 가린 값 — {@value StatRow#MASK}. */
 		MASKED,
 		/** 값 없는 안내 한 줄 — 「증강 보정 없음」. 흐리게 적는다. */
@@ -82,7 +83,7 @@ public record BonusRow(String label, String shortLabel, double amount, Kind kind
 	public boolean isZero() {
 		return switch (kind) {
 			case PERCENT -> Math.round(amount * 100.0) == 0L || !Double.isFinite(amount);
-			case FLAT -> "0".equals(flatText(amount));
+			case FLAT, HEARTS -> "0".equals(flatText(amount));
 			default -> false;
 		};
 	}
@@ -92,6 +93,7 @@ public record BonusRow(String label, String shortLabel, double amount, Kind kind
 		return switch (kind) {
 			case PERCENT -> percentText(amount);
 			case FLAT -> flatText(amount);
+			case HEARTS -> StatSummary.delta(0, amount, StatSummary.Unit.HEARTS);
 			case MASKED -> StatRow.MASK;
 			case NOTE -> "";
 		};
