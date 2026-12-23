@@ -56,7 +56,7 @@ import java.util.Map;
  * <pre>{@code
  * {
  *   "type": "supply_drop",
- *   "interval_minutes": 10,
+ *   "interval_minutes": 7,
  *   "priority": 2,
  *   "nothing_chance": 0.30,
  *   "rolls": 1,
@@ -72,7 +72,8 @@ import java.util.Map;
  *
  * <h3>필드</h3>
  * <ul>
- *   <li>{@code interval_minutes} — 보급이 오는 주기(분). 반드시 적는다.
+ *   <li>{@code interval_seconds} — 정수 초로 지정하면 분보다 우선한다. 60~14400</li>
+ *   <li>{@code interval_minutes} — 초 단위 지정이 없을 때 쓰는 주기(분).
  *       {@value #MIN_INTERVAL_MINUTES}~{@value #MAX_INTERVAL_MINUTES}</li>
  *   <li>{@code priority} — 여럿이 켜졌을 때 누가 실제로 도는가. <b>큰 쪽이 이긴다.</b>
  *       안 적으면 0. 0~{@value #MAX_PRIORITY}</li>
@@ -176,8 +177,8 @@ public final class SupplyDropEffect implements PerkEffect {
 
 	/** JSON에서 만든다. 정의가 잘못됐으면 경고를 남기고 null. */
 	public static PerkEffect fromJson(String perkId, int index, JsonObject json) {
-		Integer intervalMinutes = readInterval(perkId, json);
-		if (intervalMinutes == null) {
+		Integer intervalSeconds = readInterval(perkId, json);
+		if (intervalSeconds == null) {
 			return null;
 		}
 
@@ -236,11 +237,23 @@ public final class SupplyDropEffect implements PerkEffect {
 		}
 
 		return new SupplyDropEffect(
-				intervalMinutes * TICKS_PER_MINUTE, priority, nothingChance, rolls, entries);
+				intervalSeconds * 20, priority, nothingChance, rolls, entries);
 	}
 
-	/** {@code interval_minutes} 를 읽는다. {@code intervalMinutes} 로 적어도 같다. */
+	/** 초로 반환한다. 기존 분 단위 정의는 분에서 반올림한 뒤 변환한다. */
 	private static @Nullable Integer readInterval(String perkId, JsonObject json) {
+		if (json.has("interval_seconds")) {
+			Double seconds = PerkEffectType.readDouble(json, "interval_seconds");
+			int min = MIN_INTERVAL_MINUTES * 60;
+			int max = MAX_INTERVAL_MINUTES * 60;
+			if (seconds == null || seconds < min || seconds > max || seconds % 1 != 0) {
+				SharedFateMod.LOGGER.warn(
+						"증강 {}: supply_drop 의 interval_seconds 는 {}~{} 사이의 정수여야 합니다 ({})",
+						perkId, min, max, seconds);
+				return null;
+			}
+			return seconds.intValue();
+		}
 		String key = json.has("interval_minutes") ? "interval_minutes" : "intervalMinutes";
 		Double minutes = PerkEffectType.readDouble(json, key);
 		if (minutes == null || minutes < MIN_INTERVAL_MINUTES || minutes > MAX_INTERVAL_MINUTES) {
@@ -249,7 +262,7 @@ public final class SupplyDropEffect implements PerkEffect {
 					perkId, MIN_INTERVAL_MINUTES, MAX_INTERVAL_MINUTES, minutes);
 			return null;
 		}
-		return (int) Math.round(minutes);
+		return (int) Math.round(minutes) * 60;
 	}
 
 	/** 항목 하나를 읽는다. 잘못됐으면 경고를 남기고 null — 그 항목만 빠지고 나머지는 살아남는다. */
@@ -339,7 +352,7 @@ public final class SupplyDropEffect implements PerkEffect {
 		return intervalTicks;
 	}
 
-	/** 보급이 오는 주기(분). */
+	/** 기존 분 단위 정의용. 남는 초는 버린다. */
 	public int intervalMinutes() {
 		return intervalTicks / TICKS_PER_MINUTE;
 	}
