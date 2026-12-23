@@ -109,7 +109,7 @@
     "ShovelSwordAnvilMixin",
     "ShovelSwordSweepMixin"
   ],
-  "server": ["OpsWhitelistMixin", "OpsWhitelistKickMixin", "OpsJoinMixin", "OpsChatMixin"],
+  "server": ["OpsWhitelistMixin", "OpsWhitelistKickMixin", "OpsJoinMixin", "OpsChatMixin", "OpsAdminBroadcastMixin"],
   "injectors": {
     "defaultRequire": 1
   }
