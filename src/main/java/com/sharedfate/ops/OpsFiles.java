@@ -19,6 +19,9 @@ import static com.sharedfate.ops.OpsConfig.JSON;
 import static java.nio.file.StandardCopyOption.*;
 
 final class OpsFiles {
+	// 운영 모드 파티 상한. 새 배정에는 maxTeamSize가 더 작으면 그 값을 적용한다.
+	private static final int MAX_PARTY = 4;
+
 	record Assignment(String id, long created, List<UUID> members, TeamCreationSettings options) {}
 
 	final Path inbox, results, status, counter;
@@ -174,7 +177,7 @@ final class OpsFiles {
 			if (!members.add(member))
 				throw new Rejection("bad_member", "배정 명단에 중복된 UUID가 있습니다.");
 		}
-		if (members.isEmpty() || members.size() > Math.min(3, max))
+		if (members.isEmpty() || members.size() > Math.min(MAX_PARTY, max))
 			throw new Rejection("member_count", "배정 인원이 허용 범위를 벗어났습니다.");
 		TeamCreationSettings options = defaults;
 		if (json.has("options")) {
@@ -280,7 +283,7 @@ final class OpsFiles {
 	Assignment claimed() throws IOException {
 		var paths = candidates(inbox.resolve("claimed"));
 		if (paths.size() > 1) throw new IOException("처리 중인 배정이 여러 개입니다.");
-		return paths.isEmpty() ? null : parse(paths.getFirst(), read(paths.getFirst()), 3);
+		return paths.isEmpty() ? null : parse(paths.getFirst(), read(paths.getFirst()), MAX_PARTY);
 	}
 
 	boolean hasPending() throws IOException {
