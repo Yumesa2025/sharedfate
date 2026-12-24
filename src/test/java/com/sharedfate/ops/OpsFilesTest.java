@@ -371,6 +371,23 @@ class OpsFilesTest {
 		assertFalse(Files.exists(files.inbox.resolve("rejected/bad.json")));
 	}
 
+	@Test void 네_명_배정을_접수하고_재시작_뒤에도_이어받는다() throws IOException {
+		var members = List.of(A, B, UUID.randomUUID(), UUID.randomUUID());
+		var data = valid("four", 0);
+		data.add("members", OpsConfig.JSON.toJsonTree(members));
+		OpsFiles.write(files.inbox.resolve("four.json"), data, false);
+		var assignment = files.poll(NOW, 4, true);
+		assertNotNull(assignment);
+		assertEquals(members, assignment.members());
+		assertEquals(assignment, new OpsFiles(root, OpsConfig.load(root), 28).claimed());
+	}
+
+	@Test void 설정이_다섯_명을_허용해도_운영_상한을_넘으면_거절한다() throws IOException {
+		var data = valid("five", 0);
+		data.add("members", OpsConfig.JSON.toJsonTree(List.of(A, B, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID())));
+		rejected("five", data.toString(), 5, "member_count");
+	}
+
 	@Test void 거절_사유와_경계() throws IOException {
 		rejected("missing", "{}", 3, "parse_error");
 		rejected("json", "{", 3, "parse_error");
