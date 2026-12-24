@@ -132,6 +132,10 @@ process_pending_reset() {
 		/*) ;;
 		*) die "월드 경로는 절대 경로여야 합니다: $world_target" ;;
 	esac
+	# dirname 검사만으로는 서버 루트나 상위 폴더를 가리키는 경로를 걸러낼 수 없다.
+	case "/$world_target/" in
+		*/./*|*/../*) die "월드 경로에 . 이나 .. 가 들어 있습니다: $world_target" ;;
+	esac
 
 	world_target="${world_target%/}"
 	world_parent="$(dirname "$world_target")"
