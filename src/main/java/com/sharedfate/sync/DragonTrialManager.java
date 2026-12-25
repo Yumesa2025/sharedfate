@@ -1230,6 +1230,10 @@ public final class DragonTrialManager {
 				DragonLastStand.holdShield(server, end, dragon, now);
 				continue;
 			}
+			// 명령으로 틱 사이에 열거나 강제 종료 뒤 복원해도 입장 0틱부터 실행한다.
+			if (session.peekTrigger() == TrialCatalog.Trigger.ENTRY) {
+				readyAt(session, now);
+			}
 			boolean lastStandBegins = detectTriggers(end, dragon, session, now);
 			// ⚠ 최후의 저항은 카드가 아니라 별개의 보스전이고, 열리는 순간 아래 셋을 전부
 			// 멈춘다 — 룰렛·시련·패시브. 「시련이 전부 멈춥니다」가 이 continue 한 줄이다.
@@ -1277,7 +1281,7 @@ public final class DragonTrialManager {
 			// 돈다 — 섞으면 「이번 판이 왜 어려웠나」를 나눌 수 없다. 입장 연출 동안에는 연쇄 포격만
 			// 쉰다 — 이어진 전투의 연출이 포격 위상과 따로 다시 돈다(DragonPassives.tick 설명).
 			DragonPassives.tick(end, dragon, members, session.startedTick(), now,
-					TrialEntrance.managesCrystals(session, now));
+					TrialEntrance.protecting(session, now));
 			TrialRisks.tick(end, dragon, members, session, now);
 		}
 		if (!finished.isEmpty()) {
@@ -1811,9 +1815,17 @@ public final class DragonTrialManager {
 	 * 전멸이 곧 월드 삭제인 판에서 돌려 보고 발견할 수 없다.
 	 */
 	static boolean trialDue(DragonTrialSession session, long now) {
-		long readyAt = READY_AT.computeIfAbsent(session.teamId(),
-				teamId -> now + delayTicksFor(session.peekTrigger()));
-		return now >= readyAt;
+		return now >= readyAt(session, now);
+	}
+
+	private static long readyAt(DragonTrialSession session, long now) {
+		return READY_AT.computeIfAbsent(session.teamId(), teamId -> {
+			TrialCatalog.Trigger trigger = session.peekTrigger();
+			if (trigger == TrialCatalog.Trigger.ENTRY) {
+				session.startEntrance(now);
+			}
+			return now + delayTicksFor(trigger);
+		});
 	}
 
 	/** 이 자리가 정한 지연. 자리를 모르면 기다리는 쪽이다. */

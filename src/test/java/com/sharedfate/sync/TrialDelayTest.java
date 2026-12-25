@@ -239,7 +239,18 @@ class TrialDelayTest {
 		assertNotEquals(100, TrialEntrance.REVIVE_SHOW_TICKS,
 				"「부활」 카드와 같은 값이면 TrialCrystalRevive 의 열쇠가 겹칠 수 있다");
 		assertEquals(TrialEntrance.VANISH_TICKS + TrialEntrance.PERCH_TICKS
-						+ TrialEntrance.REVIVE_SHOW_TICKS,
-				TrialEntrance.CINEMATIC_TICKS, "단계 셋을 더한 것이 연출 길이다");
+						+ TrialEntrance.HOVER_EXTRA_TICKS + TrialEntrance.REVIVE_SHOW_TICKS,
+				TrialEntrance.CINEMATIC_TICKS, "단계 넷을 더한 것이 연출 길이다");
+	}
+
+	@Test
+	void 첫_실행이_늦어도_입장과_룰렛의_시계가_함께_출발한다() {
+		DragonTrialSession session = session(Trigger.ENTRY);
+		long first = session.entranceTick() + 1;
+		assertFalse(DragonTrialManager.trialDue(session, first));
+		assertEquals(first, session.entranceTick(), "0틱을 놓치면 타이틀과 크리스탈 거두기가 빠진다");
+		assertFalse(DragonTrialManager.trialDue(session, first + 669));
+		assertTrue(DragonTrialManager.trialDue(session, first + 670));
+		assertEquals(first, session.entranceTick());
 	}
 }

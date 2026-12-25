@@ -1,6 +1,12 @@
 package com.sharedfate.sync;
 
 import com.sharedfate.SharedFateMod;
+import com.sharedfate.team.ShareTeam;
+import com.sharedfate.team.TeamManager;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.hurtingprojectile.DragonFireball;
+import net.minecraft.world.level.Level;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -27,9 +33,9 @@ import java.util.List;
  *
  * <pre>
  * 0                            타이틀 「엔더 드래곤 시련 전투」 · 기둥 위 크리스탈을 거둔다
- * 0 .. {@value #VANISH_TICKS}      빈 하늘. 중앙 상공으로 고리가 조여든다
- * {@value #VANISH_TICKS}            드래곤을 중앙 상공으로 끌어올리기 시작
- * .. +{@value #PERCH_TICKS}         끌려오는 동안 궤적. 마지막 틱에 착석 연출
+ * 0 .. {@value #VANISH_TICKS}      드래곤은 중앙 높은 곳에 머물고 아래 고리가 조여든다
+ * .. +{@value #PERCH_TICKS}         부활 자리까지 내려오며 궤적을 남긴다
+ * .. +{@value #HOVER_EXTRA_TICKS}   중앙 상공에서 대기한다
  * .. +{@value #REVIVE_SHOW_TICKS}   크리스탈 부활 연출({@link TrialCrystalRevive} 그대로)
  * {@value #CINEMATIC_TICKS}          부활 완료 — 연출이 끝난다
  * .. +{@value #SETTLE_TICKS}        숨 돌리는 틈
@@ -102,7 +108,7 @@ import java.util.List;
  *
  * <p>그래서 {@link #managesCrystals} 가 참인 동안 {@code DragonTrialManager.detectTriggers} 는
  * <b>크리스탈을 세지 않고 기준값도 적지 않는다.</b> 기준값은 연출이 <b>완전히</b> 끝난 뒤에
- * 그때 서 있는 개수로 처음 적힌다. 부활 연출이 <b>시작될 때</b>(2단계 끝) 크리스탈이 이미 서는데도
+ * 그때 서 있는 개수로 처음 적힌다. 부활 연출이 <b>시작될 때</b>(추가 대기 끝) 크리스탈이 이미 서는데도
  * 3단계 내내 참으로 두는 이유가 있다 — 그 구간에 사람이 기둥 위로 올라오면
  * {@code TrialCrystalRevive.prune} 이 그 크리스탈을 거두므로, 거기서 기준값을 적었다면
  * <b>「첫 크리스탈」이 사람 하나가 올라선 것만으로 터진다.</b>
@@ -110,23 +116,8 @@ import java.util.List;
  * <p>연출이 끝나면 크리스탈은 열 개가 살아 있고 무적도 풀려 <b>바닐라와 같은 상태</b>다. 그
  * 뒤로는 두 자리가 평소대로 돈다.
  *
- * <h2>⚠ 크리스탈이 없는 10초 동안 바닐라가 착지를 굴릴 수 있다</h2>
- *
- * <p>26.3 {@code DragonHoldingPatternPhase} 는 원을 <b>한 바퀴 다 돌아 경로가 끝난 틱</b>에
- * 「크리스탈이 하나도 안 남았으면」 착지를 굴린다. 1단계에는 정말로 하나도 없으므로 그 굴림이
- * 나올 수 있다.
- *
- * <p><b>그래도 여기서 막지 않는다.</b> 막는 길은 페이즈를 만지는 것뿐이고 그것은 이 저장소가
- * 금지한 일이다. 대신 이렇게 정리된다.
- *
- * <ul>
- *   <li>한 바퀴가 200틱 안에 끝나고 거기서 굴림까지 맞아야 하므로 <b>자주 일어나지 않는다</b></li>
- *   <li>일어나도 2단계가 드래곤을 중앙 상공으로 <b>당겨 올린다.</b> 당기기가 바닐라 비행을
- *       이기는 것은 {@link TrialCrystalRevive#hold} 에 바이트코드 근거가 적혀 있다</li>
- *   <li>3단계가 끝나면 크리스탈이 열 개 서므로 바닐라 판단이 <b>스스로 제자리로 돌아온다</b></li>
- * </ul>
- *
- * <p>「부활」 카드도 같은 노출을 안고 있다 — 그쪽은 크리스탈이 전부 깨진 뒤에 도는 카드다.
+ * <p>위치를 붙들어도 바닐라 페이즈는 계속 돈다. 접촉과 브레스 피해는
+ * {@link #blocksDamage} 에서 입장 팀에 한해 따로 거른다.
  *
  * <h2>점 예산</h2>
  *
@@ -148,15 +139,12 @@ public final class TrialEntrance {
 	 */
 	static final int VANISH_TICKS = 200;
 
-	/**
-	 * 드래곤이 중앙 상공으로 끌려오는 시간(틱). 2초.
-	 *
-	 * <p>{@link TrialCrystalRevive#hold} 가 매 틱 남은 거리의 20%를 당기므로 40틱이면 남은
-	 * 거리가 {@code 0.8^40 ≈ 0.00013} 배다 — 아레나를 가로지르는 80칸에서 출발해도 1cm 안이다.
-	 * <b>더 짧게 잡으면 부활 연출이 시작될 때 드래곤이 아직 오는 중</b>이고, 그러면 사람이 정한
-	 * 「중앙위에서 생긴<b>다음</b> 크리스탈 부활」 순서가 깨진다.
-	 */
+	/** 높은 대기 지점에서 부활 자리로 내려오는 시간(틱). */
 	static final int PERCH_TICKS = 40;
+
+	/** 사용자 요청 2026-12-25, 바꾸려면 이 값만. 중앙 상공에서 15초 더 기다린다. */
+	static final int HOVER_EXTRA_TICKS = 300;
+	static final int REVIVE_START = VANISH_TICKS + PERCH_TICKS + HOVER_EXTRA_TICKS;
 
 	/**
 	 * 크리스탈 부활 연출의 길이(틱). 5.5초.
@@ -185,7 +173,7 @@ public final class TrialEntrance {
 	static final int SETTLE_TICKS = 20;
 
 	/** 연출 자체의 길이. 이 틱에 크리스탈 부활이 완료된다. */
-	static final int CINEMATIC_TICKS = VANISH_TICKS + PERCH_TICKS + REVIVE_SHOW_TICKS;
+	static final int CINEMATIC_TICKS = REVIVE_START + REVIVE_SHOW_TICKS;
 
 	/**
 	 * 전투가 열린 뒤 <b>입장 룰렛이 열리기까지</b>의 틱.
@@ -297,10 +285,32 @@ public final class TrialEntrance {
 	 * 다음 틱부터가 「바닐라와 같은 상태」다.
 	 */
 	public static boolean managesCrystals(@Nullable DragonTrialSession session, long now) {
-		if (session == null) {
+		if (session == null || session.peekTrigger() != TrialCatalog.Trigger.ENTRY) {
 			return false;
 		}
 		return TrialRisks.elapsedSinceGrant(now, session.entranceTick()) <= CINEMATIC_TICKS;
+	}
+
+	/** 정지 화면이 뜨는 틱에도 월드의 피해 처리가 먼저 돈다. 선택이 끝나면 같은 틱에도 바로 풀린다. */
+	static boolean protecting(@Nullable DragonTrialSession session, long now) {
+		return session != null && session.trialsEnabled() && !session.suspended()
+				&& session.peekTrigger() == TrialCatalog.Trigger.ENTRY
+				&& TrialRisks.elapsedSinceGrant(now, session.entranceTick()) <= ROULETTE_DELAY_TICKS;
+	}
+
+	// 26.4의 화염구와 착지 브레스는 모두 구름에 드래곤을 소유자로 기록한다.
+	// 즉시 피해의 직접 원인은 구름이지만 가해자는 드래곤이다. 다른 물약 구름은 통과시킨다.
+	static boolean dragonAttack(@Nullable Entity attacker, @Nullable Entity direct) {
+		return attacker instanceof EnderDragon || direct instanceof EnderDragon || direct instanceof DragonFireball;
+	}
+
+	public static boolean blocksDamage(LivingEntity target, DamageSource source) {
+		if (!(target instanceof ServerPlayer player) || player.level().dimension() != Level.END
+				|| !dragonAttack(source.getEntity(), source.getDirectEntity())) {
+			return false;
+		}
+		ShareTeam team = TeamManager.get(player.level().getServer()).teamOf(player.getUUID());
+		return team != null && protecting(DragonTrialManager.sessionOf(team.teamId()), player.level().getGameTime());
 	}
 
 	/**
@@ -314,45 +324,34 @@ public final class TrialEntrance {
 	 */
 	public static void tick(@Nullable ServerLevel end, @Nullable EnderDragon dragon,
 			@Nullable List<ServerPlayer> members, @Nullable DragonTrialSession session, long now) {
-		if (end == null || session == null) {
+		if (end == null || !protecting(session, now)) {
 			return;
 		}
-		// 원점은 전투가 열린 틱이 아니라 입장 연출의 원점이다 — 연출 도중 전투가 멈췄다 이어지면 그것만
-		// 이은 틱으로 옮겨 처음부터 다시 돈다(DragonTrialSession.entranceTick).
-		long started = session.entranceTick();
-		long elapsed = TrialRisks.elapsedSinceGrant(now, started);
-		if (elapsed > CINEMATIC_TICKS) {
-			return;
-		}
-
-		if (elapsed < VANISH_TICKS) {
-			vanish(end, members, elapsed);
-			return;
-		}
-		if (elapsed < VANISH_TICKS + PERCH_TICKS) {
+		long elapsed = TrialRisks.elapsedSinceGrant(now, session.entranceTick());
+		if (elapsed >= VANISH_TICKS && elapsed < VANISH_TICKS + PERCH_TICKS) {
 			perch(end, dragon, members, elapsed - VANISH_TICKS);
 			return;
 		}
-		// 3단계. 크리스탈을 세우고 빔을 긋는 일은 「부활」 카드의 실행기가 그대로 한다 — 연출을
-		// 여기서 다시 짜면 두 벌이 되어 언젠가 한쪽만 고쳐진다.
-		// ⚠ 드래곤을 붙드는 일만은 여기서 한다. 2026-10-18 에 「부활」 카드가 드래곤을 중앙 상공에
-		// 붙드는 대가를 걷으면서 그 실행기가 hold 를 부르지 않게 됐다 — 입장 연출은 여전히
-		// 「중앙위에서」 부활해야 하므로, 부활이 끝나는 틱(CINEMATIC_TICKS) 전까지 매 틱 붙든다.
-		if (elapsed < CINEMATIC_TICKS && dragon != null && dragon.isAlive()) {
-			Vec3 perch = TrialCrystalRevive.perchOver(end);
-			if (perch != null) {
-				TrialCrystalRevive.hold(dragon, perch);
+		Vec3 perch = TrialCrystalRevive.perchOver(end);
+		// 첫 틱부터 중앙 위에 붙들되, 처음에는 더 높게 두어 2단계의 이동 궤적을 살린다.
+		if (perch != null && dragon != null && dragon.isAlive()) {
+			TrialCrystalRevive.hold(dragon, elapsed < VANISH_TICKS ? perch.add(0, 20, 0) : perch);
+		}
+		if (elapsed < VANISH_TICKS) {
+			vanish(end, members, elapsed);
+		} else if (elapsed <= CINEMATIC_TICKS) {
+			halo(end, dragon, elapsed - VANISH_TICKS - PERCH_TICKS);
+			if (elapsed >= REVIVE_START) {
+				TrialCrystalRevive.tick(end, dragon, members, REVIVE_KEY,
+						session.entranceTick() + REVIVE_START, now, REVIVE);
 			}
 		}
-		long reviveGranted = started + VANISH_TICKS + PERCH_TICKS;
-		TrialCrystalRevive.tick(end, dragon, members, REVIVE_KEY, reviveGranted, now, REVIVE);
-		halo(end, dragon, elapsed - (VANISH_TICKS + PERCH_TICKS));
 	}
 
 	// ------------------------------------------------------------------ 1단계 — 크리스탈이 사라진다
 
 	/**
-	 * 크리스탈을 거두고, 빈 하늘의 중앙 상공으로 고리를 조인다.
+	 * 크리스탈을 거두고, 중앙 상공으로 고리를 조인다.
 	 *
 	 * <p>거두는 것은 <b>첫 틱에 한 번뿐</b>이다. 매 틱 훑으면 두 가지가 나빠진다 — 개체 조회가
 	 * 200틱 내내 헛돌고, <b>사람이 손에 들고 다니다 놓은 크리스탈까지 먹는다.</b> 그것은 전투
@@ -425,7 +424,7 @@ public final class TrialEntrance {
 	// ------------------------------------------------------------------ 2단계 — 드래곤이 자리를 잡는다
 
 	/**
-	 * 드래곤을 중앙 상공으로 끌어올린다.
+	 * 드래곤을 부활 자리로 내린다.
 	 *
 	 * <p>{@link TrialCrystalRevive#hold} 를 쓴다 — 부위를 함께 밀고 위치 동기화 깃발까지 세우는
 	 * 일이 그 안에 있어서, 여기서 다시 짜면 <b>보이는 곳에 없는데 맞는</b> 한 틱이 되살아난다.
@@ -495,7 +494,7 @@ public final class TrialEntrance {
 	 * 합이 예산 안인 것은 그쪽이 128점으로 내려갔기 때문이다 — 둘을 합친 가장 바쁜 틱이
 	 * {@code 128 + }{@value #HALO_POINTS} 다.
 	 *
-	 * @param step 부활 연출이 시작된 뒤 흐른 틱
+	 * @param step 추가 대기가 시작된 뒤 흐른 틱
 	 */
 	private static void halo(ServerLevel end, @Nullable EnderDragon dragon, long step) {
 		if (dragon == null || !dragon.isAlive() || step % 2L == 0L) {

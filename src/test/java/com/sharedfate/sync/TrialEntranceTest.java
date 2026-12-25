@@ -1,5 +1,8 @@
 package com.sharedfate.sync;
 
+import net.minecraft.world.entity.AreaEffectCloud;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.projectile.hurtingprojectile.DragonFireball;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
@@ -9,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -45,7 +49,52 @@ class TrialEntranceTest {
 	private static final long STARTED = 1_000L;
 
 	private static DragonTrialSession session() {
-		return new DragonTrialSession(UUID.randomUUID(), STARTED, true);
+		DragonTrialSession session = new DragonTrialSession(UUID.randomUUID(), STARTED, true);
+		session.fire(TrialCatalog.Trigger.ENTRY);
+		return session;
+	}
+
+	@Test
+	void 입장_시간표와_첫_연쇄_포격() {
+		assertEquals(200, TrialEntrance.VANISH_TICKS);
+		assertEquals(240, TrialEntrance.VANISH_TICKS + TrialEntrance.PERCH_TICKS);
+		assertEquals(300, TrialEntrance.HOVER_EXTRA_TICKS);
+		assertEquals(540, TrialEntrance.REVIVE_START);
+		assertEquals(650, TrialEntrance.CINEMATIC_TICKS);
+		assertEquals(670, TrialCatalog.Trigger.ENTRY.delayTicks());
+		int period = DragonFireBarrage.PERIOD_TICKS;
+		for (int tick = 0; tick <= 800; tick++) {
+			assertEquals(tick >= 720, TrialRisks.remainingTicks(STARTED + tick, STARTED, period)
+					<= DragonFireBarrage.LEAD_TICKS);
+			assertEquals(tick == 800, TrialRisks.firesAt(STARTED + tick, STARTED, period));
+		}
+	}
+
+	@Test
+	void 드래곤_접촉과_화염구와_브레스만_입장_구간에_막는다() throws Exception {
+		var field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+		field.setAccessible(true);
+		var unsafe = (sun.misc.Unsafe) field.get(null);
+		var dragon = (EnderDragon) unsafe.allocateInstance(EnderDragon.class);
+		var fireball = (DragonFireball) unsafe.allocateInstance(DragonFireball.class);
+		var cloud = (AreaEffectCloud) unsafe.allocateInstance(AreaEffectCloud.class);
+		assertTrue(TrialEntrance.dragonAttack(dragon, dragon));
+		assertTrue(TrialEntrance.dragonAttack(null, fireball));
+		assertTrue(TrialEntrance.dragonAttack(dragon, cloud));
+		assertFalse(TrialEntrance.dragonAttack(null, cloud));
+		assertFalse(TrialEntrance.dragonAttack(null, null));
+		DragonTrialSession session = session();
+		for (int tick = 0; tick <= 670; tick++) {
+			assertTrue(TrialEntrance.protecting(session, STARTED + tick));
+			assertEquals(tick <= 650, TrialEntrance.managesCrystals(session, STARTED + tick));
+		}
+		assertFalse(TrialEntrance.protecting(session, STARTED + 671));
+		session.beginChoice();
+		session.skipChoice();
+		// 예전 판의 짧은 연출을 이미 마친 세션도 새 길이 때문에 다시 붙들리지 않는다.
+		assertFalse(TrialEntrance.protecting(session, STARTED + 370));
+		assertFalse(TrialEntrance.managesCrystals(session, STARTED + 370));
+		assertFalse(TrialEntrance.protecting(new DragonTrialSession(UUID.randomUUID(), STARTED, false), STARTED));
 	}
 
 	/**
@@ -65,7 +114,7 @@ class TrialEntranceTest {
 						STARTED + TrialEntrance.VANISH_TICKS - 1),
 				"빈 하늘 구간 — 크리스탈이 하나도 없다");
 		assertTrue(TrialEntrance.managesCrystals(session,
-						STARTED + TrialEntrance.VANISH_TICKS + TrialEntrance.PERCH_TICKS),
+						STARTED + TrialEntrance.REVIVE_START),
 				"부활이 시작되는 틱. 크리스탈이 서지만 아직 무적이고 거둬질 수도 있다");
 		assertTrue(TrialEntrance.managesCrystals(session,
 						STARTED + TrialEntrance.CINEMATIC_TICKS),
@@ -85,7 +134,7 @@ class TrialEntranceTest {
 	@Test
 	void 부활이_도는_동안에도_세지_않는다() {
 		DragonTrialSession session = session();
-		long reviveStart = STARTED + TrialEntrance.VANISH_TICKS + TrialEntrance.PERCH_TICKS;
+		long reviveStart = STARTED + TrialEntrance.REVIVE_START;
 
 		for (long now = reviveStart; now <= STARTED + TrialEntrance.CINEMATIC_TICKS; now++) {
 			assertTrue(TrialEntrance.managesCrystals(session, now),

@@ -354,6 +354,11 @@ public final class DragonTrialSession {
 		return entranceTick;
 	}
 
+	/** 세션 생성과 첫 실행이 서로 다른 틱이어도 거두기와 룰렛 대기를 함께 시작한다. */
+	void startEntrance(long now) {
+		entranceTick = now;
+	}
+
 	/** 전투가 일시 중단되었는가. */
 	public boolean suspended() {
 		return suspended;
