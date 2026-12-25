@@ -11,7 +11,7 @@ import net.minecraft.world.item.ItemStack;
  *
  * <ul>
  *   <li>책장이 {@value #REQUIRED_SHELVES}개 이상이면 <b>세 칸 모두 등급 {@value #GRADE}</b>이다.
- *       결과는 바닐라가 30레벨로 뽑을 때와 똑같은 난수·품질이다 — 칸마다 바닐라 씨앗
+ *       신발의 가벼운 착지 추가 전까지는 바닐라 30레벨과 같다 — 칸마다 바닐라 씨앗
  *       ({@code enchantmentSeed + 칸})을 그대로 쓰므로 세 칸은 서로 따로 뽑힌다.</li>
  *   <li>책장이 그보다 적으면 <b>세 칸 모두 비운다.</b> 인챈트할 수 없다.</li>
  *   <li>{@value #REQUIRED_SHELVES}개를 넘는 책장은 아무것도 더 주지 않는다.</li>
@@ -27,6 +27,9 @@ public final class EnchantmentTableRules {
 
 	/** 세 칸 모두의 마법부여 등급. 바닐라 인챈트 탁자의 최고 등급이다. */
 	public static final int GRADE = 30;
+
+	/** 사용자 요청 2026-12-26, 바꾸려면 이 값만. 신발에 가벼운 착지 IV를 추가할 확률(자연 당첨 포함 약 30%). */
+	public static final int FEATHER_FALLING_CHANCE_PERCENT = 29;
 
 	/** 칸마다 요구하고 걷는 청금석 개수. */
 	public static final int LAPIS_COST = 3;
