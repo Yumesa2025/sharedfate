@@ -73,7 +73,7 @@ public final class DragonPassives {
 	 * 이어지면 승리한 팀이 귀환 포털로 걸어가다 맞는다.
 	 *
 	 * <p>⚠ <b>입장 연출 동안에는 연쇄 포격을 쉰다</b>({@code entranceRunning}). 처음 열린 전투에서는
-	 * 연출(18.5초)이 첫 포격의 예고(36초)보다 먼저 끝나 아무것도 바뀌지 않는다. 쉬는 것이 일을
+	 * 연출(33.5초)이 첫 포격의 예고(36초)보다 먼저 끝나 아무것도 바뀌지 않는다. 쉬는 것이 일을
 	 * 하는 것은 <b>연출 도중 끊겼다 이어진 전투</b>다 — 연출은 이은 틱({@code entranceTick})에서
 	 * 처음부터 다시 돌지만 포격 위상은 {@code granted} 그대로라 40초 주기 어디에서든 연출과 겹칠 수
 	 * 있었다. 쉬는 동안 예고를 놓을 틱을 지나치면 그 주기는 건너뛴다 — 예고가 모자란 포격은 놓지
@@ -81,7 +81,7 @@ public final class DragonPassives {
 	 *
 	 * @param granted         전투가 열린 틱({@link DragonTrialSession#startedTick()})
 	 * @param now             지금 게임 시각. 시련 룰렛이 시간을 멈추면 이 값도 멈춰 위상이 함께 선다
-	 * @param entranceRunning 입장 연출이 도는 중인가({@code TrialEntrance.managesCrystals})
+	 * @param entranceRunning 입장 연출이 도는 중인가({@code TrialEntrance.protecting})
 	 */
 	public static void tick(@Nullable ServerLevel end, @Nullable EnderDragon dragon,
 			@Nullable List<ServerPlayer> members, long granted, long now, boolean entranceRunning) {

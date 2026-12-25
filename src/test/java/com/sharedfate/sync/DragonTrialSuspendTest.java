@@ -97,6 +97,7 @@ class DragonTrialSuspendTest {
 	@Test
 	void 연출을_다시_돌리면_원점만_옮긴다() {
 		DragonTrialSession session = new DragonTrialSession(UUID.randomUUID(), 1_000L, true);
+		session.fire(TrialCatalog.Trigger.ENTRY);
 		assertEquals(1_000L, session.entranceTick());
 		session.suspend(true, 1500.0F, -1);
 		assertTrue(session.resume(9_000L));
