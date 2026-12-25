@@ -13,6 +13,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.sharedfate.SharedFateMod;
 import com.sharedfate.ops.OpsServer;
+import com.sharedfate.ops.OpsPerkWatch;
 import com.sharedfate.ops.OpsServer.AbandonAction;
 import com.sharedfate.config.SharedFateConfig;
 import com.sharedfate.net.ClientVersionRegistry;
@@ -93,6 +94,7 @@ public final class ShareTeamCommand {
 							.executes(ShareTeamCommand::disbandPrompt)
 							.then(Commands.literal("confirm").executes(ShareTeamCommand::disband)));
 		} else {
+			OpsPerkWatch.register(dispatcher);
 			Command<CommandSourceStack> ask = ctx -> OpsServer.abandon(ctx.getSource().getPlayerOrException(), AbandonAction.ASK);
 			Command<CommandSourceStack> yes = ctx -> OpsServer.abandon(ctx.getSource().getPlayerOrException(), AbandonAction.YES);
 			Command<CommandSourceStack> no = ctx -> OpsServer.abandon(ctx.getSource().getPlayerOrException(), AbandonAction.NO);

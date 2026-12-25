@@ -76,6 +76,8 @@ final class OpsRun {
 	Map<UUID, String> sources = new HashMap<>();
 	Map<String, UUID> holders = new HashMap<>();
 	Map<String, Choice> choices = new HashMap<>();
+	// 선택자가 없는 투표와 연쇄 지급도 구분한다. 결과 파일에는 내보내지 않는다.
+	Map<String, OpsPerkWatch.Source> perkSources = new HashMap<>();
 	Map<UUID, Double> dealt = new HashMap<>();
 	Map<UUID, Integer> kills = new HashMap<>();
 	int rerollsUsed;
@@ -99,6 +101,7 @@ final class OpsRun {
 
 	void upgrade(OpsFiles.Assignment claimed) {
 		if (assignment.options() == null) assignment = claimed;
+		if (perkSources == null) perkSources = new HashMap<>();
 		if (choices == null) choices = new HashMap<>();
 		if (dealt == null) dealt = new HashMap<>();
 		if (kills == null) kills = new HashMap<>();
@@ -119,6 +122,11 @@ final class OpsRun {
 		choices.keySet().retainAll(state.ownedPerks);
 		if (chooser != null) choices.put(id, new Choice(chooser, timestamp(now), level));
 		else choices.remove(id);
+	}
+
+	void recordSources(String id, OpsPerkWatch.Source source, List<String> gained, String rerollId) {
+		if (rerollId != null) perkSources.clear();
+		for (String added : gained) perkSources.put(added, added.equals(id) ? source : OpsPerkWatch.Source.EXTRA);
 	}
 
 	void start(Map<UUID, String> online, long now) {
