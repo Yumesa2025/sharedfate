@@ -1,14 +1,25 @@
 package com.sharedfate.mixin;
 
-import com.sharedfate.net.ClientModGate;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.sharedfate.enchant.EnchantmentDiamondAccess;
 import com.sharedfate.enchant.EnchantmentTableRules;
+import com.sharedfate.net.ClientModGate;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.EnchantmentMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentInstance;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.levelgen.XoroshiroRandomSource;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -52,10 +63,33 @@ public abstract class EnchantmentMenuTableRulesMixin {
 	)
 	private int sharedfate$fixedGrade(
 			RandomSource random, int slot, int shelves, ItemStack stack, Operation<Integer> original) {
-		if (((com.sharedfate.enchant.EnchantmentDiamondAccess) this).sharedfate$diamondContainer() == null) {
+		if (((EnchantmentDiamondAccess) this).sharedfate$diamondContainer() == null) {
 			return original.call(random, slot, shelves, stack);
 		}
 		return EnchantmentTableRules.grade(shelves);
+	}
+
+	/** 미리보기와 실제 부여 모두 같은 칸의 씨앗을 쓴다. 단서를 고르는 메뉴 난수는 건드리지 않는다. */
+	@ModifyReturnValue(method = "getEnchantmentList", at = @At("RETURN"))
+	private List<EnchantmentInstance> sharedfate$addFeatherFalling(List<EnchantmentInstance> selected,
+			HolderGetter.Provider registries, ItemStack stack, int slot, int grade) {
+		if (((EnchantmentDiamondAccess) this).sharedfate$diamondContainer() == null
+				|| selected.isEmpty() || !stack.is(ItemTags.FOOT_ARMOR)) {
+			return selected;
+		}
+		var feather = registries.lookupOrThrow(Registries.ENCHANTMENT).get(Enchantments.FEATHER_FALLING);
+		if (feather.isEmpty() || !feather.get().value().isSupportedItem(stack)) return selected;
+		for (var entry : selected) {
+			// 같은 마법부여도 호환되지 않으므로 바닐라가 이미 뽑았다면 그대로 둔다.
+			if (!Enchantment.areCompatible(entry.enchantment(), feather.get())) return selected;
+		}
+		int seed = ((EnchantmentMenu) (Object) this).getEnchantmentSeed() + slot;
+		var random = new XoroshiroRandomSource(seed ^ 0x46454154484552L);
+		if (random.nextInt(100) >= EnchantmentTableRules.FEATHER_FALLING_CHANCE_PERCENT) return selected;
+
+		var result = new ArrayList<>(selected);
+		result.add(new EnchantmentInstance(feather.get(), 4));
+		return result;
 	}
 
 	/** 청금석이 3개보다 적으면 어느 칸도 누를 수 없다. 크리에이티브는 바닐라처럼 통과한다. */
