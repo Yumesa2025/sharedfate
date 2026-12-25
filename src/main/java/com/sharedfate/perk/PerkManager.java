@@ -5,6 +5,8 @@ import com.sharedfate.ops.OpsNameTags;
 import com.sharedfate.SharedFateMod;
 import com.sharedfate.ops.OpsMode;
 import com.sharedfate.ops.OpsServer;
+import com.sharedfate.ops.OpsPerkWatch;
+import com.sharedfate.ops.OpsPerkWatch.Source;
 import com.sharedfate.config.SharedFateConfig;
 import com.sharedfate.net.PerkOfferPayload;
 import com.sharedfate.net.PerkSyncPayload;
@@ -522,7 +524,7 @@ public final class PerkManager {
 		RandomSource random = server.overworld().getRandom();
 		commit(server, manager, team, state, perk,
 				OpsNameTags.plain(player) + "님이 " + gradeAndName(perk) + " 을(를) 골랐습니다.",
-				player.getUUID(), random);
+				player.getUUID(), Source.DIRECT, random);
 		// 선택이 끝났으니 시간을 다시 흐르게 하고 팀 전원의 창을 닫는다.
 		PerkChoiceSession.onChoiceApplied(server, team.teamId(), milestone,
 				perk.id(), OpsNameTags.plain(player));
@@ -718,7 +720,7 @@ public final class PerkManager {
 		}
 		commit(server, manager, team, state, perk,
 				(byRoulette ? "표가 같아 룰렛으로 " : "팀 투표로 ") + gradeAndName(perk) + " 이(가) 정해졌습니다.",
-				null, server.overworld().getRandom());
+				null, byRoulette ? Source.ROULETTE : Source.VOTE, server.overworld().getRandom());
 		return perk.id();
 	}
 
@@ -762,7 +764,7 @@ public final class PerkManager {
 		// 않았던 선택권이라면 주인 없이 지나간다.
 		commit(server, manager, team, state, perk,
 				"시간이 다 되어 " + gradeAndName(perk) + " 이(가) 무작위로 선택되었습니다.",
-				offer.chooser().orElse(null), random);
+				offer.chooser().orElse(null), Source.TIMEOUT, random);
 		// 자동 선택도 직접 고른 것과 똑같이 결과를 보여 준다. 고른 사람 이름은 비운다.
 		PerkChoiceSession.onChoiceApplied(server, teamId, milestone, perk.id(), "");
 	}
@@ -796,7 +798,8 @@ public final class PerkManager {
 	 */
 	private static void commit(MinecraftServer server, TeamManager manager, ShareTeam team,
 			TeamState state, Perk perk, String announcement, @Nullable UUID chooser,
-			RandomSource random) {
+			Source source, RandomSource random) {
+		int before = state.ownedPerks.size();
 		if (!state.ownedPerks.contains(perk.id())) {
 			state.ownedPerks.add(perk.id());
 		}
@@ -815,7 +818,12 @@ public final class PerkManager {
 		// 가지고 있으면(예: 「숨은 재능」이 뽑은 골드가 하필 「하늘의 은총」인 경우) 그것도
 		// 마저 처리해야 실제로 손에 들어온 증강이 전부 발동한다.
 		String rerollId = PerkGrantChain.run(server, team, state, perk, random);
-		if (OpsMode.enabled) OpsServer.perkChosen(state, perk.id(), chooser, milestone, rerollId);
+		if (OpsMode.enabled) {
+			// 지급은 목록 뒤에 붙는다. 환골탈태만 목록 전체를 새로 채운다.
+			var gained = state.ownedPerks.subList(rerollId == null ? before : 0, state.ownedPerks.size());
+			OpsServer.perkChosen(state, perk.id(), chooser, milestone, rerollId, source, gained);
+			OpsPerkWatch.announce(server, perk, chooser, source, gained);
+		}
 		// 대기열에 아직 안 보여 준 선택권이 남아 있을 수 있다. 방금 얻은 것 때문에 그 후보가
 		// 틀려졌을 수 있으므로 여기서 다시 본다.
 		revalidatePendingOffers(server, state, random);

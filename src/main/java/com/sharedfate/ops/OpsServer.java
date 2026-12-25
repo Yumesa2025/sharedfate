@@ -648,10 +648,18 @@ public final class OpsServer {
 		active.persist();
 	}
 
-	public static void perkChosen(TeamState state, String id, UUID chooser, int milestone, String rerollId) {
+	public static void perkChosen(TeamState state, String id, UUID chooser, int milestone, String rerollId,
+			OpsPerkWatch.Source source, List<String> gained) {
 		if (active == null || !active.running() || state != active.state()) return;
 		active.run.choice(state, id, chooser, milestone, active.clock.millis(), rerollId);
+		active.run.recordSources(id, source, gained, rerollId);
 		active.persist();
+	}
+
+	static List<String> watchedPerks() {
+		TeamState state = active != null && active.running() ? active.state() : null;
+		return state == null ? List.of(OpsPerkWatch.EMPTY)
+				: OpsPerkWatch.lines(state, active.run, id -> OpsPerkWatch.name(active.server, id), OpsPerkWatch::label);
 	}
 
 	static OpsRun.Perk resultPerk(OpsRun run, String id) {
