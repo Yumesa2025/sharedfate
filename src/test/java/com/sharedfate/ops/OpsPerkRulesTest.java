@@ -17,9 +17,10 @@ import static org.junit.jupiter.api.Assertions.*;
 class OpsPerkRulesTest {
 	private static final Set<String> MULTI = Set.of("shifting_home", "rooted_feet", "staggered_swap",
 			"swap_bomb", "rally_point", "swap_exempt", "paired_mining", "rally_shard",
-			"king_and_subjects", "shared_pickaxe");
-	private final UUID a = UUID.randomUUID(), b = UUID.randomUUID();
-	private final OpsRun run = new OpsRun(new OpsFiles.Assignment("test", 0, List.of(a, b), OpsOptions.defaults(20)), 101, 0);
+			"king_and_subjects", "shared_pickaxe", "shared_fate_bond", "sanctuary",
+			"in_step", "shield_wall", "ripple", "rotating_buff");
+	private final UUID a = UUID.randomUUID(), b = UUID.randomUUID(), c = UUID.randomUUID(), d = UUID.randomUUID();
+	private final OpsRun run = new OpsRun(new OpsFiles.Assignment("test", 0, List.of(a, b, c, d), OpsOptions.defaults(20)), 101, 0);
 	private TeamState state;
 
 	@BeforeAll static void bootstrap() { TestBootstrap.ensureInitialized(); }
@@ -76,6 +77,7 @@ class OpsPerkRulesTest {
 		var pool = PerkRegistry.candidates(state);
 		assertFalse(pool.contains(perk("legacy")));
 		for (String id : MULTI) assertFalse(pool.contains(perk(id)), id);
+		for (String id : List.of("sweeping_edge", "bodyguard")) assertTrue(pool.contains(perk(id)), id);
 		OpsMode.enabled = false;
 		assertEquals(PerkRegistry.all(), PerkRegistry.candidates(state));
 	}
@@ -91,13 +93,46 @@ class OpsPerkRulesTest {
 		}
 	}
 
-	@Test void 두_명은_교환_설정을_따른다() {
-		run.start(Map.of(a, "A", b, "B"), 1);
-		var pool = PerkRegistry.candidates(state);
-		for (String id : MULTI) assertTrue(pool.contains(perk(id)), id);
-		assertFalse(pool.contains(perk("legacy")));
+	@Test void 두_명부터_네_명까지_함께_쓰는_증강이_나온다() {
+		for (var online : List.of(Map.of(a, "A", b, "B"), Map.of(a, "A", b, "B", c, "C"),
+				Map.of(a, "A", b, "B", c, "C", d, "D"))) {
+			run.start(online, 1);
+			assertEquals(online.size(), OpsServer.dragonPartySize(0));
+			var pool = PerkRegistry.candidates(state);
+			for (String id : MULTI) assertTrue(pool.contains(perk(id)), id);
+			assertFalse(pool.contains(perk("legacy")));
+		}
 		state.positionSwapIntervalTicks = 0;
 		assertFalse(PerkRegistry.candidates(state).contains(perk("swap_exempt")));
+	}
+
+	@Test void 혼자서는_구간과_다시뽑기와_덤과_환골탈태에_다인용이_없다() {
+		run.start(Map.of(a, "A"), 1);
+		var pool = PerkRegistry.candidates(state);
+		var satisfied = PerkSwapRules.satisfiedRequirements(state);
+		var excluded = MULTI.stream().map(id -> perk(id).id()).toList();
+		for (int seed = 0; seed < 1024; seed++) {
+			var random = RandomSource.create(seed);
+			state.ownedPerks.clear();
+			int level = 5 * (1 + seed % 8);
+			for (var rarity : PerkRarity.GRADES) {
+				var first = PerkDraft.drawFor(rarity, level, pool, List.of(), satisfied, random, 3);
+				var next = PerkDraft.drawFor(rarity, level, pool, List.of(), first, satisfied, random, 3);
+				var both = new HashSet<>(first);
+				both.addAll(next);
+				assertEquals(6, both.size());
+				assertTrue(Collections.disjoint(excluded, both));
+				for (String id : both) assertEquals(rarity, PerkRegistry.byId(id).orElseThrow().rarity());
+			}
+			assertEquals(2, PerkGambler.grantOnChoice(null, null, state, perk("gambler"), random));
+			for (String id : List.of("hidden_talent", "blessing_of_heaven"))
+				assertEquals(1, PerkRarityGrant.grantOnChoice(null, null, state, perk(id), random));
+			assertTrue(Collections.disjoint(excluded, state.ownedPerks));
+			var rebirth = perk("golden_rebirth");
+			state.ownedPerks.add(rebirth.id());
+			assertEquals(5, PerkRarityReroll.rerollOnChoice(null, null, state, rebirth, random));
+			assertTrue(Collections.disjoint(excluded, state.ownedPerks));
+		}
 	}
 
 	@Test void 덤에도_같은_제외를_적용한다() {
