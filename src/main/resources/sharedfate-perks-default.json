@@ -762,6 +762,7 @@
     },
     {
       "id": "sharedfate:shared_fate_bond",
+      "min_players": 2,
       "icon": "minecraft:lead",
       "name": "운명 공동체",
       "description": "팀 최대 체력이 하트 2개 늘어납니다. 서로 20칸 이내면 공격력 +50%·받는 피해 −15%·32칸 내 적대 몹 15% 감속(엔더 드래곤 제외)입니다.",
@@ -802,6 +803,7 @@
     },
     {
       "id": "sharedfate:rotating_buff",
+      "min_players": 2,
       "icon": "minecraft:bell",
       "name": "버프 돌리기",
       "description": "한 명이 성급함 II를 얻고 피해를 2배로 줍니다. 1분 경과나 10초 후 피격 시 무작위 교대합니다(혼자면 유지, 넘기면 나약함·채굴 피로 I 2초).",
@@ -1041,6 +1043,7 @@
     },
     {
       "id": "sharedfate:in_step",
+      "min_players": 2,
       "icon": "minecraft:goat_horn",
       "name": "발맞춰 걷기",
       "description": "전원이 서로 30칸 이내면 이동 속도·공격력이 15% 오르고 재생 I을 얻습니다. 적대 몹 최대 체력은 항상 30% 늘어납니다(엔더 드래곤 제외).",
@@ -2296,6 +2299,7 @@
     },
     {
       "id": "sharedfate:shield_wall",
+      "min_players": 2,
       "icon": "minecraft:heavy_core",
       "name": "방패벽",
       "description": "팀원 간 거리가 모두 10칸 이하면 각자 8칸 안으로 다가오는 적대 몹의 투사체가 사라집니다(엔더 드래곤 제외).",
@@ -2313,6 +2317,7 @@
     },
     {
       "id": "sharedfate:ripple",
+      "min_players": 2,
       "icon": "minecraft:conduit",
       "name": "파문",
       "description": "5초마다 각자 반경 2칸의 적대 몹을 강하게 밀어냅니다(엔더 드래곤 제외). 팀원 간 거리가 모두 25칸 이하면 팀 중심 반경 10칸에 적용됩니다.",
@@ -2333,6 +2338,7 @@
     },
     {
       "id": "sharedfate:sanctuary",
+      "min_players": 2,
       "icon": "minecraft:beacon",
       "name": "성역",
       "description": "전원이 서로 25칸 이내면 각 팀원 주변 25칸 내 적대 몹이 80% 느려집니다. 흩어지면 적대 몹이 10% 빨라집니다(엔더 드래곤 제외).",
