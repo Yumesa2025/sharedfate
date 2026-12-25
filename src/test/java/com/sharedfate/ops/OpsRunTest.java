@@ -17,6 +17,10 @@ class OpsRunTest {
 	final UUID a = UUID.randomUUID(), b = UUID.randomUUID();
 	final OpsRun run = new OpsRun(new OpsFiles.Assignment("abc", 0, List.of(a, b), OpsOptions.defaults(20)), 12, 0);
 
+	@Test void 게임_오버_부제에_남은_초와_대풍마을을_표시한다() {
+		assertEquals("7초 뒤 대풍마을로 돌아갑니다", OpsServer.countdownSubtitle(7));
+	}
+
 	@Test void 두_명_시작시_팀장에게만_주고_복원해도_다시_주지_않는다() {
 		run.start(Map.of(a, "A", b, "B"), 1);
 		var recipients = new ArrayList<UUID>();

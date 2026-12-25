@@ -82,7 +82,7 @@ final class OpsAbandonVote {
 					+ " · " + tally()), send);
 		}
 		if (yes.size() >= needed()) {
-			announce(Component.literal("[SharedFate] 도전 포기가 가결되었습니다. 잠시 뒤 라이브로 돌아갑니다."), send);
+			announce(Component.literal("[SharedFate] 도전 포기가 가결되었습니다. 잠시 뒤 대풍마을로 돌아갑니다."), send);
 			return Change.PASSED;
 		}
 		return eligible.size() - no.size() < needed() ? reject(send) : Change.UPDATED;
