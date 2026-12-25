@@ -301,7 +301,7 @@ public final class OpsServer {
 		for (UUID id : OpsMode.updateAssignment(members)) {
 			ServerPlayer player = server.getPlayerList().getPlayer(id);
 			if (player != null) player.connection.disconnect(Component.literal(
-					"배정되어 재접속이 필요합니다. /server로 다시 들어오거나 라이브에서 이동을 기다려 주세요."));
+					"배정되어 재접속이 필요합니다. /server로 다시 들어오거나 대풍마을에서 이동을 기다려 주세요."));
 		}
 	}
 
@@ -767,7 +767,7 @@ public final class OpsServer {
 			}
 		}
 		var title = Component.literal(run.result.dragon_killed() ? "승리!" : "게임 오버");
-		var remaining = Component.literal(seconds + "초 뒤 라이브로 돌아갑니다");
+		var remaining = Component.literal(countdownSubtitle(seconds));
 		for (var player : server.getPlayerList().getPlayers()) {
 			if (!run.started.contains(player.getUUID())) continue;
 			TitleMessenger.showTitle(player, title, remaining, 0, 30, 0);
@@ -775,12 +775,16 @@ public final class OpsServer {
 		}
 	}
 
+	static String countdownSubtitle(int seconds) {
+		return seconds + "초 뒤 대풍마을로 돌아갑니다";
+	}
+
 	// 전환 패킷을 받지 못한 접속이 다음 배정에 섞이지 않도록 잠깐만 기다린다.
 	private boolean returnWithdrawn(long now) {
 		var players = run.assignment.members().stream().map(server.getPlayerList()::getPlayer)
 				.filter(Objects::nonNull).filter(player -> player.connection.isAcceptingMessages()).toList();
 		if (players.isEmpty()) return true;
-		var message = Component.literal("출발이 취소되어 라이브로 돌아갑니다");
+		var message = Component.literal("출발이 취소되어 대풍마을로 돌아갑니다");
 		if (disconnectAt == 0) {
 			disconnectAt = now + 1000;
 			for (var player : players) {
@@ -800,7 +804,7 @@ public final class OpsServer {
 	private void returnPlayers() {
 		var list = server.getPlayerList();
 		for (var player : List.copyOf(list.getPlayers())) revive(player);
-		TitleMessenger.showTitle(list.getPlayers(), Component.literal("라이브로 돌아갑니다"), null, 0, 60, 10);
+		TitleMessenger.showTitle(list.getPlayers(), Component.literal("대풍마을로 돌아갑니다"), null, 0, 60, 10);
 		for (var player : list.getPlayers()) {
 			if (timers.inGrace() && run.started.contains(player.getUUID())) {
 				TitleMessenger.showActionBar(player, Component.empty());
