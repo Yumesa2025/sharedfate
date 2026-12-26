@@ -16,6 +16,8 @@ export interface Perk {
   setTypes: string[];
   /** 후보 추첨 가중치. 정의 파일에 없으면 1 이다. 1 보다 작으면 잘 안 나온다. */
   weight: number;
+  /** 대풍마을 회차 시작 시 후보에 나오기 위한 최소 인원. 정의 파일에 없으면 1이다. */
+  minPlayers: number;
 }
 
 interface RawPerk {
@@ -25,6 +27,7 @@ interface RawPerk {
   rarity: Rarity;
   set_types?: string[];
   weight?: number;
+  min_players?: number;
 }
 
 /** 화면에 늘어놓는 차례. 드래곤전 대비는 등급 셋 뒤에 따로 붙는다. */
@@ -49,6 +52,7 @@ export function loadPerks(): Perk[] {
       rarity: perk.rarity,
       setTypes: perk.set_types ?? [],
       weight: perk.weight ?? 1,
+      minPlayers: perk.min_players ?? 1,
     }))
     .sort((a, b) => {
       const byRarity = RARITY_ORDER[a.rarity] - RARITY_ORDER[b.rarity];

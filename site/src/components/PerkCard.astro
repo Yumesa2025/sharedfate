@@ -17,6 +17,7 @@ const rare = perk.weight < 1;
 <article
   class="perk"
   data-rarity={perk.rarity}
+  data-min-players={perk.minPlayers}
   data-types={perk.setTypes.join(' ')}
   data-search={search}
 >
@@ -28,6 +29,9 @@ const rare = perk.weight < 1;
     <div class="tags">
       {tags.map((set) => <SetTypeTag set={set} />)}
       {rare && <span class="weight">잘 안 나옴 · 가중치 {perk.weight}</span>}
+      {perk.minPlayers >= 2 && (
+        <span class="solo" title="대풍마을 회차를 혼자 시작하면 후보에 나오지 않습니다">2인 이상</span>
+      )}
     </div>
 
     <div class="rule"></div>
@@ -126,8 +130,9 @@ const rare = perk.weight < 1;
     min-height: 1.7rem;
   }
 
-  /* 가중치 표시는 유형 이름표보다 한 단계 죽인다 — 눈여겨볼 것이지 이름의 일부가 아니다. */
-  .weight {
+  /* 가중치와 최소 인원은 유형 이름표보다 작게 표시한다. */
+  .weight,
+  .solo {
     font-size: 0.72rem;
     color: color-mix(in srgb, var(--rarity) 70%, #9aa3b2);
     align-self: center;
