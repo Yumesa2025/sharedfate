@@ -33,6 +33,11 @@ const trialCards = countOf(perkPage, 'data-rarity="trial"');
 check(trialCards === trialPerks, `드래곤전 대비 카드가 ${trialCards}장이다. 정의는 ${trialPerks}개다.`);
 check(perkPage.includes('드래곤전 대비'), '증강 페이지에 「드래곤전 대비」 표식이 없다.');
 
+// 1-2. 혼자 시작하면 나오지 않는 증강 수와 「2인 이상」 표식 수가 같다.
+const multiplayerPerks = perks.filter((perk) => perk.min_players >= 2).length;
+const soloMarks = countOf(perkPage, 'class="solo"');
+check(soloMarks === multiplayerPerks, `「2인 이상」 표식이 ${soloMarks}개다. 정의는 ${multiplayerPerks}개다.`);
+
 // 2. 세트 페이지에 유형이 모두 있다.
 const setPage = read('sets/index.html');
 const sections = countOf(setPage, '<section id=');

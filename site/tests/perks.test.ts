@@ -4,6 +4,9 @@ import { PERKS_JSON } from '../src/lib/paths';
 import { RARITY_NAME, countByRarity, loadPerks } from '../src/lib/perks';
 
 const raw = JSON.parse(readFileSync(PERKS_JSON, 'utf-8'));
+const rawById = new Map<string, { weight?: number; min_players?: number }>(
+  raw.perks.map((p: { id: string }) => [p.id, p]),
+);
 const perks = loadPerks();
 
 describe('증강 읽기', () => {
@@ -62,11 +65,20 @@ describe('증강 읽기', () => {
   });
 
   it('가중치는 정의 파일 값이고, 없으면 1 이다', () => {
-    const rawById = new Map<string, { weight?: number }>(raw.perks.map((p: { id: string }) => [p.id, p]));
     for (const perk of perks) {
       expect(perk.weight).toBe(rawById.get(perk.id)?.weight ?? 1);
       expect(perk.weight).toBeGreaterThan(0);
     }
+  });
+
+  it('최소 인원은 정의 파일의 min_players 값이고, 없으면 1이다', () => {
+    for (const perk of perks) {
+      expect(perk.minPlayers).toBe(rawById.get(perk.id)?.min_players ?? 1);
+    }
+  });
+
+  it('min_players 2 이상 증강은 16개다', () => {
+    expect(perks.filter((perk) => perk.minPlayers >= 2)).toHaveLength(16);
   });
 });
 
